@@ -1,6 +1,4 @@
-# KACP Replacement
-
-*Working title. Got a better name? [Open an issue](https://github.com/getlowarc/kacp-replacement/issues).*
+# RunThisThing
 
 A new home for the community around Khan Academy's computer programming section (the KACP): a place
 to write programs in the browser, share them, and see what everyone else is making.
@@ -31,9 +29,9 @@ Just started. There's no code yet, so now is the best time to weigh in on how it
 
 ## Get involved
 
-The community drives this project, and anyone can contribute.
+The community helps shape this project, and anyone can contribute.
 
-[Open an issue](https://github.com/getlowarc/kacp-replacement/issues) to suggest a feature, talk
+[Open an issue](https://github.com/getlowarc/runthisthing/issues) to suggest a feature, talk
 through a design, or say what you'd like to work on. Pull requests
 are welcome too: point them at the `development` branch. `main` only takes changes from there.
 

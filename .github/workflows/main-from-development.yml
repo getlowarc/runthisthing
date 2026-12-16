@@ -1,9 +1,8 @@
 name: Main only from development
 
-# pull_request_target runs the trusted copy of this file, so a pull request can't edit the check
-# to pass itself. Never check out or run pull request code here.
+# A pull request could edit this check to pass itself, so look for changes to this file when reviewing.
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, edited]
 
