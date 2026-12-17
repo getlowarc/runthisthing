@@ -1,0 +1,6 @@
+{
+  "name": "runthisthing",
+  "compatibility_date": "2026-12-16",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "runthisthing.com", "custom_domain": true }]
+}

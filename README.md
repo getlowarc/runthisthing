@@ -31,9 +31,12 @@ Just started. There's no code yet, so now is the best time to weigh in on how it
 
 The community helps shape this project, and anyone can contribute.
 
-[Open an issue](https://github.com/getlowarc/runthisthing/issues) to suggest a feature, talk
-through a design, or say what you'd like to work on. Pull requests
-are welcome too: point them at the `development` branch. `main` only takes changes from there.
+Share ideas in [Discussions](https://github.com/getlowarc/runthisthing/discussions), and see the
+[contributing guide](.github/CONTRIBUTING.md) for how to send in code.
+
+## License
+
+Copyright (c) 2026 Nolan Baxter. Licensed under the [GNU AGPL v3.0](LICENSE).
 
 ---
 

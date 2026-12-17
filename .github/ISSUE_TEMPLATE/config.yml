@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ideas and questions
+    url: https://github.com/getlowarc/runthisthing/discussions
+    about: Share an idea or ask a question in Discussions.
+  - name: Security problem
+    url: https://github.com/getlowarc/runthisthing/security/advisories/new
+    about: Report it privately so it can be fixed before anyone misuses it.
