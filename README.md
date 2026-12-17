@@ -16,7 +16,8 @@ Save any posts and links you want to keep before then.
 
 ## Status
 
-Just started. There's no code yet, so now is the best time to weigh in on how it should work.
+Just started. [runthisthing.com](https://runthisthing.com) only says hello for now, so this is the best
+time to weigh in on how it should work.
 
 ## The plan
 
