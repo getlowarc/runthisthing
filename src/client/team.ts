@@ -35,7 +35,7 @@ export default async (swap: Swap) => {
     return !error;
   };
 
-  document.title = `${t.name} - RunThisThing`;
+  document.title = t.name;
   $("letter").textContent = t.name[0].toUpperCase();
   $("name").textContent = t.name;
   $("bio").textContent = t.bio;

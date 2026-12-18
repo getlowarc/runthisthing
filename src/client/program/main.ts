@@ -105,7 +105,7 @@ export default async (swap: Swap) => {
   else swap(me);
   if (id === "new") $("top").innerHTML = `<h1 style="margin-bottom: 12px">New program</h1>`;
   else {
-    document.title = p.name + " - RunThisThing";
+    document.title = p.name;
     const about = JSON.stringify({ ...p, files: Object.keys(p.files), me: me.name });
     if (!staying || about !== drawn) drawTop(p, me, asked);
     drawn = about;

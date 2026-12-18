@@ -9,7 +9,7 @@ export default async (swap: Swap) => {
   swap(me);
   $("here").innerHTML = `${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search" value="${esc(q)}" required>`;
   if (!people || !first) return $("here").q.focus();
-  document.title = `${q} - RunThisThing`;
+  document.title = q;
   const error = first.error || people.error, found = people.error ? [] : people.data, any = !first.error && first.data.programs.length;
   await programGrid(["Top", "Recent"], first, q);
   document.querySelector("main [role=alert]")!.textContent = error;

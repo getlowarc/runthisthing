@@ -1,15 +1,24 @@
-import type { Files } from "./files.ts";
+import { mainOf, type Files } from "./files.ts";
 
 const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["css", "text/css"], ["json", "application/json"], ["html", "text/html"], ["svg", "image/svg+xml"]]);
+
+/** The file a link on a page goes to. Nothing for other sites, or for links to the page itself */
+function linked(to: string, page: string) {
+  const site = "https://here.invalid/", url = /^[#?]/.test(to) ? null : URL.parse(to, site + page.split("/").map(encodeURIComponent).join("/"));
+  if (!url || url.origin + "/" !== site) return "";
+  try { return decodeURIComponent(url.pathname.slice(1)); } catch { return url.pathname.slice(1); }
+}
 
 // One page with every file inside it, for browsers where runthisthing.dev can't hand out real files. Imports between js files don't work in it
 export function build(files: Files) {
   const names = new Map<string, string>();
-  const html = (files.get("index.html") ?? "<p>No index.html file.</p>")
-    .replace(/\b(src|href)=(["'])(?:\.?\/)?([^"']+)\2/g, (all, attribute, quote, path) => {
+  const main = mainOf(files) ?? "";
+  const html = (files.get(main) ?? "")
+    .replace(/\b(src|href)=(["'])([^"']+)\2/g, (all, attribute, quote, to) => {
+      const path = linked(to, main);
       const text = files.get(path);
       if (text === undefined) return all;
-      const type = types.get(path.split(".").pop().toLowerCase()) ?? "text/plain";
+      const type = types.get(path.split(".").pop()!.toLowerCase()) ?? "text/plain";
       const url = `data:${type};charset=utf-8,${encodeURIComponent(text).replaceAll("'", "%27")}`;
       names.set(url, path);
       return `${attribute}=${quote}${url}${quote}`;

@@ -30,7 +30,8 @@
         ...old.map(r => cache.delete(r)),
         ...[...files].map(([path, text]) => cache.put(path, new Response(text, { headers: { "content-type": (types[path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
       ]);
-      location.replace(base);
+      const main = e.data.main ?? "index.html";
+      location.replace(base + (main === "index.html" ? "" : main.split("/").map(encodeURIComponent).join("/")));
     }, { once: true });
     parent.postMessage({ type: "ready", plain }, "*");
   };

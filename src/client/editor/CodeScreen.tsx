@@ -5,7 +5,7 @@ import * as icons from "../icons.ts";
 import { createRunner } from "../runner.ts";
 import { Editor, type States } from "./Editor.tsx";
 import "./editor.css";
-import { add, isFolder, isIn, move, movePath, nameOf, remove, type Files } from "./files.ts";
+import { add, isFolder, isIn, mainOf, move, movePath, nameOf, remove, setMain, type Files } from "./files.ts";
 import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
 import { readDraft, useSaving, type Saved } from "./saving.tsx";
@@ -30,7 +30,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const still = useRef(saved?.thumb ?? "");
   const [stopped, setStopped] = useState(0); // counts, so stopping again after a save can be saved too
   const saving = useSaving(files, saved, draft, stopped, () => runner.current?.picture() ?? Promise.resolve(still.current));
-  const [tabs, setTabs] = useState(() => files.has("index.html") ? ["index.html"] : []);
+  const [tabs, setTabs] = useState(() => [mainOf(files)].filter(f => f !== undefined));
   const [active, setActive] = useState<string | undefined>(tabs[0]);
   const [shown, setShown] = useShown("program");
   const [filesShown, setFilesShown] = useShown("files");
@@ -97,15 +97,16 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
     setActive(old => old && movePath(old, from, to));
     states.current = new Map([...states.current].map(([p, s]) => [movePath(p, from, to), s]));
   };
-  const onDelete = (path: string) => {
-    setFiles(old => remove(old, path));
-    keepTabs(tabs.filter(t => !isIn(t, path)));
-    for (const p of [...states.current.keys()]) if (isIn(p, path)) states.current.delete(p);
+  const onDelete = (paths: string[]) => {
+    const gone = (p: string) => paths.some(path => isIn(p, path));
+    setFiles(old => paths.reduce<Files>(remove, old));
+    keepTabs(tabs.filter(t => !gone(t)));
+    for (const p of [...states.current.keys()]) if (gone(p)) states.current.delete(p);
   };
 
   return (
     <div className="code-screen" data-pane={pane} data-files={filesShown} style={{ "--files": sizes.files + "px", "--program": sizes.program + "px" }}>
-      <FileTree files={files} active={active} onOpen={openFile} onAdd={onAdd} onMove={onMove} onDelete={onDelete} />
+      <FileTree files={files} active={active} onOpen={openFile} onAdd={onAdd} onMove={onMove} onDelete={onDelete} onMain={path => setFiles(old => setMain(old, path))} />
       <Split label="Resize files" size={sizes.files} onSize={files => setSizes(s => ({ ...s, files }))} />
 
       <div className="work">

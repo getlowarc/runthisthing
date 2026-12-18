@@ -14,7 +14,7 @@ export default async (swap: Swap) => {
   if (error) return void ($("profile").textContent = error);
   const address = profileOf(data.who.name);
   if (location.pathname !== address) history.replaceState(null, "", address + location.hash);
-  document.title = (data.who.nick || data.who.name) + " - RunThisThing";
+  document.title = data.who.nick || data.who.name;
   openProfile($("profile"), {
     user: me.name,
     who: { ...data.who, joined: new Date(data.who.joined) },
