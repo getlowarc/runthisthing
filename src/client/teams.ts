@@ -5,7 +5,8 @@ import { $, esc, leave, show } from "./page.ts";
 const { data: me } = await api("/me");
 if (!me.name) await leave("/account?next=/teams");
 show(me);
-const { data } = await api("/teams");
+const { data, error } = await api("/teams");
+if (error) { $("problem").textContent = error; throw error; }
 const letter = (name: string) => `<span class="avatar" aria-hidden="true">${esc(name[0]!.toUpperCase())}</span>`;
 const link = (name: string) => `<a href="/team?${encodeURIComponent(name)}">${esc(name)}</a>`;
 const roles: Record<string, string> = { leader: "Leader", captain: "Captain" };
@@ -19,7 +20,8 @@ $("invites").onclick = async (e: MouseEvent) => {
   const { error } = b.dataset.join
     ? await api(`/teams/${encodeURIComponent(b.dataset.join)}/join`, {})
     : await api(`/teams/${encodeURIComponent(b.dataset.no!)}/invites/${encodeURIComponent(me.name)}`, {}, "DELETE");
-  if (error) return alert(error); // TODO: a nicer way to show this
+  $("problem").textContent = error;
+  if (error) return;
   if (b.dataset.join) location.href = `/team?${encodeURIComponent(b.dataset.join)}`;
   else location.reload();
 };

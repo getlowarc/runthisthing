@@ -7,6 +7,7 @@ import { Avatar, PersonLink } from "../Card.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
+import { tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
 import { Ask, Text, Votes } from "./parts.tsx";
 import { score, type Scored } from "./score.ts";
@@ -40,7 +41,7 @@ export async function loadComments(from: string): Promise<{ comments: Comment[];
 }
 
 // Without saveTo it only changes this page
-// TODO: muting does nothing until there are notifications, and new comments need a Durable Object to show up live
+// TODO: new comments need a Durable Object to show up live
 export function Discussion({ user, nick, owner, developers, start, ownerIs = "Owner", onCount, saveTo, img }: Props) {
   const [all, setAll] = useState(start);
   const [sort, setSort] = useState<"Recent" | "Top">("Recent");
@@ -77,7 +78,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "Ow
   const repliesTo = (id: string) => all.filter(c => c.parent === id).sort((a, b) => +a.at - +b.at);
   const remove = async (c: Comment) => {
     const { error } = await send("/" + c.id, {}, "DELETE");
-    if (error) return tell(error);
+    if (error) return void tell(error);
     // a comment with replies leaves a gap, so the thread still makes sense
     if (repliesTo(c.id).length) set(c.id, { deleted: true, text: "", pinned: false });
     else setAll(old => old.filter(x => x.id !== c.id));
@@ -120,7 +121,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "Ow
   );
 }
 
-export const tell = (error: string) => alert(error); // TODO: a nicer message
+export { tell };
 
 type OneProps = {
   comment: Comment;

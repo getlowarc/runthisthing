@@ -18,7 +18,7 @@ const programs: Plugin = {
   name: "programs",
   configureServer: server => void server.middlewares.use((req, res, next) => {
     if (!/\.localhost(:\d+)?$/.test(req.headers.host ?? "")) return next();
-    const file = /^\/(sw|spy)\.js$/.test(req.url ?? "") ? req.url! : "/index.html";
+    const file = /^\/(sw|spy)\.js(?=$|\?)/.exec(req.url ?? "")?.[0] ?? "/index.html";
     for (const [, name, value] of readFileSync("sandbox/_headers", "utf8").matchAll(/^  ([\w-]+): (.+)$/gm)) res.setHeader(name!, value!);
     res.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : "text/html");
     res.end(readFileSync("sandbox" + file));
@@ -29,7 +29,8 @@ export default defineConfig(({ command }) => command === "build" ? {
   root: "pages",
   publicDir: "../public",
   plugins: [react()],
-  build: { outDir: "../dist", emptyOutDir: true, rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
+  build: { outDir: "../dist", emptyOutDir: true, cssTarget: false, // otherwise it rewrites light-dark(), and the code colors go away
+    rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
 } : {
   plugins: [programs, react(), names],
   server: { open: true, proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too

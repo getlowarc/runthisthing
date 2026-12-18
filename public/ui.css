@@ -457,6 +457,24 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 .menu .btn { justify-items: start; width: 100%; min-height: 30px; }
 
+.toast {
+  position: fixed;
+  inset: auto 0 16px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(400px, calc(100vw - 32px));
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--danger);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.toast:popover-open { display: flex; align-items: center; gap: 8px; }
+.toast .btn { flex: none; }
+
 .ask { max-width: 360px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; }
 .ask::backdrop { background: rgb(0 0 0 / .6); }
 .ask p { margin: 0 0 16px; overflow-wrap: anywhere; }
@@ -508,7 +526,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .activity :is(.program-do, p[role="status"]) { margin: 6px 0 0; }
 .activity .tiny-thumb { display: inline-grid; margin: 0 6px 0 2px; border-radius: 4px; vertical-align: middle; }
 .thread[hidden] { display: none; }
-.box-do select { max-width: 160px; padding: 0 8px; text-overflow: ellipsis; }
+.box-do select { min-width: 0; max-width: 160px; padding: 0 8px; text-overflow: ellipsis; }
 .box-do select option { background: var(--bg); color: var(--text); }
 
 .comment-box { margin: 0 0 8px; }

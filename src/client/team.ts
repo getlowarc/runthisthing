@@ -2,6 +2,8 @@
 import { api } from "./account/account.ts";
 import { card, toCard } from "./cards.ts";
 import { $, avatar, esc, icon, leave, personLink, show } from "./page.ts";
+import { saveFollow } from "./people/bond.ts";
+import { ask, buttons } from "./program/parts.ts";
 
 const name = decodeURIComponent(location.search.slice(1));
 if (!name) await leave("/teams");
@@ -47,7 +49,10 @@ if ($("join")) $("join").onclick = () => go("/join", {});
 if ($("no")) $("no").onclick = () => go(`/invites/${encodeURIComponent(me.name)}`, {}, "DELETE");
 if ($("leave")) $("leave").onclick = async () => await sure(`Leave ${t.name}? Your programs come off the team too.`, "Leave") && go(`/members/${encodeURIComponent(me.name)}`, {}, "DELETE");
 if ($("delete")) $("delete").onclick = async () => await sure(`Delete ${t.name}? You can't undo this.`, "Delete") && await go("", {}, "DELETE") && (location.href = "/teams");
-if ($("edit")) $("edit").onclick = () => { const bio = prompt("Bio", t.bio); if (bio !== null) go("", { bio }, "PATCH"); }; // TODO: a real edit box
+if ($("edit")) $("edit").onclick = async () => {
+  const box = await ask(`<label>Bio <textarea name="bio" rows="3" maxlength="200"></textarea></label>${buttons("Save", "btn-main")}`, box => box.querySelector("textarea")!.value = t.bio);
+  if (box) go("", { bio: box.querySelector("textarea")!.value }, "PATCH");
+};
 
 $("members").innerHTML = t.members.map((m: any) => `<li>${avatar(m.nick || m.name, m.img)}
   <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
@@ -78,4 +83,12 @@ $("programs").innerHTML = t.programs.length ? t.programs.map((p: any) => card(to
   if (!p || !(rank === 3 || p.by === me.name)) return;
   c.querySelector(".card-info").insertAdjacentHTML("beforeend", `<button class="btn btn-second"><span>Take off</span></button>`);
   c.querySelector(".card-info .btn").onclick = () => go(`/programs/${p.id}`, {}, "DELETE");
+});
+
+const { loadPosts, openNews } = await import("./news/News.tsx");
+const { posts, error: broke } = await loadPosts(t.name);
+if (broke) $("posts").textContent = broke;
+else openNews($("posts"), {
+  user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.map(p => [p.by, p.bond!])), follow: saveFollow,
+  programs: [], start: posts, plain: true, saves: true,
 });

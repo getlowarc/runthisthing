@@ -4,6 +4,7 @@ import { cardGrid, sortHere, toCard } from "../cards.ts";
 import type { Saved } from "../editor/saving.tsx";
 import { $, esc, icon, personLink, show } from "../page.ts";
 import { profileOf } from "../people/bond.ts";
+import { tell } from "../tell.ts";
 import { fork, remove, rename, suggest } from "./manage.ts";
 import { programTop, type Tab } from "./top.ts";
 
@@ -24,7 +25,6 @@ if (id === "new") {
   else {
     document.title = p.name + " - RunThisThing";
     const tabs: Tab[] = ["Run", "Code", ...(Object.keys(p.files).some(f => /\.md$/i.test(f)) ? ["Docs" as const] : []), "Discussion", "Forks", ...(p.everSuggested ? ["Suggestions" as const] : []), "Developers"];
-    const tell = (error: string) => !!error && (alert(error), true); // TODO: a nicer message
     const onLike = async (on: boolean) => {
       if (!me.name) return void (location.href = "/account");
       return !tell((await api(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);

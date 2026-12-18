@@ -62,7 +62,7 @@ app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
 app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
-app.use((_req, res) => { res.status(404).type("text").send("Page not found."); }); // TODO: a real page
+app.use(async (_req, res) => { res.status(404).type("html").send(await (await env.ASSETS.fetch(new URL("/404", env.SITE))).text()); });
 
 const onError: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) return next(error);

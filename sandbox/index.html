@@ -2,7 +2,7 @@
 <!-- Every address on runthisthing.dev opens this. It gets a program's files from RunThisThing, then turns into the program -->
 <meta charset="utf-8">
 <title>RunThisThing</title>
-<script src="/spy.js"></script>
+<script src="/spy.js?start"></script> <!-- ?start so sw.js leaves it alone -->
 <script>
   const local = location.hostname.endsWith(".localhost");
   const isSite = origin => origin === "https://runthisthing.com" || local && /^http:\/\/localhost:\d+$/.test(origin);

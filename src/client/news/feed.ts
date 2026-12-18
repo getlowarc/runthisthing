@@ -5,10 +5,10 @@ export type Item = Scored & {
   by: string;
   byNick?: string;
   at: Date;
-  from?: "site" | "team";
+  from?: "site";
   did?: string;
   where?: { name: string; url: string }; // only on comments, links to the comment
-  toYou?: boolean; // a follow, a reply, a thread you're in, or a comment on something you made. Shows no matter who did it
+  toYou?: boolean; // a follow, a reply, a thread you're in, a comment on something you made, or a post from your team. Shows no matter who did it
 };
 
 const heat = (p: Item, now: number) => score(p) / ((now - +p.at) / 3600000 + 2) ** 1.5;

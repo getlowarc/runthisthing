@@ -661,6 +661,45 @@ test("teams", async () => {
   close();
 });
 
+test("team posts", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'visitor')");
+  await call("POST", "/teams", "a", { name: "Rockets" });
+  db.exec("INSERT INTO team_members (team, person, role) VALUES (1, 'b', 'captain'), (1, 'c', 'member')");
+  const post = (who: string, team?: unknown) => call("POST", "/posts", who, { text: "launch day", team });
+  const all = [await post("a", "Rockets"), await post("b", "Rockets"), await post("c", "Rockets"), await post("d", "Rockets"), await post("a", "nope"), await post("a", null), await post("", "Rockets")];
+  assert.deepEqual(all.map(r => r.status), [201, 201, 403, 403, 403, 403, 401]);
+  const [first, id] = [all[0]!.data.id, all[1]!.data.id], plain = (await post("b")).data.id;
+  const list = async (who: string, query = "") => (await call("GET", "/posts" + query, who)).data as any[];
+  const see = async (who: string, at = id) => { const p = (await list(who)).find(p => p.id === at); return p && [p.by, p.team, p.yourTeam]; };
+  assert.deepEqual([await see("c"), await see("d"), await see("d", plain)], [["mossy", "Rockets", 1], ["mossy", "Rockets", 0], ["mossy", null, 0]]);
+  assert.deepEqual([(await list("d", "?team=rockets")).map(p => p.id).sort(), await list("", "?team=nope")], [[first, id], []]);
+
+  // members still see it once it's too old for everyone else
+  db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 301) INSERT INTO posts (author, text, created) SELECT 'd', i, CAST(unixepoch('subsec') * 1000 AS INTEGER) + 1000 + i FROM n");
+  assert.deepEqual([!!await see("c"), !!await see("d"), (await list("d", "?team=Rockets")).length], [true, false, 2]);
+  db.exec("DELETE FROM posts WHERE author = 'd'");
+
+  // blocking, editing, votes, muting and comments go by who wrote it
+  await call("PUT", "/people/mossy/block", "c", {});
+  assert.deepEqual([await see("c"), (await list("c", "?team=Rockets")).map(p => p.id)], [undefined, [first]]);
+  const change = async (who: string, body: object) => (await call("PATCH", "/posts/" + id, who, body)).status;
+  assert.deepEqual([await change("a", { text: "x" }), await change("b", { text: "new" }), await change("b", { vote: 1 }), await change("a", { vote: 1 }), await change("d", { muted: true })], [403, 200, 403, 200, 200]);
+  assert.deepEqual([(await call("POST", `/posts/${id}/comments`, "d", { text: "nice" })).status, (await call("DELETE", "/posts/" + id, "a")).status], [201, 403]);
+
+  // moderators remove it, and suspending who wrote it stops more
+  db.exec("INSERT INTO moderators (person) VALUES ('d')");
+  assert.equal((await call("POST", `/posts/${id}/report`, "a", { reason: "Spam" })).status, 200);
+  assert.equal((await call("POST", "/reports/post/" + id, "d", { remove: true, suspend: 7 })).status, 200);
+  assert.deepEqual([await see("a"), (await post("b", "Rockets")).status], [undefined, 403]);
+
+  // without the team it's a normal post
+  await call("DELETE", "/teams/Rockets", "a");
+  assert.deepEqual(await see("d", first), ["orbitkid", null, 0]);
+  assert.equal((await call("DELETE", "/posts/" + first, "a")).status, 200);
+  close();
+});
+
 test("teams and suggestions can be reported and removed", async () => {
   const { call, db, close } = await start();
   db.exec("INSERT INTO moderators (person) VALUES ('c')");

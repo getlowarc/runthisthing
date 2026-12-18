@@ -16,6 +16,7 @@ import { feed, type Item } from "./feed.ts";
 export type Post = Item & {
   id: string;
   text: string;
+  team?: string;
   img?: string;
   program?: Program;
   comments?: Comment[]; // real ones load when you open them
@@ -27,29 +28,30 @@ export type Post = Item & {
   hidden?: "hid" | "reported";
   answer?: (yes: boolean) => Promise<string>;
 };
-type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
+type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; teams?: string[]; plain?: boolean; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
 type Change = (id: string, to: Partial<Post>) => Promise<string>;
 
 const step = 15;
 
-export async function loadPosts(): Promise<{ posts: Post[]; error: string }> {
+export async function loadPosts(team = ""): Promise<{ posts: Post[]; error: string }> {
   const [, kind, id] = /^#(post|comment)-(\d+)$/.exec(location.hash) ?? [];
-  const { data, error } = await api("/posts" + (kind ? `?${kind}=${id}` : ""));
+  const { data, error } = await api(`/posts?team=${encodeURIComponent(team)}${kind ? `&${kind}=${id}` : ""}`);
   return { error, posts: error ? [] : data.map((p: any) => ({
-    id: String(p.id), by: p.by, byNick: p.byNick, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text,
+    id: String(p.id), by: p.by, byNick: p.byNick, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined, toYou: !!p.yourTeam,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
     program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, url: "/program?" + p.program } : undefined,
   })) };
 }
 
-// Without saves it only changes this page
-export function News({ user, nick, img, bonds: old, programs, start, saves, follow }: Props) {
+// Without saves it only changes this page. Plain is just the posts, newest first
+export function News({ user, nick, img, bonds: old, programs, start, teams = [], plain, saves, follow }: Props) {
   const following = Object.keys(old).filter(n => old[n]!.you);
   // only sorted once, so posts don't jump around when you follow someone
-  const [all, setAll] = useState(() => feed(start, following, user, following.filter(n => best(old[n]!))));
+  const [all, setAll] = useState(() => plain ? start : feed(start, following, user, following.filter(n => best(old[n]!))));
   const [bonds, setBonds] = useState(old);
   const [max, setMax] = useState(step);
   const [picked, setPicked] = useState("");
+  const [as, setAs] = useState("");
   const [asking, setAsking] = useState<{ what: "delete" | "report"; post: Post }>();
   const [hash, setHash] = useState(location.hash);
   const [, tick] = useReducer((n: number) => n + 1, 0);
@@ -81,10 +83,11 @@ export function News({ user, nick, img, bonds: old, programs, start, saves, foll
     return error;
   };
   const send = async (text: string) => {
-    const { data, error } = await save("", { text, program: program?.id }, "POST");
+    const { data, error } = await save("", { text, program: program?.id, team: as || undefined }, "POST");
     if (error) return error;
-    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, program, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, program, team: as || undefined, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     setPicked("");
+    setAs("");
     return "";
   };
   const remove = async (p: Post) => {
@@ -100,15 +103,19 @@ export function News({ user, nick, img, bonds: old, programs, start, saves, foll
 
   return (
     <div className="discussion">
-      {user ? (
+      {plain ? null : user ? (
         <CommentBox
           label="Write a post" button="Post" onSend={send} above={program && <Card {...program} kind="post-card" />}
-          tools={programs.length > 0 && (
-            <select className={"btn" + (program ? " is-selected" : "")} aria-label="Add a program" value={picked} onChange={e => setPicked(e.target.value)}>
+          tools={<>
+            {programs.length > 0 && <select className={"btn" + (program ? " is-selected" : "")} aria-label="Add a program" value={picked} onChange={e => setPicked(e.target.value)}>
               <option value="">{program ? "No program" : "Add a program"}</option>
               {programs.map(p => <option key={p.url} value={p.url}>{p.name}</option>)}
-            </select>
-          )}
+            </select>}
+            {teams.length > 0 && <select className={"btn" + (as ? " is-selected" : "")} aria-label="Post as" value={as} onChange={e => setAs(e.target.value)}>
+              <option value="">{nick || user}</option>
+              {teams.map(t => <option key={t}>{t}</option>)}
+            </select>}
+          </>}
         />
       ) : <p><a href="/account">Sign in</a> or <a href="/account?up">sign up</a> to post.</p>}
       {!all.length && <p className="quiet">No posts yet.</p>}
@@ -230,7 +237,7 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
     const at = e.currentTarget.getBoundingClientRect();
     setMenu({ x: at.right - 170, y: at.bottom + 4 });
   };
-  const items: MenuItem[] = [["Copy link", () => navigator.clipboard.writeText(location.href.split("#")[0] + "#post-" + p.id)]];
+  const items: MenuItem[] = [["Copy link", () => navigator.clipboard.writeText(location.origin + "/#post-" + p.id)]];
   if (user) {
     if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute post" : "Mute post", () => change({ muted: !p.muted })]);
@@ -245,8 +252,9 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
       <Avatar name={shown} img={p.img} />
       <div className="comment-body">
         <div className="comment-top">
+          {p.team && <><a className="cut" href={"/team?" + encodeURIComponent(p.team)}>{p.team}</a><span className="quiet">by</span></>}
           <PersonLink name={p.by} nick={p.byNick} className="cut" />
-          {p.from && <span className="badge">{p.from === "site" ? "Official" : "Team"}</span>}
+          {p.from && <span className="badge">Official</span>}
           <span className="quiet">
             <When at={p.at} />
             {p.edited && <span title={p.edited.toLocaleString()}> (edited)</span>}
