@@ -29,7 +29,7 @@ const start = async (name: string | undefined, swap: Swap) => {
   else swap(await getMe());
 };
 
-const isPage = (path: string) => !/^\/program\/[^/]+\/full$/.test(path) && /^\/([a-z]*|(profile|team|account)\/[^/]+|(program|course)\/.+)$/.test(path);
+const isPage = (path: string) => /^\/([a-z]*|(profile|team|account)\/[^/]+|(program|course)\/.+)$/.test(path);
 /** Links from before everything had slashes, like /program?id&code */
 const fixOld = () => {
   const { pathname, search, hash } = location;

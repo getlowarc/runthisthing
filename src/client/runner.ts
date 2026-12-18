@@ -269,7 +269,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     const id = location.pathname.split("/")[2]!;
     window.playing = { [id]: () => program }; // the new tab runs this, so it has what you haven't saved
     stop(); // or you'd hear it twice
-    window.open(`/program/${id}/full`);
+    window.open("/full/" + id);
   };
   addEventListener("message", onMessage);
   addEventListener("resize", fit);

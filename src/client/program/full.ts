@@ -1,4 +1,4 @@
-// /program/id/full is only the program, in its own tab
+// /full/id is only the program, in its own tab
 import { call } from "../account/account.ts";
 import { createRunner, type Program } from "../runner.ts";
 
