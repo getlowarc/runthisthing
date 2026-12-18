@@ -1,0 +1,11 @@
+{
+  "name": "Making a game",
+  "order": 1,
+  "picture": "cover.svg",
+  "lessons": [
+    { "id": "setup", "name": "Set up your files" },
+    { "id": "moving", "name": "Move the player", "video": "aqz-KE-bpKQ" },
+    { "id": "jumping", "name": "Jump", "video": "aqz-KE-bpKQ" },
+    { "id": "score", "name": "Keep score" }
+  ]
+}

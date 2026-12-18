@@ -11,6 +11,8 @@ type Page = { default: (swap: Swap) => unknown };
 const pages = new Map<string | undefined, () => Promise<Page>>([
   ["account", () => import("./account/main.ts")],
   ["community", () => import("./community.ts")],
+  ["course", () => import("./course.ts")],
+  ["learn", () => import("./learn.ts")],
   ["news", () => import("./news/main.ts")],
   ["profile", () => import("./people/main.ts")],
   ["program", () => import("./program/main.ts")],

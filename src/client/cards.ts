@@ -5,7 +5,7 @@ import { $, esc, personLink, pick, short } from "./page.ts";
 export type Card = [name: string, by: string, likes: number, forks: number, developers: number, img?: string, id?: string, nick?: string];
 type Got = { programs: Card[]; more: boolean };
 
-const count = (icon: string, n: number, word: string) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
+export const count = (icon: string, n: number, word: string) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
 export const card = ([name, by, likes, forks, devs, img, id, nick]: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
   <div class="card-info">

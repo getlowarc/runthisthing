@@ -22,10 +22,11 @@ md.core.ruler.push("smaller headings", state => {
 });
 
 md.renderer.rules.link_open = (tokens, i, options, env, self) => {
-  const { path, docs } = env as { path: string; docs: string[] };
+  const { path, docs, course } = env as { path: string; docs: string[]; course?: string };
   const link = tokens[i]!;
   const href = String(link.attrGet("href"));
   if (/^(https?:|mailto:)/i.test(href)) link.attrSet("rel", "nofollow ugc noopener");
+  else if (course) link.attrSet("href", href.replace(/^([a-z0-9-]+)\.md$/, `/course?${course}&$1`));
   else {
     // links between docs open here. Anything else has nowhere to go yet, even headings
     const to = URL.parse(href, "http://x/" + address(path))?.pathname.slice(1);
@@ -36,9 +37,14 @@ md.renderer.rules.link_open = (tokens, i, options, env, self) => {
 };
 
 // TODO: show pictures once programs can have image files. Loading them from other sites would let those sites track people
-md.renderer.rules.image = (tokens, i) => md.utils.escapeHtml(tokens[i]!.content || "Picture");
+md.renderer.rules.image = (tokens, i, _options, env: any) => {
+  const name = md.utils.escapeHtml(tokens[i]!.content || "Picture"), img = env?.picture?.(tokens[i]!.attrGet("src"));
+  return img ? `<img src="${md.utils.escapeHtml(img)}" alt="${name}">` : name;
+};
 
 export const renderDoc = (text: string, path: string, docs: string[]) => md.render(text, { path, docs });
+/** Lessons are ours, so they can have pictures and link to the rest of the site */
+export const renderLesson = (text: string, course: string, picture: (file: string) => string | undefined) => md.render(text, { course, picture });
 
 export function showDocs(box: HTMLElement, files: Record<string, string>) {
   const docs = listDocs(Object.keys(files));

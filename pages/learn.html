@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Learn - RunThisThing</title>
   <link rel="icon" href="/icon.svg">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
@@ -13,11 +14,11 @@
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main data-page="learn" class="program">
     <div class="page-top"><h1>Learn</h1></div>
-    <!-- TODO: the lessons -->
-    <p class="quiet">Coming soon.</p>
+    <div class="cards" id="courses"></div>
   </main>
   </div>
 
+  <script type="module" src="../src/client/learn.ts"></script>
   <script type="module" src="../src/client/app.ts"></script>
 </body>
 </html>

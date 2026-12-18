@@ -23,6 +23,16 @@ export default async (swap: Swap) => {
   $("username").querySelector("[role=alert]").textContent = problem;
   if (oldLink) $("email").querySelector("[role=alert]").textContent = "That link doesn't work anymore.";
 
+  const theme = document.documentElement.dataset, choices = [...$("theme").children] as HTMLButtonElement[];
+  const showTheme = () => choices.forEach(b => { b.ariaPressed = String(b.value === (theme.theme ?? "")); b.classList.toggle("is-selected", b.ariaPressed === "true"); });
+  showTheme();
+  for (const b of choices) b.onclick = () => {
+    theme.theme = b.value;
+    if (b.value) localStorage.setItem("theme", b.value);
+    else localStorage.removeItem("theme");
+    showTheme();
+  };
+
   // each form shows its own error, or done words where the button was
   type Get = (key: string) => string;
   const form = (id: string, send: (get: Get) => Promise<{ error?: string; done?: string } | undefined>) => $(id).onsubmit = async (e: SubmitEvent) => {

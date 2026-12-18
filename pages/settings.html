@@ -6,6 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <title>Settings - RunThisThing</title>
   <link rel="icon" href="/icon.svg">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
@@ -14,6 +15,14 @@
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main data-page="settings" class="program settings" inert>
     <div class="page-top"><h1>Settings</h1></div>
+    <div class="account">
+      <h2>Theme</h2>
+      <div class="tabs" id="theme" role="group" aria-label="Theme">
+        <button class="btn" value=""><span>System</span></button>
+        <button class="btn" value="light"><span>Light</span></button>
+        <button class="btn" value="dark"><span>Dark</span></button>
+      </div>
+    </div>
     <form class="account" id="username" hidden>
       <h2>Username</h2>
       <p id="username-now"></p>
