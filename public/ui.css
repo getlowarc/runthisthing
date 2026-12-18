@@ -777,8 +777,33 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .talk form { display: flex; align-items: end; gap: 8px; margin-top: 4px; }
 .account-error { font-weight: 600; }
 .account-error:empty { display: none; }
-.settings .account { margin: 0 0 32px; }
-.settings .account h2 { font-size: 18px; }
+/* settings: groups of rows. Each row says what it is and what it's set to, and its form opens under it */
+.settings-group { max-width: 640px; margin: 0 0 28px; border: 1px solid var(--press); border-radius: 8px; }
+.settings-group[hidden] { display: none; }
+.settings-group > h2 { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--press); font-size: 16px; }
+.settings-group.is-danger { border-color: var(--danger-fill); }
+.settings-group.is-danger > h2 { border-color: var(--danger-fill); color: var(--danger); }
+.setting { padding: 14px 16px; }
+.setting[hidden] { display: none; }
+.setting + .setting { border-top: 1px solid var(--press); }
+.setting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.setting-top > div { min-width: 0; }
+.setting h3 { margin: 0; font-size: 15px; }
+.setting-top p { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.setting-top p:empty { display: none; }
+.setting-top .tabs { margin: 0; }
+.setting-top .btn { flex: none; }
+.setting-fold { display: grid; gap: 12px; max-width: 400px; margin-top: 14px; }
+.setting-fold[hidden], .setting-fold [hidden] { display: none; }
+.setting-fold > * { margin: 0; }
+.setting-fold label { display: grid; gap: 4px; font-weight: 600; }
+.setting-fold input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: inherit; font: inherit; font-weight: normal; }
+.setting-fold input:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+.setting-fold textarea { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; font-weight: normal; }
+.setting-do { display: flex; justify-content: end; gap: 8px; }
+.setting-fold { animation: setting-open .18s ease-out; }
+@keyframes setting-open { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .setting-fold { animation: none; } }
 
 /* phones on their side. There's almost no height, so the name and tabs share a line */
 @media (max-height: 479px) {
