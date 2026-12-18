@@ -544,6 +544,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .box-do select option { background: var(--bg); color: var(--text); }
 
 .comment-box { margin: 0 0 8px; }
+.thread > .comment-box { margin-top: 8px; }
 .box-row { display: flex; align-items: start; gap: 12px; }
 .box-row > :first-child { flex: 1; min-width: 0; }
 .box-row > p { margin: 9px 0; }

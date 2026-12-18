@@ -159,11 +159,10 @@ export const show = (me: Me, page = on) => {
 };
 /** closed is for pages that start without the sidebar */
 export const setSide = (closed?: string) => {
-  if (side.matches(":modal")) side.close();
   if (closed === side.dataset.closed) return;
   if (closed) side.dataset.closed = closed;
   else delete side.dataset.closed;
-  fitSide();
+  if (!side.matches(":modal")) fitSide();
 };
 
 const draw = (me: Me) => {

@@ -66,6 +66,7 @@ window.navigation?.addEventListener("navigate", e => {
   if (!reload && (e.hashChange || !back && e.destination.sameDocument)) return;
   // false means there's something it couldn't keep, so let the browser ask first
   if (!reload && !back && !dispatchEvent(new Event("beforeunload", { cancelable: true }))) return;
+  if ($("side").matches(":modal")) $("side").close();
   const tab = !!to.search && to.pathname === location.pathname && to.search.split("&")[0] === location.search.split("&")[0];
   e.intercept({
     scroll: back ? "after-transition" : "manual",

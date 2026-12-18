@@ -1,5 +1,6 @@
 // The Discussion screen: comments, and one level of replies under each
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { Avatar, PersonLink } from "../Card.tsx";
@@ -143,13 +144,11 @@ type OneProps = {
   unhide: (id: string) => void;
   ask: (what: { what: "delete" | "report"; comment: Comment }) => void;
   thread?: Comment;
-  onReply?: () => void; // replies hand this up, so threads stay one level deep
 };
 
-function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OneProps) {
+function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
   const { user, owner, ownerIs, developers, target, post, unhide, ask } = shared;
   const [open, setOpen] = useState(false);
-  const [replyTo, setReplyTo] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const box = useRef<HTMLElement>(null);
@@ -171,7 +170,12 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
     if (c.id === target) box.current!.scrollIntoView({ block: "center" });
   }, [target]);
 
-  const reply = onReply ?? (() => setReplyTo(""));
+  const opened = useRef(false); // hiding the replies keeps what you were writing
+  opened.current ||= open;
+  const reply = () => {
+    flushSync(() => setOpen(true));
+    box.current!.querySelector<HTMLElement>(".thread > .comment-box textarea")!.focus();
+  };
   const showMenu = (e: MouseEvent) => {
     const at = e.currentTarget.getBoundingClientRect();
     setMenu({ x: at.right - 170, y: at.bottom + 4 });
@@ -217,7 +221,7 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
 
         <div className="comment-do">
           {!hidden && <Votes on={c} off={!user || mine} onVote={vote => change(c.id, { vote })} />}
-          {!hidden && canReply && <button className="btn" onClick={reply}><span><Icon svg={icons.reply} />Reply</span></button>}
+          {!hidden && canReply && !c.parent && <button className="btn" onClick={reply}><span><Icon svg={icons.reply} />Reply</span></button>}
           {replies.length > 0 && (
             <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
               <span><Icon svg={icons.comment} />{open ? "Hide" : "Show"} {replies.length} {replies.length === 1 ? "reply" : "replies"}</span>
@@ -225,15 +229,11 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
           )}
         </div>
 
-        {(open || replyTo !== undefined) && (
-          <div className="thread">
-            {open && replies.map(r => <One key={r.id} comment={r} thread={c} {...shared} onReply={() => setReplyTo(r.by === user ? "" : `@${r.by} `)} />)}
-            {replyTo !== undefined && (
-              <CommentBox key={replyTo} label={"Reply to " + (replyTo.slice(1).trim() || shown)} button="Reply" start={replyTo} onCancel={() => setReplyTo(undefined)} onSend={async text => {
-                const error = await post(text, c.id);
-                if (!error) { setReplyTo(undefined); setOpen(true); }
-                return error;
-              }} />
+        {(open || opened.current && replies.length > 0) && (
+          <div className="thread" hidden={!open}>
+            {replies.map(r => <One key={r.id} comment={r} thread={c} {...shared} />)}
+            {canReply && (
+              <CommentBox label={"Reply to " + (hidden ? "this thread" : shown)} button="Reply" onCancel={replies.length ? undefined : () => setOpen(false)} onSend={text => post(text, c.id)} />
             )}
           </div>
         )}
