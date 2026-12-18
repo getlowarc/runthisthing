@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import express from "express";
-import { filesError, sameFiles } from "../src/client/editor/files.ts";
+import { build } from "../src/client/editor/build.ts";
+import { filesError, list, mainOf, move, nameError, remove, sameFiles, setMain } from "../src/client/editor/files.ts";
 import { merge } from "../src/client/program/merge.ts";
 import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
 import { comments } from "../src/server/routes/comments.ts";
@@ -1030,4 +1031,28 @@ test("locked copies have the code and pictures in them", async () => {
   assert.deepEqual(copies[1], { note: "look", files: { a: "theirs" } });
   assert.deepEqual([copies[2].name, same(copies[2].picture), copies[2].banner], ["orbitkid", true, null]);
   close();
+});
+
+test("the main page", () => {
+  const start = new Map([["index.html", "<script src='a.js'></script>"], ["a.js", "1"], ["other.html", "o"]]);
+  assert.equal(mainOf(start), "index.html");
+  const renamed = move(start, "index.html", "game.html");
+  assert.deepEqual([mainOf(renamed), list(renamed, "")], ["game.html", ["a.js", "game.html", "other.html"]]);
+  assert.ok(sameFiles(move(renamed, "game.html", "index.html"), start)); // back to how it was
+  const inside = move(renamed, "game.html", "pages/game.html");
+  assert.equal(mainOf(move(inside, "pages/", "p/")), "p/game.html");
+  assert.equal(mainOf(move(start, "index.html", "index.txt")), undefined);
+  assert.equal(mainOf(remove(setMain(start, "other.html"), "other.html")), "index.html");
+  assert.equal(mainOf(remove(inside, "pages/")), undefined);
+  assert.equal(mainOf(setMain(start, "gone.html")), "index.html");
+  assert.ok(nameError(start, "", ".main"));
+  assert.equal(filesError([...renamed]), undefined);
+  // a fork that renamed it, sent back to the original
+  const { files: merged, clashes } = merge(start, new Map(start).set("a.js", "2"), renamed, "now");
+  assert.deepEqual([mainOf(merged), merged.has("index.html"), clashes], ["game.html", false, []]);
+  for (const src of ["../a.js", "/a.js"]) assert.match(build(new Map([["p/g.html", `<script src="${src}"></script>`], ["a.js", "1"], [".main", "p/g.html"]])).html, /src="data:text\/javascript/);
+  const same = `<script src="https://x.com/a.js"></script><a href="#top">`, page = (html: string, more = {}) => build(new Map(Object.entries({ "index.html": html, "a.js": "1", ...more }))).html;
+  assert.equal(page(same), same); // not ours
+  for (const name of ["my file.js", "100%.js", "é.js"]) assert.match(page(`<script src="${name}"></script>`, { [name]: "1" }), /src="data:/, name);
+  for (const src of ["a.js", "./a.js", "/a.js"]) assert.match(build(new Map([["index.html", `<script src="${src}"></script>`], ["a.js", "1"]])).html, /src="data:text\/javascript/);
 });

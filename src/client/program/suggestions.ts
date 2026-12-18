@@ -8,7 +8,7 @@ import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { languageFor } from "../editor/Editor.tsx";
 import "../editor/editor.css";
-import { isFolder, type Files } from "../editor/files.ts";
+import { isFolder, mainKey, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
 import { button, handle, link, make, person, send } from "./parts.ts";
 import { here, onLeave } from "../visit.ts";
@@ -110,7 +110,7 @@ function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorV
   if (!changed.length) return box.replaceChildren(make("p", "quiet", "The program already has all of this."));
   box.replaceChildren(...changed.map(path => {
     const old = before.get(path), text = after.get(path);
-    const part = make("section", "diff editor"), top = make("h3", "", path);
+    const part = make("section", "diff editor"), top = make("h3", "", path === mainKey ? "Main page" : path);
     if (old === undefined || text === undefined) top.append(make("span", "quiet", old === undefined ? " New" : " Deleted"));
     part.append(top);
     if (!isFolder(path)) views.push(new EditorView({

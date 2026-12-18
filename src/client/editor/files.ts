@@ -8,10 +8,21 @@ export const nameOf = (path: string) => path.slice(parentOf(path).length).replac
 export const isIn = (path: string, target: string) => path === target || (isFolder(target) && path.startsWith(target));
 export const movePath = (path: string, from: string, to: string) => isIn(path, from) ? to + path.slice(from.length) : path;
 
+// Which page runs first, if it isn't index.html. It's kept with the files so saves, forks and suggestions all have it too
+export const mainKey = ".main";
+export const isPage = (path: string) => /\.html$/i.test(path);
+export const mainOf = (files: Files) => [files.get(mainKey), "index.html"].find(path => path && isPage(path) && files.has(path));
+export function setMain(files: Files, path = "") {
+  const after = new Map(files);
+  if (isPage(path) && path !== "index.html") after.set(mainKey, path);
+  else after.delete(mainKey);
+  return after;
+}
+
 export function list(files: Files, folder: string) {
   const found = new Set<string>();
   for (const path of files.keys()) {
-    if (path === folder || !path.startsWith(folder)) continue;
+    if (path === folder || path === mainKey || !path.startsWith(folder)) continue;
     const end = path.indexOf("/", folder.length);
     found.add(end < 0 ? path : path.slice(0, end + 1));
   }
@@ -22,10 +33,17 @@ export function list(files: Files, folder: string) {
 const keep = (files: Map<string, string>, folder: string) => folder ? files.set(folder, "") : files;
 
 export const add = (files: Files, path: string) => new Map(files).set(path, "");
-export const remove = (files: Files, path: string) =>
-  keep(new Map([...files].filter(([p]) => !isIn(p, path))), parentOf(path));
-export const move = (files: Files, from: string, to: string) =>
-  keep(new Map([...files].map(([p, text]) => [movePath(p, from, to), text])), parentOf(from));
+/** Leaves out anything that's already inside one of the others */
+export const outermost = (paths: string[]) => paths.filter(p => !paths.some(other => other !== p && isIn(p, other)));
+
+export function remove(files: Files, path: string) {
+  const main = mainOf(files), after = keep(new Map([...files].filter(([p]) => !isIn(p, path))), parentOf(path));
+  return main && isIn(main, path) ? setMain(after) : after;
+}
+export function move(files: Files, from: string, to: string) {
+  const main = mainOf(files), after = keep(new Map([...files].map(([p, text]) => [movePath(p, from, to), text])), parentOf(from));
+  return main && isIn(main, from) ? setMain(after, movePath(main, from, to)) : after;
+}
 
 const badPart = (p: string) => !p || p !== p.trim() || p === "." || p === ".." || /[\\:*?"<>|\x00-\x1f]/.test(p);
 
@@ -34,7 +52,7 @@ export function nameError(files: Files, folder: string, name: string, self?: str
   const parts = name.split("/");
   if (!name.trim()) return "Type a name.";
   if (name.length > 200) return "That name is too long.";
-  if (parts.some(badPart)) return "That name won't work. Try letters, numbers, dots and dashes.";
+  if (parts.some(badPart) || (folder + name).toLowerCase() === mainKey) return "That name won't work. Try letters, numbers, dots and dashes.";
   const all = [...files.keys()].filter(p => !self || !isIn(p, self)).map(p => p.toLowerCase());
   const path = (folder + name).toLowerCase();
   if (all.some(p => p === path || p.startsWith(path + "/"))) return `${name} already exists here.`;

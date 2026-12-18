@@ -18,7 +18,7 @@
 .files-top > span { flex: 1; font-weight: 600; }
 .files-top .btn { width: 28px; min-height: 28px; }
 
-.tree { flex: 1; overflow: auto; padding-bottom: 24px; outline: none; }
+.tree { position: relative; flex: 1; overflow: auto; padding-bottom: 24px; outline: none; }
 .tree > p { margin: 8px 12px; }
 
 .file { position: relative; display: flex; align-items: center; gap: 4px; height: 24px; padding-right: 4px; cursor: pointer; }
@@ -26,13 +26,18 @@
 .file.is-picked { background: var(--press); }
 .tree:focus-visible .file.is-picked { box-shadow: inset 0 0 0 1px var(--select); }
 .tree.is-drop, .file.is-drop { background: color-mix(in srgb, var(--select), transparent 80%); }
-.file .cut { flex: 1; white-space: nowrap; }
+.file .cut { white-space: nowrap; }
+.file-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.file-name + * { margin-left: auto; }
+.select-box { position: absolute; z-index: 1; box-sizing: border-box; border: 1px solid var(--select); background: color-mix(in srgb, var(--select), transparent 85%); pointer-events: none; }
 .guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--press); }
 .arrow { display: flex; flex: none; width: 16px; }
 .arrow svg { width: 16px; height: 16px; }
 .arrow.is-open { rotate: 90deg; }
 .kind { display: flex; }
 
+.file-main { display: flex; flex: none; color: var(--quiet); }
+.file-main svg { width: 16px; height: 16px; }
 .file-dots { display: none; padding: 0 4px; border: 0; background: none; color: inherit; }
 
 @media (pointer: coarse) {

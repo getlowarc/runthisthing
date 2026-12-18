@@ -11,6 +11,7 @@ export { default as files } from "@tabler/icons/outline/layout-sidebar.svg?raw";
 export { default as folder } from "@tabler/icons/outline/folder.svg?raw";
 export { default as folderOpen } from "@tabler/icons/outline/folder-open.svg?raw";
 export { default as fork } from "@tabler/icons/outline/git-fork.svg?raw";
+export { default as home } from "@tabler/icons/outline/home.svg?raw";
 export { default as html } from "@tabler/icons/outline/file-type-html.svg?raw";
 export { default as info } from "@tabler/icons/outline/info-circle.svg?raw";
 export { default as js } from "@tabler/icons/outline/file-type-js.svg?raw";

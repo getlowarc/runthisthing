@@ -2,7 +2,7 @@
 import { api } from "./account/account.ts";
 import { addressOf } from "../address.ts";
 import { build } from "./editor/build.ts";
-import { isFolder, type Files } from "./editor/files.ts";
+import { isFolder, mainKey, mainOf, type Files } from "./editor/files.ts";
 import * as icons from "./icons.ts";
 
 export type Program = {
@@ -158,6 +158,12 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   const run = (focus = true, waited = false) => {
     clear();
     note.hidden = true;
+    if (!mainOf(program.files)) {
+      stop();
+      note.textContent = "There's no main page." + (pane ? " You can set one from an HTML file's menu." : "");
+      note.hidden = false;
+      return;
+    }
     next?.remove();
     next = document.createElement("iframe");
     next.className = "is-next";
@@ -215,7 +221,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
       ranBefore = true;
       const base = addressOf(program.name, program.by, domain), { html, names: inside } = plain ? build(program.files) : {};
       names = inside ?? new Map([[base, "index.html"], ...[...program.files.keys()].map(path => [base + path.split("/").map(encodeURIComponent).join("/"), path] as const)]);
-      return next.contentWindow!.postMessage({ html, owner: program.owner, files: [...program.files].filter(([path]) => !isFolder(path)) }, new URL(base).origin);
+      return next.contentWindow!.postMessage({ html, main: mainOf(program.files), owner: program.owner, files: [...program.files].filter(([path]) => !isFolder(path) && path !== mainKey) }, new URL(base).origin);
     }
     if (type === "size") return resize(w, h);
     if (!["log", "info", "warn", "error", "blocked"].includes(type)) return;

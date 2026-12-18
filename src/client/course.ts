@@ -16,7 +16,7 @@ export default async (swap: Swap) => {
   const box = $("course");
   if (!course || part && !lesson) return void (box.innerHTML = `<p>There's no ${course ? "lesson" : "course"} here.</p><a class="btn btn-second" href="${course ? "/course?" + id : "/learn"}"><span>${course ? esc(course.name) : "Learn"}</span></a>`);
   const done = finished(course);
-  document.title = `${lesson ? lesson.name + " - " : ""}${course.name} - RunThisThing`;
+  document.title = `${lesson ? lesson.name + " - " : ""}${course.name}`;
   if (!lesson) return void (box.innerHTML = `<div class="page-top"><h1>${esc(course.name)}</h1>${done.size ? `<span class="quiet">${done.size} of ${course.lessons.length} finished</span>` : ""}</div>
     <ol class="people lessons">${course.lessons.map(l => `<li><a class="btn" href="/course?${id}&${l.id}"><span>${icon(done.has(l.id) ? "circle-check" : l.video ? "player-play" : "file-text")}<span class="cut">${esc(l.name)}${done.has(l.id) ? `<span class="unseen">, finished</span>` : ""}</span><span class="quiet">${l.video ? "Video" : "Article"}</span></span></a></li>`).join("")}</ol>`);
 
