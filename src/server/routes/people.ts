@@ -119,6 +119,24 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     res.json(results);
   });
 
+  router.get("/people/:name/card", async (req, res) => {
+    const who = await db.prepare(`SELECT name, nick, bio, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img FROM people WHERE name = ?`).bind(req.params.name).first();
+    if (!who) return void res.status(404).json({ error: "Nobody has that username." });
+    res.set("Cache-Control", "private, max-age=60").json(who);
+  });
+
+  router.get("/people/:name/comments", async (req, res) => {
+    const page = Math.max(0, Math.min(1e6, Math.trunc(Number(req.query.page)) || 0));
+    const { results } = await db.prepare(`
+      SELECT c.id, c.text, c.created, c.edited, c.parent IS NOT NULL AS reply, c.program, p.name AS programName, a.name AS postBy, a.nick AS postNick,
+        1 + (SELECT coalesce(sum(vote), 0) FROM comment_votes WHERE comment = c.id) AS score
+      FROM comments c LEFT JOIN programs p ON p.id = c.program LEFT JOIN posts w ON w.id = c.post LEFT JOIN people a ON a.id = w.author
+      WHERE c.author = (SELECT id FROM people WHERE name = ?1) AND c.deleted = 0
+        AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2)
+      ORDER BY ${req.query.sort === "top" ? "score DESC," : ""} c.created DESC, c.id DESC LIMIT 31 OFFSET ?3`).bind(req.params.name, await userId(req) ?? "", page * 30).all();
+    res.json({ comments: results.slice(0, 30), more: results.length > 30 });
+  });
+
   router.get("/people/:name", async (req, res) => {
     const who = await db.prepare(`
       SELECT id, name, nick, bio, joined,
@@ -128,7 +146,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         (SELECT count(*) FROM comments WHERE author = people.id AND deleted = 0) AS comments
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that username." });
-    const { results: programs } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(who.id!).all();
+    const { results: programs } = await db.prepare(`SELECT ${card}, p.is_fork AS isFork FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(who.id!).all();
     const viewer = await userId(req) ?? "";
     // TODO: page these once someone has thousands
     const { results: related } = await db.prepare(`

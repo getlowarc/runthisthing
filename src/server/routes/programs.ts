@@ -94,7 +94,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.get("/invites", async (req, res) => {
-    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, o.name AS by, o.nick AS byNick FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
+    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, o.name AS by, o.nick AS byNick, EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = i.person) AS owning FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
       .bind(await userId(req) ?? "").all();
     res.json(results);
   });
@@ -253,8 +253,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id/developers", async (req, res) => {
     const me = await userId(req) ?? "";
     const [people, invited, you] = await Promise.all([
-      db.prepare("SELECT o.name, o.nick, o.id = p.owner AS isOwner, d.updated FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ? ORDER BY d.updated DESC, o.name").bind(req.params.id).all(),
-      db.prepare("SELECT o.name, o.nick FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ? AND p.owner = ? ORDER BY i.created").bind(req.params.id, me).all(),
+      db.prepare("SELECT o.name, o.nick, o.id = p.owner AS isOwner, d.updated, ?2 IN (p.owner, o.id) AND EXISTS (SELECT 1 FROM invites WHERE program = p.id AND person = o.id) AS offered FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ?1 ORDER BY d.updated DESC, o.name").bind(req.params.id, me).all(),
+      db.prepare("SELECT o.name, o.nick FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ?1 AND p.owner = ?2 AND o.id NOT IN (SELECT person FROM developers WHERE program = ?1) ORDER BY i.created").bind(req.params.id, me).all(),
       db.prepare("SELECT 1 FROM invites WHERE program = ? AND person = ?").bind(req.params.id, me).first(),
     ]);
     res.json({ people: people.results, invited: invited.results, invitedYou: !!you });
@@ -279,11 +279,30 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   router.post("/:id/join", async (req, res) => {
     const { id } = req.params, person = await userId(req) ?? "";
-    const [joined] = await db.batch([
+    const [owns, joined] = await db.batch([
+      db.prepare("UPDATE programs SET owner = ?2 WHERE id = ?1 AND (id, ?2) IN (SELECT program, person FROM invites) AND (id, ?2) IN (SELECT program, person FROM developers)").bind(id, person),
       db.prepare("INSERT INTO developers (program, person) SELECT program, person FROM invites WHERE program = ? AND person = ? ON CONFLICT DO NOTHING").bind(id, person),
       db.prepare("DELETE FROM invites WHERE program = ? AND person = ?").bind(id, person),
+      // it comes off any team the new owner isn't on
+      db.prepare("DELETE FROM team_programs WHERE program = ?1 AND team NOT IN (SELECT team FROM team_members WHERE person = (SELECT owner FROM programs WHERE id = ?1))").bind(id),
     ]);
-    if (!joined!.meta.changes) return void res.status(403).json({ error: "That invite was canceled." });
+    if (!owns!.meta.changes && !joined!.meta.changes) return void res.status(403).json({ error: "That invite was canceled." });
+    res.json({});
+  });
+
+  // an invite for someone who's already a developer is to be the owner, one at a time. Saying yes is the same as joining
+  const offers = "DELETE FROM invites WHERE program = ?1 AND person IN (SELECT person FROM developers WHERE program = ?1)";
+  router.put("/:id/owner", async (req, res) => {
+    const { id } = req.params, me = await userId(req) ?? "";
+    if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can do that." });
+    const who = await db.prepare(`SELECT o.id FROM developers d JOIN people o ON o.id = d.person WHERE d.program = ?1 AND o.name = ?2 AND o.id <> ?3
+      AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, o.id) AND blocked IN (?3, o.id))`).bind(id, String(req.body?.name ?? ""), me).first<{ id: string }>();
+    if (!who) return void res.status(403).json({ error: "You can't make them the owner." });
+    await db.batch([db.prepare(offers).bind(id), db.prepare("INSERT INTO invites (program, person, created) VALUES (?, ?, ?)").bind(id, who.id, Date.now())]);
+    res.json({});
+  });
+  router.delete("/:id/owner", async (req, res) => {
+    await db.prepare(`${offers} AND ?2 IN (person, (SELECT owner FROM programs WHERE id = ?1))`).bind(req.params.id, await userId(req) ?? "").run();
     res.json({});
   });
 

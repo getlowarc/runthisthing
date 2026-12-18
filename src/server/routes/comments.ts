@@ -8,15 +8,17 @@ export const flag = (x: unknown) => x === true || x === false;
 export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? text.trim() : "";
 export const badText = (what: string) => `${what} are 1 to 2000 letters.`;
 
-// what's different between the two. Posts don't have developers
+// what's different between the two. Posts don't have developers. team is the teams it's on
 const kinds = {
-  program: { owner: "owner", develops: (program: string) => `EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ?3)` },
-  post: { owner: "author", develops: () => "0" },
+  program: { owner: "owner", team: "SELECT team FROM team_programs WHERE program = comments.program", develops: (program: string) => `EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ?3)` },
+  post: { owner: "author", team: "SELECT team FROM posts WHERE id = comments.post", develops: () => "0" },
 };
 
 export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds) {
   const router = Router();
-  const { owner, develops } = kinds[on];
+  const { owner, team, develops } = kinds[on];
+  const badges = `EXISTS (SELECT 1 FROM developers WHERE program = comments.program AND person = comments.author) AS developer,
+        EXISTS (SELECT 1 FROM team_members WHERE person = comments.author AND team IN (${team})) AS team`;
 
   // TODO: load older ones as you scroll. Past 2000, the oldest threads get left out
   router.get("/:on/comments", async (req, res) => {
@@ -28,7 +30,8 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT vote FROM comment_votes WHERE comment = c.id AND person = ?2) AS vote,
         EXISTS (SELECT 1 FROM muted_threads WHERE comment = c.id AND person = ?2) AS muted,
         EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2) AS reported,
-        EXISTS (SELECT 1 FROM blocks WHERE person = ?2 AND blocked = c.author) AS blocked
+        EXISTS (SELECT 1 FROM blocks WHERE person = ?2 AND blocked = c.author) AS blocked,
+        ${badges.replaceAll("comments.", "c.")}
       FROM comments c LEFT JOIN people o ON o.id = c.author LEFT JOIN comments t ON t.id = c.parent
       WHERE c.${on} = ?1 ORDER BY coalesce(t.pinned, c.pinned) DESC, coalesce(c.parent, c.id) DESC, c.id LIMIT 2000`)
       .bind(req.params.on, await userId(req) ?? "").all();
@@ -49,7 +52,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
       SELECT p.id, t.id, ?3, ?4, ?5 FROM ${on}s p LEFT JOIN comments t ON t.id = ?2 AND t.${on} = p.id AND t.parent IS NULL
       WHERE p.id = ?1 AND (?2 IS NULL OR t.locked = 0 OR t.locked = 1 AND ${develops("p.id")})
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (p.${owner}, t.author)) -- they blocked you
-      RETURNING id, created`).bind(req.params.on, parent, person, text, now).first();
+      RETURNING id, created, ${badges}`).bind(req.params.on, parent, person, text, now).first();
     if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted." : `You can't comment here. It might have been deleted.` });
     res.status(201).json(made);
   });

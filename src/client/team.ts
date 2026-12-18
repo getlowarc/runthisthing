@@ -13,7 +13,7 @@ export default async (swap: Swap) => {
   const name = decodeURIComponent(location.pathname.split("/")[2] ?? "");
   if (!name) await leave("/teams");
   const at = "/teams/" + encodeURIComponent(name);
-  const [me, { data: t, error }, { posts, error: broke }] = await Promise.all([getMe(), api(at), loadPosts(name)]);
+  const [me, { data: t, error }, { posts, error: broke }] = await Promise.all([getMe(), api(at), loadPosts({ team: name })]);
   swap(me);
   const problem = document.querySelector("main [role=alert]")!;
   if (error) return void ($("team").innerHTML = `<p>${esc(error)}</p>`);
@@ -59,7 +59,7 @@ export default async (swap: Swap) => {
     if (box) go("", { bio: box.querySelector("textarea")!.value }, "PATCH");
   };
 
-  $("members").innerHTML = t.members.map((m: any) => `<li>${avatar(m.nick || m.name, m.img)}
+  $("members").innerHTML = t.members.map((m: any) => `<li>${avatar(m.nick || m.name, m.img, m.name)}
     <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
     ${rank === 3 && m.role !== "leader" ? `<button class="btn btn-second" data-role="${m.role === "captain" ? "member" : "captain"}" data-who="${esc(m.name)}"><span>${m.role === "captain" ? "Make member" : "Make captain"}</span></button>` : ""}
     ${rank >= 2 && rank > ranks[m.role]! ? `<button class="btn btn-second" data-remove="${esc(m.name)}"><span>Remove</span></button>` : ""}</li>`).join("");
@@ -72,7 +72,7 @@ export default async (swap: Swap) => {
   $("invite").hidden = rank < 2;
   const who = findPeople($("invite").querySelector("input"));
   $("invite").onsubmit = async (e: SubmitEvent) => { e.preventDefault(); go("/invites", { name: await who() }); };
-  $("invites").innerHTML = t.invites.map((p: any) => `<li>${avatar(p.nick || p.name, p.img)}
+  $("invites").innerHTML = t.invites.map((p: any) => `<li>${avatar(p.nick || p.name, p.img, p.name)}
     <div>${personLink(p.name, p.nick)} <span class="quiet">Invited</span></div>
     <button class="btn btn-second" data-cancel="${esc(p.name)}"><span>Cancel</span></button></li>`).join("");
   $("invites").onclick = (e: MouseEvent) => { const n = (e.target as Element).closest<HTMLElement>(".btn")?.dataset.cancel; if (n) go(`/invites/${encodeURIComponent(n)}`, {}, "DELETE"); };

@@ -30,6 +30,8 @@ export type Comment = Scored & {
   deleted?: boolean;
   reported?: boolean;
   blocked?: boolean;
+  developer?: boolean;
+  team?: boolean;
 };
 type Props = { user?: string; nick?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; onCount?: (n: number) => void; saveTo?: string; img?: string };
 type Change = (id: string, to: Partial<Comment>) => Promise<string>;
@@ -39,13 +41,13 @@ export async function loadComments(from: string): Promise<{ comments: Comment[];
   return { error, comments: error ? [] : data.map((c: any) => ({
     ...c, id: String(c.id), parent: c.parent ? String(c.parent) : undefined, by: c.by ?? "", at: new Date(c.created),
     edited: c.edited ? new Date(c.edited) : undefined, vote: c.vote ?? undefined,
-    pinned: !!c.pinned, locked: !!c.locked, muted: !!c.muted, deleted: !!c.deleted, reported: !!c.reported, blocked: !!c.blocked,
+    pinned: !!c.pinned, locked: !!c.locked, muted: !!c.muted, deleted: !!c.deleted, reported: !!c.reported, blocked: !!c.blocked, developer: !!c.developer, team: !!c.team,
   })) };
 }
 
 // Without saveTo it only changes this page
 // TODO: new comments need a Durable Object to show up live
-export function Discussion({ user, nick, owner, developers, start, ownerIs = "Owner", onCount, saveTo, img }: Props) {
+export function Discussion({ user, nick, owner, developers, start, ownerIs = "owner", onCount, saveTo, img }: Props) {
   const [all, setAll] = useState(start);
   const [sort, setSort] = useState<"Recent" | "Top">("Recent");
   const [target, setTarget] = useState("");
@@ -80,7 +82,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "Ow
   const post = async (text: string, parent?: string) => {
     const { data, error } = await send("", { text, parent }, "POST");
     if (error) return error;
-    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0 }]);
+    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0, developer: !!data.developer, team: !!data.team }]);
     if (!parent) setSort("Recent");
     return "";
   };
@@ -194,14 +196,13 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
   const hidden = c.deleted ? "This comment was deleted." : c.blocked ? "You blocked this person." : c.reported ? "You reported this comment." : "";
   return (
     <article ref={box} className={"comment" + (c.id === target ? " is-target" : "")} id={"comment-" + c.id} aria-label={hidden || "Comment by " + shown}>
-      <Avatar name={hidden ? "" : shown} img={hidden ? "" : c.img} />
+      <Avatar name={hidden ? "" : shown} img={hidden ? "" : c.img} who={hidden ? undefined : c.by} />
       <div className="comment-body">
         {hidden ? (
           <p className="quiet">{hidden} {(c.reported || c.blocked) && <button className="link" onClick={() => unhide(c.id)}>Show it</button>}</p>
         ) : <>
           <div className="comment-top">
             <PersonLink name={c.by} nick={c.byNick} className="cut" />
-            {c.by === owner && <span className="badge">{ownerIs}</span>}
             <span className="quiet">
               <time dateTime={c.at.toISOString()} title={c.at.toLocaleString()}>{ago(c.at)}</time>
               {c.edited && <span title={c.edited.toLocaleString()}> (edited)</span>}
@@ -209,6 +210,8 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
               {c.locked && " · Developers only"}
               {c.muted && " · Muted"}
             </span>
+            {c.by === owner ? <span className="badge">{ownerIs}</span> : c.developer && <span className="badge">dev</span>}
+            {c.team && <span className="badge">team</span>}
             <button className="btn btn-icon" aria-label={"Options for this comment by " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
           </div>
           {editing

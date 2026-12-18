@@ -228,6 +228,7 @@ svg:has(> use), .icon-tabler {
   color: #fff;
   font-size: 11px;
   line-height: 18px;
+  text-transform: lowercase;
 }
 
 .avatar {
@@ -239,8 +240,6 @@ svg:has(> use), .icon-tabler {
 }
 span.avatar { display: grid; place-items: center; }
 img.avatar { object-fit: cover; }
-/* tall pages start at the top */
-img:is(.card-thumb, .tiny-thumb, .avatar) { object-position: top; }
 
 .header {
   display: grid;
@@ -493,6 +492,39 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .ask::backdrop { background: rgb(0 0 0 / .6); }
 .ask p { margin: 0 0 16px; overflow-wrap: anywhere; }
 .ask form { display: flex; justify-content: end; gap: 8px; }
+
+/* pointing at someone's picture */
+.who {
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 14px;
+  overflow: visible;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: inherit;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.who:popover-open { display: flex; gap: 14px; }
+.who .avatar { flex: none; width: 80px; height: 80px; font-size: 34px; }
+.who-name a { color: inherit; font-size: 16px; font-weight: 600; text-decoration: none; }
+.who-name a:hover { text-decoration: underline; }
+.who p { margin: 4px 0 0; }
+.who::after { content: ""; position: absolute; bottom: -7px; left: calc(var(--tip) - 6px); width: 12px; height: 12px; border: solid var(--border); border-width: 0 1px 1px 0; background: var(--bg); rotate: 45deg; }
+.who.is-under::after { top: -7px; bottom: auto; border-width: 1px 0 0 1px; }
+
+/* someone's comments, on their profile */
+.history > li { padding: 12px 0; }
+.history { margin: 0; padding: 0; list-style: none; }
+.history > li + li { border-top: 1px solid var(--press); }
+.history .comment-top { margin-bottom: 4px; }
+.history .comment-top > a { overflow: hidden; text-overflow: ellipsis; }
+.history .votes { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+.history .votes svg { width: 18px; height: 18px; }
 
 /* discussion */
 .discussion .avatar { display: grid; flex: none; width: 36px; height: 36px; place-items: center; }
@@ -754,6 +786,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 /* just the nickname where it's tight */
 @media (max-width: 640px), (max-height: 479px) {
   .handle { display: none; }
+  .people li:has(button + button) { flex-wrap: wrap; justify-content: end; }
   :is(.person-list, #found, #list, #suspended, #usernames) .handle { display: inline; }
 }
 

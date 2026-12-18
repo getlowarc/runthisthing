@@ -9,7 +9,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
   const router = Router();
 
   // post and comment are for links to one that's too old to be in here
-  // the newest 300, plus the last month from you and people you follow and your teams. With ?team it's that team's newest 30. TODO: pick them better once there are that many
+  // the newest 300, plus the last month from you and people you follow and your teams. With ?team it's that team's newest 30, and ?by is one person's, newest or ?sort=top first. TODO: pick them better once there are that many
   router.get("/", async (req, res) => {
     const { results } = await db.prepare(`
       SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
@@ -24,12 +24,12 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         coalesce((SELECT 1 + best FROM follows WHERE person = w.author AND follows = ?1), 0) AS them,
         (SELECT name FROM teams WHERE id = w.team) AS team, EXISTS (SELECT 1 FROM team_members WHERE team = w.team AND person = ?1) AS yourTeam
       FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program
-      WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR iif(?5 <> '', w.team = (SELECT id FROM teams WHERE name = ?5), w.id IN (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
-          OR (w.author = ?1 OR w.author IN (SELECT follows FROM follows WHERE person = ?1) OR w.team IN (SELECT team FROM team_members WHERE person = ?1)) AND w.created > ?4)
+      WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR CASE WHEN ?6 <> '' THEN w.author = (SELECT id FROM people WHERE name = ?6) WHEN ?5 <> '' THEN w.team = (SELECT id FROM teams WHERE name = ?5) ELSE w.id IN (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
+          OR (w.author = ?1 OR w.author IN (SELECT follows FROM follows WHERE person = ?1) OR w.team IN (SELECT team FROM team_members WHERE person = ?1)) AND w.created > ?4 END
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author)
-      ORDER BY w.created DESC LIMIT iif(?5 <> '', 30, -1)`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000, String(req.query.team ?? "")).all();
+      ORDER BY ${req.query.sort === "top" ? "(SELECT coalesce(sum(vote), 0) FROM post_votes WHERE post = w.id) DESC," : ""} w.created DESC LIMIT CASE WHEN ?6 <> '' THEN 300 WHEN ?5 <> '' THEN 30 ELSE -1 END`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000, String(req.query.team ?? ""), String(req.query.by ?? "")).all();
     res.json(results);
   });
 
