@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Every address on runthisthing.dev opens this. It gets a program's files from RunThisThing, then turns into the program -->
+<meta charset="utf-8">
+<title>RunThisThing</title>
+<script src="/spy.js"></script>
+<script>
+  const local = location.hostname.endsWith(".localhost");
+  const isSite = origin => origin === "https://runthisthing.com" || local && /^http:\/\/localhost:\d+$/.test(origin);
+  const types = { html: "text/html", css: "text/css", js: "text/javascript", mjs: "text/javascript", json: "application/json", svg: "image/svg+xml" };
+  const base = location.pathname.replace(/\/?$/, "/");
+
+  const start = async () => {
+    let plain = false; // some browsers and settings don't allow service workers here
+    try {
+      await Promise.race([
+        navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => caches.open("files")),
+        new Promise((_, no) => setTimeout(no, 3000)),
+      ]);
+    } catch { plain = true; }
+
+    addEventListener("message", async e => {
+      if (e.source !== parent || !isSite(e.origin)) return; // or any site could run code as this person
+      if (plain) return location.replace(URL.createObjectURL(new Blob([withSpy(e.data.html)], { type: "text/html; charset=utf-8" })));
+      if (e.data.owner) await newOwner(String(e.data.owner));
+      // ponytail: the same program open in two tabs shares these, so the last one to start wins
+      const cache = await caches.open("files");
+      const files = new Map(e.data.files.map(([path, text]) => [base + path.split("/").map(encodeURIComponent).join("/"), text]));
+      const old = (await cache.keys()).filter(r => !files.has(new URL(r.url).pathname) && new URL(r.url).pathname.startsWith(base));
+      await Promise.all([
+        ...old.map(r => cache.delete(r)),
+        ...[...files].map(([path, text]) => cache.put(path, new Response(text, { headers: { "content-type": (types[path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
+      ]);
+      location.replace(base);
+    }, { once: true });
+    parent.postMessage({ type: "ready", plain }, "*");
+  };
+
+  // usernames can change hands, and the next person doesn't get to see what people saved before
+  const newOwner = async owner => {
+    const box = await caches.open("owner"), last = await (await box.match("/"))?.text();
+    if (last === owner) return;
+    if (last) {
+      localStorage.clear();
+      for (const c of document.cookie.split("; ")) document.cookie = c.split("=")[0] + "=; max-age=0; path=/";
+      for (const name of await caches.keys()) if (name !== "owner") await caches.delete(name);
+      for (const { name } of await indexedDB.databases()) await new Promise(done => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = done; });
+    }
+    await box.put("/", new Response(owner));
+  };
+
+  if (top === window) location.replace((local ? "http://localhost:5173" : "https://runthisthing.com") + "/api/programs/at/" + location.hostname.split(".")[0] + base.slice(0, -1));
+  else start();
+</script>

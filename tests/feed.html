@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- News full of made-up posts. Needs npm run dev -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fake News page</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div class="page-top"><h1>News</h1></div>
+    <div id="feed"></div>
+
+    <div id="fake"><p class="quiet">Test versions, not part of the page:</p>
+    <div class="program-do" id="try">
+      <button class="btn is-selected" value="user"><span>Signed in</span></button>
+      <button class="btn" value="new"><span>Follows nobody</span></button>
+      <button class="btn" value="out"><span>Signed out</span></button>
+      <button class="btn" value="none"><span>No posts</span></button>
+    </div></div>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    import { openNews } from "/src/client/news/News.tsx";
+
+    // fake posts, delete later
+    const at = hours => new Date(Date.now() - hours * 3600000);
+    const program = (name, by, img) => ({ name, by, img, url: "/run?" + encodeURIComponent(name) });
+    const dodge = program("Space Dodge", "orbitkid", programs[0][5]), hills = program("Hills", "pixelfern", programs[1][5]);
+    const post = (id, by, hours, text, up, more) => ({ id, by, at: at(hours), text, up, down: 0, comments: [], ...more });
+    const posts = [
+      post("1", "RunThisThing", 30, "**Comments are here!** Every program has a Discussion screen now. Tell us what's broken.", 212, { from: "site", comments: [
+        { id: "n1", by: "mossy", at: at(29), text: "finally", up: 31, down: 0 },
+        { id: "n2", parent: "n1", by: "pixelfern", at: at(28), text: "@mossy right??", up: 6, down: 0 },
+      ] }),
+      post("2", "pixelfern", 2, "Made the hills move. Took me *way* too long to figure out `Math.sin`", 18, { program: hills, comments: [
+        { id: "n3", by: "orbitkid", at: at(1), text: "How did you do the sun?", up: 2, down: 0 },
+        { id: "n4", parent: "n3", by: "pixelfern", at: at(0.5), text: "It's just a circle lol", up: 4, down: 0 },
+      ] }),
+      post("3", "mossy", 4, "Does anyone know why this logs 0 every time?\n```js\nfor (var i = 0; i < 3; i++);\nconsole.log(i * 0);\n```", 3),
+      post("4", "orbitkid", 8, "Space Dodge has a boss now, ||it's a really big rock||", 9, { program: dodge, comments: [
+        { id: "n5", by: "mossy", at: at(7.5), text: "I can't beat it", up: 3, down: 0 },
+      ] }),
+      post("a9", "mossy", 7.5, "I can't beat it", 0, { did: "commented on", toYou: true, where: { name: "your post", url: "#comment-n5" } }),
+      post("5", "newperson", 6, "hi i just joined, this is my first program", 44, { program: program("my first program", "newperson", "") }),
+      post("6", "Pixel Pals", 12, "We're making a platformer and need someone who's good at **sound**.", 15, { from: "team" }),
+      post("7", "someone-with-a-long-username", 20, "Here's a list of everything I learned this month", 27),
+      post("8", "grumpy", 3, "this site is bad", 0, { down: 12 }),
+      post("a1", "mossy", 1, "", 0, { did: "forked", program: hills }),
+      post("a2", "pixelfern", 5, "", 0, { did: "made", program: program("Cloud maker with a really long name", "pixelfern", square(200)) }),
+      post("a10", "mossy", 0.2, "", 0, { did: "invited you to", toYou: true, program: program("Cat Dodge", "mossy", square(120)), answer: async () => "" }),
+      post("a3", "mossy", 3, "", 0, { did: "followed you", toYou: true }),
+      post("a5", "newperson", 1.5, "@orbitkid whoa, I never got that far", 0, { did: "replied to you on", toYou: true, where: { name: "Rock Dodge", url: "/discussion#comment-c1" } }),
+      post("a6", "pixelfern", 0.5, "It's just a circle lol", 0, { did: "replied to you on", toYou: true, where: { name: "pixelfern's post", url: "#comment-n4" } }),
+      post("a7", "mossy", 7, "finally", 0, { did: "commented on", where: { name: "RunThisThing's post", url: "#comment-n1" } }), // shouldn't show
+      post("a8", "pixelfern", 4.5, "Oh nice find, fixed it", 0, { did: "replied in your thread on", toYou: true, where: { name: "Rock Dodge", url: "/discussion#comment-b1" } }),
+      post("a4", "grumpy", 1, "", 0, { did: "forked", program: dodge }),
+      ...Array.from({ length: 14 }, (_, i) => post("m" + i, i % 2 ? "mossy" : "newperson", 50 + i * 9, `Day ${14 - i} of making a game every day`, 14 - i)),
+    ];
+    const bonds = { pixelfern: { you: 1, them: 0 }, mossy: { you: 1, them: 1 }, "Pixel Pals": { you: 1, them: 0 }, newperson: { you: 0, them: 1 } };
+
+    let root;
+    const open = version => {
+      root?.unmount();
+      show(version === "out" ? "out" : "user", "news");
+      root = openNews($("feed"), {
+        user: version === "out" ? undefined : "orbitkid",
+        bonds: version === "user" ? bonds : {},
+        programs: mine.map(([name, img]) => program(name, "orbitkid", img)),
+        start: version === "none" ? [] : posts,
+      });
+    };
+    pick($("try"), b => open(b.value));
+    open("user");
+  </script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+// News posts. Their comments are in comments.ts
+import type { D1Database } from "@cloudflare/workers-types";
+import { Router, type Request } from "express";
+import { report } from "../things.ts";
+import { badText, flag, textFrom } from "./comments.ts";
+import { img } from "./programs.ts";
+
+export function posts(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
+  const router = Router();
+
+  // post and comment are for links to one that's too old to be in here
+  // the newest 300, plus the last month from you and people you follow. TODO: pick them better once there are that many
+  router.get("/", async (req, res) => {
+    const { results } = await db.prepare(`
+      SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
+        (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
+        p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, (SELECT name FROM people WHERE id = p.owner) AS programBy, (SELECT nick FROM people WHERE id = p.owner) AS programNick,
+        (SELECT count(*) FROM comments WHERE post = w.id AND deleted = 0) AS count,
+        (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = 1 AND person <> ?1) AS up,
+        (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = -1 AND person <> ?1) AS down,
+        (SELECT vote FROM post_votes WHERE post = w.id AND person = ?1) AS vote,
+        EXISTS (SELECT 1 FROM muted_posts WHERE post = w.id AND person = ?1) AS muted,
+        coalesce((SELECT 1 + best FROM follows WHERE person = ?1 AND follows = w.author), 0) AS you,
+        coalesce((SELECT 1 + best FROM follows WHERE person = w.author AND follows = ?1), 0) AS them
+      FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program
+      WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR (w.id IN (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
+          OR (w.author = ?1 OR w.author IN (SELECT follows FROM follows WHERE person = ?1)) AND w.created > ?4)
+        AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
+        AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
+        AND NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author)
+      ORDER BY w.created DESC`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000).all();
+    res.json(results);
+  });
+
+  router.post("/", async (req, res) => {
+    const person = await userId(req);
+    if (!person) return void res.status(401).json({ error: "Sign in to post." });
+    const text = textFrom(req.body?.text), program = typeof req.body?.program === "string" ? req.body.program : null, now = Date.now();
+    if (!text) return void res.status(400).json({ error: badText("Posts") });
+    const who = await db.prepare("SELECT (SELECT count(*) FROM posts WHERE author = people.id AND created > ?2) AS lately FROM people WHERE id = ?1").bind(person, now - 60000).first<{ lately: number }>();
+    if (!who) return void res.status(403).json({ error: "Pick a username first." });
+    if (who.lately >= 3) return void res.status(429).json({ error: "Too many posts. Wait a minute, then try again." });
+    const made = await db.prepare(`INSERT INTO posts (author, program, text, created) SELECT ?1, ?2, ?3, ?4
+      WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) RETURNING id, created`).bind(person, program, text, now).first();
+    if (!made) return void res.status(403).json({ error: "You can only add programs you're a developer on." });
+    res.status(201).json(made);
+  });
+
+  // changes one thing at a time
+  router.patch("/:id", async (req, res) => {
+    const { text, vote, muted, hidden } = req.body ?? {}, person = await userId(req) ?? "";
+    const run = async (sql: string, ...more: (string | number)[]) => (await db.prepare(sql).bind(req.params.id, person, ...more).run()).meta.changes > 0;
+    const real = "FROM posts w JOIN people o ON o.id = ?2 WHERE w.id = ?1";
+    const put = async (table: "muted_posts" | "hidden_posts", on: boolean) => on
+      ? run(`INSERT INTO ${table} (person, post) SELECT o.id, w.id ${real} ON CONFLICT DO UPDATE SET post = excluded.post`)
+      : (await run(`DELETE FROM ${table} WHERE post = ?1 AND person = ?2`), true);
+
+    let done: boolean;
+    if (text !== undefined) {
+      if (!textFrom(text)) return void res.status(400).json({ error: badText("Posts") });
+      done = await run("UPDATE posts SET text = ?3, edited = ?4 WHERE id = ?1 AND author = ?2", textFrom(text), Date.now());
+    } else if (flag(muted)) done = await put("muted_posts", muted);
+    else if (flag(hidden)) done = await put("hidden_posts", hidden);
+    else if (vote === 1 || vote === -1) {
+      done = await run(`INSERT INTO post_votes (post, person, vote) SELECT w.id, o.id, ?3 ${real} AND w.author <> ?2 ON CONFLICT DO UPDATE SET vote = excluded.vote`, vote);
+    } else if (vote === 0) {
+      await run("DELETE FROM post_votes WHERE post = ?1 AND person = ?2");
+      done = true;
+    } else return void res.status(400).json({ error: "That request doesn't look right." });
+
+    if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
+    res.json({});
+  });
+
+  router.delete("/:id", async (req, res) => {
+    const { meta } = await db.prepare("DELETE FROM posts WHERE id = ? AND author = ?").bind(req.params.id, await userId(req) ?? "").run();
+    if (!meta.changes) return void res.status(403).json({ error: "You can't delete that. It might be gone already." });
+    res.json({});
+  });
+
+  router.post("/:id/report", async (req, res) => {
+    await report(db, res, "post", req.params.id, await userId(req), req.body);
+  });
+
+  return router;
+}

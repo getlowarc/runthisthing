@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- The Developers screen with fake data. Not part of the live site -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Developers screen test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div class="under-tabs" id="page"></div>
+
+    <p class="quiet">Test versions, not part of the page:</p>
+    <div class="program-do" id="try">
+      <button class="btn is-selected" value="5"><span>Five people</span></button>
+      <button class="btn" value="1"><span>One person</span></button>
+    </div>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    show("user");
+    programTop("Developers", "Rock Dodge");
+
+    // fake people, delete later. hours since they last changed the code
+    const people = [["mossy", 2], ["pixelfern", 30, "Owner"], ["orbitkid", 24 * 9], ["someone-with-a-very-long-username-that-keeps-going", 24 * 70], ["newperson"]]
+      .map(([name, hours, owner]) => ({ name, owner, date: hours && new Date(Date.now() - hours * 3600000) }));
+
+    const open = n => {
+      const some = n === 1 ? [people[1]] : people;
+      $("page").innerHTML = `
+        <p>Updated ${ago(some[0].date)} by <a href="/person?${some[0].name}">${some[0].name}</a></p>
+        <ul class="people">${some.map(p => `<li><a class="btn" href="/person?${p.name}"><span>
+          <span class="avatar" aria-hidden="true">${p.name[0].toUpperCase()}</span>
+          <span class="cut">${p.name}</span>${p.owner ? `<span class="quiet">Owner</span>` : ""}
+          <span class="quiet">${p.date ? ago(p.date) : "No changes yet"}</span></span></a></li>`).join("")}</ul>`;
+    };
+    pick($("try"), b => open(+b.value));
+    open(5);
+  </script>
+</body>
+</html>

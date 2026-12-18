@@ -20,7 +20,14 @@ For anything big, start a discussion first so you don't spend time on something 
 
 A maintainer reviews every change before it goes in. We won't be able to use everything, but we'll try to explain why when we don't.
 
-There's no code to run yet. Setup steps will go here once there is.
+## Running it
+
+You need [Node](https://nodejs.org) 22 or newer. Run `npm install` first, then:
+
+- `npm run dev` opens the screens. The real pages are in `pages/`, and ones with made-up data are in `tests/`. It also runs people's programs at addresses like http://name.localhost:5173, with the files in `sandbox/`.
+- `npm run server` starts the server at http://localhost:8787 with its own database on your computer. You don't need a Cloudflare account.
+- With both running, http://localhost:5173/account signs you up for real. Emails don't get sent, they show up in the server's window.
+- `npm run check` and `npm test` should both pass before you send a pull request.
 
 ## License
 

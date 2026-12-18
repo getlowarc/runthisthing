@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- The Forks screen with fake data. Not part of the live site -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forks screen test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div class="under-tabs" id="page"></div>
+
+    <p class="quiet">Test versions, not part of the page:</p>
+    <div class="program-do" id="try">
+      <button class="btn is-selected" value="fork"><span>A fork with forks</span></button>
+      <button class="btn" value="gone"><span>Original was deleted</span></button>
+      <button class="btn" value="original"><span>An original</span></button>
+      <button class="btn" value="none"><span>No forks</span></button>
+    </div>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    show("user");
+    programTop("Forks", "Rock Dodge");
+
+    // fake forks, delete later
+    const forks = ["Rock Dodge but harder", "Rock Dodge 2", "Two player Rock Dodge", "Fish Dodge", "Rock Dodge", "Rock Catcher", "Slow rocks", "Rock Dodge with sound", "Lava Dodge", "Rock Dodge", "Cat Dodge", "Rainbow rocks", "Tiny ship", "Rock Dodge test", "Meteor", "Night mode Rock Dodge", "Snow Dodge", "Rocks go up"]
+      .map((name, i) => [name, ["orbitkid", "newperson", "mossy", "someone-with-a-long-username"][i % 4], (i * 37) % 90, i % 5, 1 + i % 3, i % 6 === 4 ? "" : square(i * 47)]);
+
+    const from = {
+      fork: `<p>Forked from <a href="#program">Space Dodge</a> by <a href="/person?orbitkid">orbitkid</a></p>`,
+      gone: `<p class="quiet">Forked from a program that was deleted</p>`,
+    };
+
+    const open = version => {
+      const all = version === "none" ? [] : forks;
+      $("page").innerHTML = `
+        ${from[version] ?? ""}
+        ${all.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` :
+        `<p class="quiet">No forks yet.</p><a class="btn btn-main" href="#fork"><span>${icon("git-fork")}Fork</span></a>`}`;
+      if (all.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere(all, { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12));
+    };
+    pick($("try"), b => open(b.value));
+    open("fork");
+  </script>
+</body>
+</html>

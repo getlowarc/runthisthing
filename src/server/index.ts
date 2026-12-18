@@ -1,0 +1,89 @@
+// The server. Cloudflare sends files from dist/ by itself, everything else comes here
+import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
+import { httpServerHandler } from "cloudflare:node";
+import { env, waitUntil } from "cloudflare:workers";
+import express, { type ErrorRequestHandler, type Request } from "express";
+import { makeAuth } from "./auth.ts";
+import { asHtml, asText, type Email } from "./email.ts";
+import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
+import { comments } from "./routes/comments.ts";
+import { people } from "./routes/people.ts";
+import { posts } from "./routes/posts.ts";
+import { programs } from "./routes/programs.ts";
+import { reports, suspended } from "./routes/reports.ts";
+import { notifications } from "./routes/notifications.ts";
+import { usernames } from "./routes/usernames.ts";
+import { teams } from "./routes/teams.ts";
+
+// previews on Cloudflare don't have these, so nothing can count on them until it's used
+const local = env.SITE?.startsWith("http://localhost:");
+
+// on your own computer they only show up in the server's window
+const send = async (to: string, email: Email) => {
+  const { subject } = email, text = asText(email);
+  if (local) return console.log(`\nEmail to ${to}\n${subject}\n\n${text}\n`);
+  if (!env.EMAIL) throw new Error("Emails aren't set up here");
+  await env.EMAIL.send({ from: { email: "noreply@runthisthing.com", name: "RunThisThing" }, to, subject, text, html: asHtml(email, env.SITE!) });
+};
+
+// closed unless SIGN_UPS says open, so forgetting to set it can't let everyone in
+const signUps = () => env.SIGN_UPS?.trim() || (local ? "open" : "");
+
+let made: ReturnType<typeof makeAuth> | undefined;
+const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, signUps: signUps(), send, later: waitUntil });
+const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
+const userId = (req: Request) => {
+  const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);
+  asked.set(req, id);
+  return id;
+};
+
+const app = express();
+app.disable("x-powered-by");
+
+app.get("/api/health", async (_req, res) => {
+  await env.DB.prepare("SELECT 1 FROM people LIMIT 1").all();
+  res.json({ ok: true });
+});
+
+app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+app.get("/api/sign-ups", (_req, res) => { res.json({ open: signUps() === "open" }); });
+app.all("/api/auth/*splat", (req, res) => toNodeHandler(auth())(req, res)); // has to be before express.json
+
+app.use("/api", (req, res, next) => {
+  if (req.method === "GET" || req.headers.origin === env.SITE) return next();
+  res.status(403).json({ error: "That has to come from the site." }); // stops other sites from using your account
+});
+app.use("/api", suspended(env.DB, userId));
+app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests than the rest
+app.use(express.json());
+app.use("/api/programs", comments(env.DB, userId, "program"));
+app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
+app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
+
+app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
+app.use((_req, res) => { res.status(404).type("text").send("Page not found."); }); // TODO: a real page
+
+const onError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.status === 413) return void res.status(413).json({ error: "That's too big." });
+  if (error.status >= 400 && error.status < 500) return void res.status(error.status).json({ error: "That request doesn't look right." });
+  console.error(error);
+  res.status(500).json({ error: "Something broke on our end. Try again." });
+};
+app.use(onError);
+
+app.listen(3000);
+const node = httpServerHandler({ port: 3000 });
+
+// Mississippi and Tennessee want age checks and parent consent for every account, so no sign-ups from there for now
+const closed = new Set(["MS", "TN"]);
+export default {
+  fetch(req: Request & { cf?: { country?: string; regionCode?: string } }, ...rest: unknown[]) {
+    if (req.url.includes("/api/auth/sign-up") && req.cf?.country === "US" && closed.has(req.cf.regionCode ?? "")) {
+      return Response.json({ message: "You can't make an account from your state right now." }, { status: 403 });
+    }
+    return (node as { fetch: Function }).fetch(req, ...rest);
+  },
+  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB)]) : alertModerators(env.DB, env.SITE!, send),
+};

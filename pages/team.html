@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team - RunThisThing</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program" id="team">
+    <header class="profile-top team-top">
+      <div class="profile-who">
+        <span class="avatar" id="letter" aria-hidden="true"></span>
+        <div class="profile-name"><h1 id="name"></h1></div>
+        <div class="profile-do" id="do"></div>
+      </div>
+      <p class="profile-bio" id="bio"></p>
+      <p class="profile-stats quiet" id="counts"></p>
+    </header>
+    <p class="account-error" role="alert"></p>
+    <div class="page-top"><h2>Members</h2></div>
+    <ul class="person-list" id="members"></ul>
+    <form class="team-row" id="invite" hidden>
+      <input name="name" placeholder="Username" aria-label="Username to invite" autocomplete="off" required>
+      <button class="btn btn-second"><span>Invite</span></button>
+    </form>
+    <ul class="person-list" id="invites"></ul>
+    <div class="page-top"><h2>Programs</h2>
+      <form class="team-row" id="add" hidden><select name="program" aria-label="Your program" required></select><button class="btn btn-second"><span>Add</span></button></form>
+    </div>
+    <div class="cards" id="programs"></div>
+  </main>
+  </div>
+  <dialog class="ask" id="sure" aria-labelledby="sure-text">
+    <p id="sure-text"></p>
+    <form method="dialog">
+      <button class="btn btn-second"><span>Cancel</span></button>
+      <button class="btn btn-danger" value="yes"><span id="sure-do"></span></button>
+    </form>
+  </dialog>
+
+  <script type="module" src="../src/client/team.ts"></script>
+</body>
+</html>

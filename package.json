@@ -1,0 +1,46 @@
+{
+  "name": "runthisthing",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server": "wrangler d1 migrations apply DB --local && wrangler dev --var SITE:http://localhost:5173 --var SECRET:not-a-secret-only-for-your-own-computer",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "check": "tsc",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/merge": "^6.13.0",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "@tabler/icons": "^3.59.0",
+    "better-auth": "^1.7.30",
+    "codemirror": "^6.0.2",
+    "express": "^5.3.0",
+    "markdown-it": "^15.1.0",
+    "node-diff3": "^4.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@types/express": "^5.0.6",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "wrangler": "^4.175.0"
+  }
+}

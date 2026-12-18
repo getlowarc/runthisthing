@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- The profile page with fake people. Not part of the live site. Needs npm run dev -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile page test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="profile"></div>
+
+    <p class="quiet">Test versions, not part of the page:</p>
+    <div class="program-do" id="try">
+      <a class="btn" href="/person"><span>Yours</span></a>
+      <a class="btn" href="/person?mossy"><span>A friend</span></a>
+      <a class="btn" href="/person?brand-new"><span>Someone brand new</span></a>
+      <button class="btn" id="out"><span>Signed out</span></button>
+    </div>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    import { openProfile } from "/src/client/people/Profile.tsx";
+
+    // fake people, delete later
+    const space = programs[0][5], hills = programs[1][5];
+    const people = [
+      { name: "orbitkid", bio: "I make space games. Space Dodge is my best one, try to beat 112!", img: space, banner: hills },
+      { name: "mossy", bio: "Bug finder. Ask me about arrays", img: square(120), banner: space },
+      { name: "pixelfern", bio: "Pixel art and tiny worlds", img: hills },
+      { name: "newperson", bio: "" },
+      { name: "someone-with-a-long-username", bio: "A bio that goes on for a while, to see what happens when it doesn't fit on one line of somebody's phone or even their computer" },
+      { name: "grumpy", bio: "no" },
+    ];
+    const bonds = {
+      newperson: { you: 0, them: 1 }, mossy: { you: 1, them: 1 }, pixelfern: { you: 2, them: 2 },
+      "someone-with-a-long-username": { you: 1, them: 0 }, grumpy: { you: 1, them: 2 },
+    };
+
+    const name = decodeURIComponent(location.search.slice(1)) || "orbitkid";
+    const fresh = !people.some(p => p.name === name);
+    const who = { ...(people.find(p => p.name === name) ?? { name, bio: "" }), joined: new Date(fresh ? Date.now() : "2026-03-14T12:00"), posts: fresh ? 0 : 38, comments: fresh ? 1 : 1204 };
+    const theirs = fresh ? [] : Array.from({ length: 30 }, (_, i) => {
+      const [title, img] = mine[i % mine.length];
+      return { name: title + (i < mine.length ? "" : " 2"), by: name, img: i ? img : space, url: "/run?" + i, likes: (i * i * 37) % 900, forks: i % 7, developers: 1 + i % 3, at: new Date(Date.now() - i * 9e7) };
+    });
+    const lists = fresh ? { friends: [], followers: [], following: [] }
+      : { friends: ["orbitkid", "pixelfern"], followers: ["grumpy", "orbitkid", "pixelfern", "newperson"], following: ["orbitkid", "pixelfern", "someone-with-a-long-username"] };
+
+    let root;
+    const open = user => {
+      root?.unmount();
+      show(user ? "user" : "out");
+      root = openProfile($("profile"), { user, who, programs: theirs, people, lists, bonds: user ? bonds : {} });
+    };
+    $("out").onclick = () => open();
+    open("orbitkid");
+  </script>
+</body>
+</html>

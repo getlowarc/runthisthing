@@ -1,0 +1,163 @@
+/* The Code screen */
+
+.code-screen {
+  display: flex;
+  box-sizing: border-box;
+  height: max(420px, 100dvh - 186px);
+  overflow: hidden;
+  border: 1px solid var(--press);
+  border-radius: 12px;
+}
+
+
+.split { flex: none; width: 4px; border-left: 1px solid var(--press); cursor: col-resize; touch-action: none; }
+.split:is(:hover, :active, :focus-visible) { outline: none; background: var(--select); }
+
+.files { display: flex; flex: none; flex-direction: column; width: min(var(--files), 35%); font-size: 14px; user-select: none; }
+.files-top { display: flex; flex: none; align-items: center; height: 40px; padding: 0 4px 0 12px; }
+.files-top > span { flex: 1; font-weight: 600; }
+.files-top .btn { width: 28px; min-height: 28px; }
+
+.tree { flex: 1; overflow: auto; padding-bottom: 24px; outline: none; }
+.tree > p { margin: 8px 12px; }
+
+.file { position: relative; display: flex; align-items: center; gap: 4px; height: 24px; padding-right: 4px; cursor: pointer; }
+.file:hover { background: var(--hover); }
+.file.is-picked { background: var(--press); }
+.tree:focus-visible .file.is-picked { box-shadow: inset 0 0 0 1px var(--select); }
+.tree.is-drop, .file.is-drop { background: color-mix(in srgb, var(--select), transparent 80%); }
+.file .cut { flex: 1; white-space: nowrap; }
+.guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--press); }
+.arrow { display: flex; flex: none; width: 16px; }
+.arrow svg { width: 16px; height: 16px; }
+.arrow.is-open { rotate: 90deg; }
+.kind { display: flex; }
+
+.file-dots { display: none; padding: 0 4px; border: 0; background: none; color: inherit; }
+
+@media (pointer: coarse) {
+  .file { height: 36px; }
+  .file-dots { display: flex; }
+}
+
+.file input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--select);
+  outline: none;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.file input[aria-invalid="true"] { border-color: var(--danger); }
+
+.file-error {
+  position: absolute;
+  top: 100%;
+  right: 4px;
+  left: 28px;
+  z-index: 2;
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--danger);
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.work { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.code-screen > .runner { flex: none; width: min(var(--program), 60%); }
+.none { margin: auto; }
+.open-files { display: flex; flex: none; align-items: center; height: 40px; border-bottom: 1px solid var(--press); background: var(--card); }
+.open-list { display: flex; flex: 1; align-self: stretch; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.open-file { display: flex; flex: none; border-right: 1px solid var(--press); color: var(--quiet); font-size: 14px; }
+.open-file.is-active { background: var(--bg); box-shadow: inset 0 2px var(--select); color: var(--text); }
+
+.open-file button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.open-file button:last-child { margin-right: 4px; padding: 0 4px; opacity: 0; }
+.open-file button:last-child svg { width: 16px; height: 16px; }
+.open-file:is(:hover, .is-active) button:last-child, .open-file button:focus-visible { opacity: 1; }
+.open-file button:focus-visible { outline: 2px solid var(--select); outline-offset: -3px; }
+.save { flex: none; min-height: 32px; margin: 0 4px; padding: 0 10px; }
+.save-note { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--press); font-size: 14px; }
+.save-note a { color: inherit; }
+.save-note .link { margin-right: 8px; }
+.toggle { width: 32px; min-height: 32px; margin: 0 4px; }
+
+.editor { flex: 1; min-height: 0; }
+.editor .cm-editor { height: 100%; background: var(--bg); color: var(--text); font-size: 14px; }
+.editor .cm-editor.cm-focused { outline: none; }
+.editor .cm-scroller { font-family: ui-monospace, Consolas, monospace; line-height: 1.5; }
+.editor .cm-gutters { border: 0; background: var(--bg); color: var(--quiet); }
+.editor :is(.cm-activeLine, .cm-activeLineGutter) { background: color-mix(in srgb, var(--hover), transparent 50%); }
+.editor .cm-cursor.cm-cursor { border-left-color: var(--text); }
+.editor .cm-selectionBackground.cm-selectionBackground.cm-selectionBackground.cm-selectionBackground { background: light-dark(#add6ff, #264f78); }
+.editor .cm-matchingBracket.cm-matchingBracket.cm-matchingBracket { outline: 1px solid var(--border); background: none; }
+.editor :is(.cm-panels, .cm-tooltip) { border-color: var(--press); background: var(--card); color: var(--text); }
+.editor .cm-tooltip.cm-tooltip-autocomplete ul li[aria-selected] { background: var(--main); color: #fff; }
+
+/* TODO: pick the real code colors, these are close to VS Code's */
+.tok-keyword, .tok-bool { color: light-dark(#0000ff, #569cd6); }
+.tok-string, .tok-string2, .tok-url { color: light-dark(#a31515, #ce9178); }
+.tok-number { color: light-dark(#087042, #b5cea8); }
+.tok-comment, .tok-meta { color: light-dark(#007000, #7ab565); }
+.tok-typeName { color: light-dark(#800000, #569cd6); }
+.tok-propertyName, .tok-variableName { color: light-dark(#001080, #9cdcfe); }
+.tok-className, .tok-heading { color: light-dark(#1f6f88, #4ec9b0); }
+.tok-heading { font-weight: 600; }
+.tok-link { text-decoration: underline; }
+
+.kind-html { color: light-dark(#b8400f, #f08050); }
+.kind-css, .kind-md { color: light-dark(#1759b8, #82b4ff); }
+.kind-js, .kind-mjs, .kind-json { color: light-dark(#7a5200, #f2c14e); }
+
+@media (min-width: 769px) and (min-height: 480px) {
+  .code-screen[data-files="false"] :is(.files, .files + .split) { display: none; }
+}
+
+@media (max-width: 768px), (max-height: 479px) {
+  .code-screen { flex-direction: column; }
+  .code-screen > :is(.files, .work, .runner) { flex: 1; width: 100%; min-height: 0; }
+  .split { display: none; }
+  .code-screen > .work { order: -1; }
+  .code-screen:not([data-pane="files"]) .files { display: none; }
+  .code-screen:not([data-pane="code"]) .work { flex: none; }
+  .code-screen:not([data-pane="code"]) :is(.editor, .none) { display: none; }
+  .code-screen:not([data-pane="program"]) .runner { display: none; }
+  .editor .cm-editor { font-size: 16px; } /* smaller makes iPhones zoom in */
+}
+
+@media (max-width: 640px) {
+  .code-screen { height: max(420px, 100dvh - 176px); }
+}
+
+/* phones on their side, see ui.css */
+@media (max-height: 479px) {
+  .code-screen { height: max(240px, 100dvh - 16px); }
+}
+
+/* What a suggestion changes, see program/suggestions.ts */
+.diff { margin-top: 12px; overflow: hidden; border: 1px solid var(--press); border-radius: 12px; }
+.diff h3 { margin: 0; padding: 8px 12px; background: var(--card); font-size: 14px; overflow-wrap: anywhere; }
+.diff h3 .quiet { font-weight: 400; }
+.editor.diff .cm-editor { height: auto; max-height: 70vh; border-top: 1px solid var(--press); }
+.diff .cm-editor :is(.cm-changedLine, .cm-insertedLine).cm-line.cm-line { background: color-mix(in srgb, var(--good), transparent 85%); }
+.diff .cm-editor .cm-deletedChunk.cm-deletedChunk { background: color-mix(in srgb, var(--danger), transparent 85%); }
+.diff .cm-editor .cm-changedText.cm-changedText.cm-changedText { background: color-mix(in srgb, var(--good), transparent 70%); }
+.diff .cm-editor .cm-deletedChunk .cm-deletedText.cm-deletedText { background: color-mix(in srgb, var(--danger), transparent 70%); }
+.diff .cm-editor .cm-collapsedLines.cm-collapsedLines { background: var(--card); color: var(--quiet); }

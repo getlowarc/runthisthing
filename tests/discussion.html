@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- The Discussion screen with fake comments. Not part of the live site. Needs npm run dev -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discussion screen test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div class="under-tabs" id="comments"></div>
+
+    <p class="quiet">Test versions, not part of the page:</p>
+    <div class="program-do" id="try">
+      <button class="btn is-selected" value="orbitkid"><span>Signed in</span></button>
+      <button class="btn" value="pixelfern"><span>As the owner</span></button>
+      <button class="btn" value=""><span>Signed out</span></button>
+      <button class="btn" value="empty"><span>No comments</span></button>
+    </div>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    import { openDiscussion } from "/src/client/comments/Discussion.tsx";
+
+    show("user");
+    programTop("Discussion", "Rock Dodge");
+
+    // fake comments, delete later
+    const at = hours => new Date(Date.now() - hours * 3600000);
+    const comments = [
+      { id: "a", by: "pixelfern", at: at(300), text: "Thanks for playing! Tell me if you find any **bugs**.", up: 41, down: 0, pinned: true },
+      { id: "b", by: "mossy", at: at(5), text: "The rocks get stuck if you resize the window. I think it's this line:\n```js\nrocks = rocks.filter(rock => rock.y < 550);\n```\nIt should use `canvas.height`.", up: 12, down: 1 },
+      { id: "b1", parent: "b", by: "pixelfern", at: at(4), text: "Oh nice find, fixed it", up: 5, down: 0 },
+      { id: "b2", parent: "b", by: "someone-with-a-long-username", at: at(3), text: "@pixelfern it works for me now", up: 1, down: 0, edited: at(2.9) },
+      { id: "b3", parent: "b", by: "orbitkid", at: at(1), text: "Same here", up: 0, down: 0 },
+      { id: "h", by: "mossy", at: at(1.2), text: "Should we add levels next, or sound?", up: 4, down: 0, locked: true },
+      { id: "h1", parent: "h", by: "pixelfern", at: at(1.1), text: "Sound first, `playSound` is already in the code", up: 2, down: 0 },
+      { id: "c", by: "orbitkid", at: at(2), text: "I got to 112. If you go past 100, ||the rocks turn **blue**||", up: 3, down: 0, edited: at(1.5) },
+      { id: "c1", parent: "c", by: "newperson", at: at(1.5), text: "@orbitkid whoa, I never got that far", up: 1, down: 0 },
+      { id: "d", by: "newperson", at: at(26), text: "how do i make my own", up: 0, down: 0 },
+      { id: "d1", parent: "d", by: "mossy", at: at(25), text: "Press **Fork** at the top, then go to Code.\n> how do i make my own\nhttps://developer.mozilla.org is good for learning too", up: 8, down: 0 },
+      { id: "e", by: "", at: at(50), text: "", up: 0, down: 0, deleted: true },
+      { id: "e1", parent: "e", by: "mossy", at: at(49), text: "That's not very nice.", up: 2, down: 0 },
+      { id: "g", by: "mossy", at: at(70), text: "# How I beat it\n## Tips\n- Stay in the middle\n- Don't chase the edges\n\n| Score | What changes | Rocks | Speed | Color | Anything else you should know |\n| --- | --- | --- | --- | --- | --- |\n| 50 | Faster | 2 | 4 | brown | no |\n| 100 | Blue rocks | 3 | 5 | blue | yes, they can come from the side |\n\n" + "It gets really hard after that.\n\n".repeat(12), up: 6, down: 2 },
+      { id: "f", by: "grumpy", at: at(0.2), text: "this is boring <b>lol</b>", up: 0, down: 9 },
+    ];
+
+    let root;
+    const open = who => {
+      root?.unmount();
+      root = openDiscussion($("comments"), { user: who === "empty" ? "orbitkid" : who, owner: "pixelfern", developers: ["pixelfern", "mossy"], start: who === "empty" ? [] : comments });
+    };
+    pick($("try"), b => open(b.value));
+    open("orbitkid");
+  </script>
+</body>
+</html>

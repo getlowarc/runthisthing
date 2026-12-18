@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- The header, the sidebar, every button in every state, and sample cards. Not part of the live site. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+  <style>
+    main { max-width: 900px; margin: auto; padding: 24px 16px; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 18px; margin-top: 32px; }
+    h3 { font-size: 16px; }
+    #card-states p { margin: 0 0 4px; font-size: 14px; }
+    .scroll { overflow-x: auto; }
+    td, th { padding: 6px 12px 6px 4px; text-align: left; font-size: 14px; font-weight: normal; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .status { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main>
+    <h1>UI test</h1>
+    <div class="row" id="theme">
+      <button class="btn is-selected" data-theme=""><span>System</span></button>
+      <button class="btn" data-theme="light"><span>Light</span></button>
+      <button class="btn" data-theme="dark"><span>Dark</span></button>
+    </div>
+
+    <h2>Header and sidebar</h2>
+    <p class="quiet">Switch between who is looking at the page.</p>
+    <div class="row" id="who">
+      <button class="btn is-selected" data-who="user"><span>Logged in</span></button>
+      <button class="btn" data-who="fresh"><span>No programs yet</span></button>
+      <button class="btn" data-who="out"><span>Logged out</span></button>
+    </div>
+
+    <h2>Text</h2>
+    <p>Standard text is for most things.</p>
+    <p class="quiet">Quiet text is for dates, counts and small details.</p>
+
+    <h2>Buttons</h2>
+    <div class="scroll"><table id="states"></table></div>
+
+    <h2>Try it</h2>
+    <p class="quiet">Click one, or use Tab to see the keyboard outline.</p>
+    <div class="row" id="tabs"></div>
+    <p><button class="btn btn-main can-load" id="load"><span><svg><use href="#player-play"/></svg>Run</span></button></p>
+
+    <h2>Program cards</h2>
+    <div class="cards" id="cards"></div>
+    <h3>Card states</h3>
+    <div class="cards" id="card-states"></div>
+
+    <h2>Status</h2>
+    <p class="status" style="color: var(--danger)"><svg><use href="#circle-x"/></svg>Error: x is not defined</p>
+    <p class="status" style="color: var(--warning)"><svg><use href="#alert-triangle"/></svg>Warning: this program is slow</p>
+    <p class="status" style="color: var(--info)"><svg><use href="#info-circle"/></svg>Info: forked from another program</p>
+    <p class="status" style="color: var(--good)"><svg><use href="#circle-check"/></svg>Saved</p>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    const kinds = { Main: ["btn-main", "player-play", "Run"], Secondary: ["btn-second", "git-fork", "Fork"], Ghost: ["", "git-fork", "Fork"], Danger: ["btn-danger", "trash", "Delete"] };
+    const states = ["normal", "hovered", "pressed", "selected", "disabled", "loading"];
+
+    const button = ([kind, icon, label], state) =>
+      `<button class="btn ${kind} can-load is-${state}" ${state === "disabled" || state === "loading" ? "disabled" : ""}><span><svg><use href="#${icon}"/></svg>${label}</span></button>`;
+
+    // selected only makes sense on secondary and ghost, green on green wouldn't show
+    $("states").innerHTML = `<tr><th></th>${states.map(s => `<th class="quiet">${s}</th>`).join("")}</tr>` +
+      Object.entries(kinds).map(([name, k]) => `<tr><th>${name}</th>${states.map(s =>
+        `<td>${s === "selected" && /main|danger/.test(k[0]) ? "" : button(k, s)}</td>`).join("")}</tr>`).join("");
+
+    $("tabs").innerHTML = ["Run", "Code", "Docs", "Discussion", "Forks", "Developers"]
+      .map((t, i) => `<button class="btn ${i ? "" : "is-selected"}"><span>${t}</span></button>`).join("");
+
+    $("cards").innerHTML = programs.map(p => card(p)).join("");
+    $("card-states").innerHTML = states.map(s => `<div><p class="quiet">${s}</p>${card(programs[0], s)}</div>`).join("");
+
+    pick($("tabs"));
+    pick($("theme"), b => document.documentElement.dataset.theme = b.dataset.theme);
+
+    pick($("who"), b => show(b.dataset.who, "news"));
+    show("user", "news");
+
+    $("load").onclick = e => {
+      const b = e.currentTarget;
+      b.disabled = b.classList.toggle("is-loading", true);
+      setTimeout(() => b.disabled = b.classList.toggle("is-loading", false), 3000);
+    };
+  </script>
+</body>
+</html>

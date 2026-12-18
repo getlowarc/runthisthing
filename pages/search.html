@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search - RunThisThing</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <form class="search phone" role="search" action="/search" id="here"></form>
+    <section id="people-box" hidden>
+      <div class="page-top"><h2>People</h2></div>
+      <ul class="person-list" id="people"></ul>
+    </section>
+    <div class="page-top" id="programs-top" style="display: none"><h2>Programs</h2><div class="tabs" id="sort"></div></div>
+    <div id="page"></div>
+    <p class="account-error" role="alert"></p>
+  </main>
+  </div>
+
+  <script type="module" src="../src/client/search.ts"></script>
+</body>
+</html>

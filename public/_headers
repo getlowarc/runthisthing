@@ -1,0 +1,3 @@
+# so another site cannot put ours in a frame and trick you into clicking things
+/*
+  Content-Security-Policy: frame-ancestors 'none'

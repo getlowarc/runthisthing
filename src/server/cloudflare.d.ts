@@ -1,0 +1,9 @@
+// Cloudflare's full types clash with the browser ones, so this is only what we use
+declare module "cloudflare:workers" {
+  export const env: { DB: import("@cloudflare/workers-types").D1Database; EMAIL?: import("@cloudflare/workers-types").SendEmail; SITE?: string; SECRET?: string; SIGN_UPS?: string };
+  export function waitUntil(work: Promise<unknown>): void;
+}
+
+declare module "cloudflare:node" {
+  export function httpServerHandler(options: { port: number }): unknown;
+}

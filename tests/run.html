@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- The Run screen with fake programs. Not part of the live site. Needs npm run dev -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run screen test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div class="run-area">
+    <section id="runner"></section>
+    </div>
+
+    <p class="quiet">Test programs, not part of the page:</p>
+    <div class="program-do" id="try"></div>
+  </main>
+  </div>
+
+  <!-- fake programs, delete later. data-w and data-h are the size it was last time, the real site will save those -->
+  <template data-name="Rock Dodge" data-w="500" data-h="500"><canvas id="c" width="500" height="500"></canvas><script>
+    const g = document.getElementById("c").getContext("2d");
+    let x = 250, rocks = [], score = 0, tick = 0;
+    onpointermove = e => x = e.clientX;
+    onkeydown = e => {
+      if (e.key === "ArrowLeft") x = Math.max(0, x - 25);
+      if (e.key === "ArrowRight") x = Math.min(500, x + 25);
+    };
+    console.log("Game started");
+    console.info("Move with the mouse or the arrow keys");
+    console.warn("No sounds found");
+    function draw() {
+      g.fillStyle = "#12122b"; g.fillRect(0, 0, 500, 500);
+      if (tick++ % 40 === 0) rocks.push({ x: tick === 1 ? 250 : Math.random() * 500, y: 0 });
+      g.fillStyle = "#b98a5a";
+      for (const r of rocks) { r.y += 3.5; g.beginPath(); g.arc(r.x, r.y, 25, 0, 7); g.fill(); }
+      const before = rocks.length;
+      rocks = rocks.filter(r => r.y < 550);
+      score += before - rocks.length;
+      g.fillStyle = "#ff5d5d"; g.beginPath();
+      g.moveTo(x, 425); g.lineTo(x + 25, 475); g.lineTo(x - 25, 475); g.fill();
+      g.fillStyle = "#fff"; g.font = "24px sans-serif"; g.fillText("Score " + score, 20, 36);
+      requestAnimationFrame(draw);
+      if (rocks.some(r => Math.hypot(r.x - x, r.y - 450) < 42)) {
+        console.log("Crashed with a score of", score);
+        rocks = []; score = 0;
+        playSound("crash");
+      }
+    }
+    draw();
+  </script></template>
+  <template data-name="Small canvas" data-w="300" data-h="200"><canvas id="c" width="300" height="200"></canvas><script>
+    const g = document.getElementById("c").getContext("2d");
+    g.fillStyle = "#ffd84d"; g.fillRect(0, 0, 300, 200);
+    g.fillStyle = "#000"; g.font = "20px sans-serif"; g.fillText("300 x 200", 20, 40);
+  </script></template>
+  <template data-name="Huge canvas" data-w="2000" data-h="1500"><canvas id="c" width="2000" height="1500"></canvas><script>
+    const g = document.getElementById("c").getContext("2d");
+    for (let x = 0; x < 2000; x += 100) for (let y = 0; y < 1500; y += 100) {
+      g.fillStyle = `hsl(${x / 6} 60% ${35 + y / 40}%)`; g.fillRect(x, y, 100, 100);
+      g.fillStyle = "#fff"; g.fillText(x + ", " + y, x + 10, y + 20);
+    }
+  </script></template>
+  <template data-name="Full window canvas"><canvas id="c"></canvas><script>
+    const c = document.getElementById("c"), g = c.getContext("2d");
+    onresize = () => {
+      c.width = innerWidth; c.height = innerHeight;
+      g.fillStyle = "#9fd8ff"; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#000"; g.font = "20px sans-serif"; g.fillText(c.width + " x " + c.height, 20, 40);
+    };
+    onresize();
+  </script></template>
+  <template data-name="HTML page"><style>body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }</style>
+    <h1>My page</h1>
+    <p>This is normal HTML, so it gets all the room there is.</p>
+    <canvas id="c" width="300" height="150" style="border: 1px solid"></canvas>
+    <p>That canvas is just part of the page.</p>
+    <script>document.getElementById("c").getContext("2d").fillRect(20, 20, 100, 60);</script></template>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    import { createRunner } from "/src/client/runner.ts";
+
+    show("user");
+    programTop("Run", "Rock Dodge");
+    const runner = createRunner($("runner"));
+
+    const games = [...document.querySelectorAll("template")];
+    const open = i => {
+      const { name, w, h } = games[i].dataset;
+      $("name").textContent = name;
+      runner.stop();
+      runner.load({ name, files: new Map([["index.html", games[i].innerHTML]]), size: w && [+w, +h], thumb: i ? "" : programs[0].at(-1) });
+    };
+    $("try").innerHTML = games.map((g, i) => `<button class="btn ${i ? "" : "is-selected"}" value="${i}"><span>${g.dataset.name}</span></button>`).join("");
+    pick($("try"), b => open(+b.value));
+    open(0);
+  </script>
+</body>
+</html>

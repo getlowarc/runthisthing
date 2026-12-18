@@ -1,0 +1,102 @@
+// Runs inside every program. Sends RunThisThing its console, its size if it's only a canvas, and a picture when asked
+// ponytail: video calls ignore the rules in _headers and give away your IP address, so they're gone. A page inside the
+// program can still get them back, until browsers support webrtc 'block'
+const spy = () => {
+  delete window.RTCPeerConnection;
+  delete window.webkitRTCPeerConnection;
+  const send = data => parent.postMessage(data, "*");
+  const text = a => {
+    try { return typeof a === "string" ? a : a instanceof Error ? String(a) : JSON.stringify(a) ?? String(a); }
+    catch { return String(a); }
+  };
+  const say = (type, ...a) => send({ type, text: a.map(text).join(" ") });
+  for (const type of ["log", "info", "warn", "error"]) {
+    const old = console[type];
+    console[type] = (...a) => { old(...a); say(type, ...a); };
+  }
+  const blocked = new Set();
+  addEventListener("securitypolicyviolation", e => {
+    if (!blocked.has(e.blockedURI)) send({ type: "blocked", text: e.blockedURI });
+    blocked.add(e.blockedURI);
+  });
+  addEventListener("error", ({ target: t, message, filename, lineno }) => t === window
+    ? send({ type: "error", text: message, file: filename, line: lineno })
+    : setTimeout(() => {
+      const from = t.getAttribute("src") ?? t.getAttribute("href");
+      if (from ? !blocked.has(t.src || t.href) : !blocked.size) say("error", "Couldn't load " + (from ?? "an import"));
+    }), true);
+  addEventListener("unhandledrejection", e => say("error", e.reason));
+
+  let canvas;
+  const size = () => {
+    const { width, height } = canvas?.getBoundingClientRect() ?? {};
+    send({ type: "size", w: Math.ceil(width), h: Math.ceil(height) });
+  };
+  const watch = new ResizeObserver(size);
+  const look = () => {
+    const all = [...document.body.childNodes].filter(n => n.nodeType === 1 ? !n.matches("script, style, link, meta, title, template") : n.nodeType === 3 && n.data.trim());
+    const only = all.length === 1 && all[0].nodeName === "CANVAS" ? all[0] : null;
+    if (only === canvas) return;
+    watch.disconnect();
+    canvas = only;
+    document.documentElement.style.overflow = canvas ? "hidden" : "";
+    document.body.style.margin = canvas ? "0" : "";
+    if (canvas) { canvas.style.display = "block"; watch.observe(canvas); }
+    size();
+  };
+  const painted = e => { const s = getComputedStyle(e); return s.backgroundImage !== "none" || s.backgroundColor !== "rgba(0, 0, 0, 0)" ? s.background : ""; };
+  const drawPage = async (w, h) => {
+    const copy = document.documentElement.cloneNode(true);
+    const real = document.querySelectorAll("canvas");
+    copy.querySelectorAll("canvas").forEach((c, i) => {
+      const img = document.createElement("img");
+      for (const a of c.attributes) img.setAttribute(a.name, a.value);
+      img.src = real[i].toDataURL();
+      c.replaceWith(img);
+    });
+    copy.querySelectorAll("script, style, link").forEach(e => e.remove());
+    const style = document.createElement("style");
+    style.textContent = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules].map(r => r.cssText); } catch { return []; } }).join(" ");
+    copy.querySelector("head").append(style);
+    copy.style.cssText += "; display: block; box-sizing: border-box; overflow: hidden; width: " + w + "px; height: " + h + "px; background: " + (painted(document.documentElement) || painted(document.body) || "#fff");
+    /* the body's background fills the whole page when html has none */
+    if (!painted(document.documentElement)) copy.querySelector("body").style.background = "none";
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + new XMLSerializer().serializeToString(copy) + "</foreignObject></svg>");
+    await img.decode();
+    return img;
+  };
+  const picture = async () => {
+    let url = "";
+    try {
+      /* has to be in the same frame as the drawing, or WebGL comes out blank. Hidden programs don't get frames */
+      await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 100); });
+      const w = canvas ? canvas.width : innerWidth, h = canvas ? canvas.height : innerHeight;
+      const from = canvas ?? await drawPage(w, h);
+      const scale = Math.min(1, 400 / Math.min(w, h), 1200 / Math.max(w, h));
+      const out = document.createElement("canvas");
+      out.width = w * scale;
+      out.height = h * scale;
+      const pen = out.getContext("2d");
+      pen.fillStyle = "#fff";
+      pen.fillRect(0, 0, out.width, out.height);
+      pen.drawImage(from, 0, 0, out.width, out.height);
+      url = out.toDataURL("image/jpeg", .8);
+    } catch {}
+    send({ type: "picture", url });
+  };
+  addEventListener("message", e => {
+    if (e.source !== parent || e.data?.type !== "picture") return;
+    e.stopImmediatePropagation();
+    picture();
+  });
+
+  addEventListener("DOMContentLoaded", () => {
+    look();
+    new MutationObserver(look).observe(document.body, { childList: true });
+  });
+};
+
+// one line so line numbers in errors stay right, and after the doctype so it still counts
+const tag = `<script>(${String(spy).replace(/\r?\n\s*/g, " ")})()</script>`;
+const withSpy = html => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found + tag);

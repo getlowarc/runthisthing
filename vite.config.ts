@@ -1,0 +1,36 @@
+import react from "@vitejs/plugin-react";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { defineConfig, type Plugin } from "vite";
+
+// /learn opens learn.html and / opens index.html, same as the live site. The ones with made-up data come from tests/
+const names: Plugin = {
+  name: "names",
+  configureServer: server => void server.middlewares.use((req, _res, next) => {
+    const [, name, query = ""] = /^\/([a-z]*)(\?.*)?$/.exec((req.url ?? "").replace(/^\/profile\/[^/?]+/, "/profile")) ?? [];
+    const page = name === "" ? "index" : name, folder = page && ["pages", "tests"].find(f => existsSync(`${f}/${page}.html`));
+    if (folder) req.url = `/${folder}/${page}.html${query}`;
+    next();
+  }),
+};
+
+// name.localhost:5173 plays the part of name.runthisthing.dev
+const programs: Plugin = {
+  name: "programs",
+  configureServer: server => void server.middlewares.use((req, res, next) => {
+    if (!/\.localhost(:\d+)?$/.test(req.headers.host ?? "")) return next();
+    const file = /^\/(sw|spy)\.js$/.test(req.url ?? "") ? req.url! : "/index.html";
+    for (const [, name, value] of readFileSync("sandbox/_headers", "utf8").matchAll(/^  ([\w-]+): (.+)$/gm)) res.setHeader(name!, value!);
+    res.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : "text/html");
+    res.end(readFileSync("sandbox" + file));
+  }),
+};
+
+export default defineConfig(({ command }) => command === "build" ? {
+  root: "pages",
+  publicDir: "../public",
+  plugins: [react()],
+  build: { outDir: "../dist", emptyOutDir: true, rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
+} : {
+  plugins: [programs, react(), names],
+  server: { open: true, proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too
+});

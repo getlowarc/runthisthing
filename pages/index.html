@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>News - RunThisThing</title>
+  <meta property="og:title" content="RunThisThing">
+  <meta property="og:image" content="https://runthisthing.com/share.png">
+  <meta property="og:image:alt" content="RunThisThing">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div class="page-top"><h1>News</h1></div>
+    <div id="feed"></div>
+  </main>
+  </div>
+
+  <script type="module" src="../src/client/news/main.ts"></script>
+</body>
+</html>

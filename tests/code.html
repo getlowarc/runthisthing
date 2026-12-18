@@ -1,0 +1,123 @@
+<!doctype html>
+<!-- The Code screen with a fake program. Not part of the live site. Needs npm run dev -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code screen test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" data-closed="yes"></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div id="editor"></div>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    import { openCodeScreen } from "/src/client/editor/main.tsx";
+
+    show("user");
+    programTop("Code", "Rock Dodge");
+
+    // fake program, delete later
+    openCodeScreen($("editor"), "Rock Dodge", {
+      "index.html": `<!doctype html>
+<html>
+<head>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" width="500" height="500"></canvas>
+  <script src="scripts/rocks.js"><\/script>
+  <script src="scripts/game.js"><\/script>
+</body>
+</html>
+`,
+      "style.css": `body {
+  background: #12122b;
+}
+`,
+      "README.md": `# Rock Dodge
+
+Move with the mouse or the arrow keys. Don't get hit.
+`,
+      "scripts/rocks.js": `const rockSpeed = 3.5;
+const rockSize = 25;
+let rocks = [];
+
+function addRock(x) {
+  rocks.push({ x: x, y: 0 });
+}
+
+function moveRocks() {
+  for (const rock of rocks) {
+    rock.y += rockSpeed;
+  }
+  const before = rocks.length;
+  rocks = rocks.filter(rock => rock.y < 550);
+  return before - rocks.length;
+}
+`,
+      "scripts/game.js": `// Rock Dodge
+const canvas = document.getElementById("game");
+const draw = canvas.getContext("2d");
+
+let x = 250;
+let score = 0;
+let tick = 0;
+
+onpointermove = e => x = e.clientX;
+onkeydown = e => {
+  if (e.key === "ArrowLeft") x = Math.max(0, x - 25);
+  if (e.key === "ArrowRight") x = Math.min(500, x + 25);
+};
+
+function frame() {
+  if (tick % 40 === 0) addRock(tick === 0 ? 250 : Math.random() * 500);
+  tick++;
+  score += moveRocks();
+
+  draw.fillStyle = "#12122b";
+  draw.fillRect(0, 0, 500, 500);
+
+  draw.fillStyle = "#b98a5a";
+  for (const rock of rocks) {
+    draw.beginPath();
+    draw.arc(rock.x, rock.y, rockSize, 0, 7);
+    draw.fill();
+  }
+
+  draw.fillStyle = "#ff5d5d";
+  draw.beginPath();
+  draw.moveTo(x, 425);
+  draw.lineTo(x + 25, 475);
+  draw.lineTo(x - 25, 475);
+  draw.fill();
+
+  draw.fillStyle = "white";
+  draw.font = "24px sans-serif";
+  draw.fillText("Score " + score, 20, 36);
+
+  requestAnimationFrame(frame);
+
+  if (rocks.some(rock => Math.hypot(rock.x - x, rock.y - 450) < 42)) {
+    console.log("Crashed with a score of", score);
+    rocks = [];
+    score = 0;
+    playSound("crash"); // TODO: make this
+  }
+}
+
+console.log("Game started");
+frame();
+`,
+    });
+  </script>
+</body>
+</html>

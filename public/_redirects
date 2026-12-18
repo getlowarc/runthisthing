@@ -1,0 +1,2 @@
+# one page shows everyone's profile
+/profile/:name /profile 200

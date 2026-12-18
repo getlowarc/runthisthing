@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- The Docs screen with fake docs. Not part of the live site. Needs npm run dev -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docs screen test</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div class="under-tabs" id="docs"></div>
+  </main>
+  </div>
+
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
+    import { showDocs } from "/src/client/docs.ts";
+
+    show("user");
+    programTop("Docs", "Rock Dodge");
+
+    // fake docs, delete later
+    showDocs($("docs"), {
+      "index.html": "",
+      "README.md": `# Rock Dodge
+
+Move with the mouse or the **arrow keys**. Don't get hit.
+
+## Controls
+
+| Key | What it does |
+| --- | --- |
+| Left arrow | Move left |
+| Right arrow | Move right |
+
+## Change the rocks
+
+Open \`scripts/rocks.js\` and change these:
+
+\`\`\`js
+const rockSpeed = 3.5; // higher is harder
+const rockSize = 25;
+\`\`\`
+
+1. Change a number
+2. Run it
+3. See if you can still win
+
+> The sound doesn't work yet.
+
+Read [how to add a level](guides/levels.md), or see https://developer.mozilla.org for canvas help.
+
+<b>Tags like this just show up as text.</b>
+`,
+      "CONTRIBUTING.md": "# Helping out\n\nFork it and change something.\n",
+      "LICENSE.md": "# License\n\nMIT\n",
+      "CHANGELOG.md": "# Changes\n\n- Rocks are faster\n- Added a score\n",
+      "ideas.md": "# Ideas\n\n- Two players\n- Sound\n",
+      "credits.md": "# Credits\n\nThanks to everyone who played it.\n",
+      "empty.md": "",
+      "guides/levels.md": "# Levels\n\nGo back to the [README](../README.md).\n",
+      "guides/sound.md": "# Sound\n\nNot written yet.\n",
+      "a really long name for a doc that someone will definitely make one day.md": "# Long name\n",
+      "guides/colors.md": "# Colors\n\nNot written yet.\n",
+    });
+  </script>
+</body>
+</html>

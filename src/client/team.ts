@@ -1,0 +1,81 @@
+// One team, with ?name
+import { api } from "./account/account.ts";
+import { card, toCard } from "./cards.ts";
+import { $, avatar, esc, icon, leave, personLink, show } from "./page.ts";
+
+const name = decodeURIComponent(location.search.slice(1));
+if (!name) await leave("/teams");
+const at = "/teams/" + encodeURIComponent(name);
+const [{ data: me }, { data: t, error }] = await Promise.all([api("/me"), api(at)]);
+show(me);
+const problem = document.querySelector("[role=alert]")!;
+if (error) { $("team").innerHTML = `<p>${esc(error)}</p>`; throw error; }
+
+const ranks: Record<string, number> = { leader: 3, captain: 2, member: 1 }, rank = ranks[t.role] ?? 0;
+const roles: Record<string, string> = { leader: "Leader", captain: "Captain" };
+const sure = (text: string, word: string) => {
+  $("sure-text").textContent = text;
+  $("sure-do").textContent = word;
+  $("sure").returnValue = "";
+  $("sure").showModal();
+  return new Promise<boolean>(done => $("sure").onclose = () => done($("sure").returnValue === "yes"));
+};
+// every change reloads the page, it's quicker than keeping it all in step
+const go = async (path: string, body: object, method?: string) => {
+  const { error } = await api(at + path, body, method);
+  if (error) problem.textContent = error;
+  else location.reload();
+  return !error;
+};
+
+document.title = `${t.name} - RunThisThing`;
+$("letter").textContent = t.name[0].toUpperCase();
+$("name").textContent = t.name;
+$("bio").textContent = t.bio;
+$("bio").hidden = !t.bio;
+$("counts").textContent = `${t.members.length} ${t.members.length === 1 ? "member" : "members"} · ${t.programs.length} ${t.programs.length === 1 ? "program" : "programs"}`;
+$("do").innerHTML = t.invited ? `<button class="btn btn-main" id="join"><span>Join</span></button><button class="btn btn-second" id="no"><span>Decline</span></button>`
+  : rank === 3 ? `<button class="btn btn-second" id="edit"><span>Edit bio</span></button><button class="btn btn-danger" id="delete"><span>${icon("trash")}Delete team</span></button>`
+  : rank ? `<button class="btn btn-second" id="leave"><span>Leave</span></button>` : "";
+if (rank < 3) $("do").insertAdjacentHTML("beforeend", `<button class="btn btn-second" id="report" ${t.reported ? "disabled" : ""}><span>${t.reported ? "Reported" : "Report"}</span></button>`);
+if ($("report")) $("report").onclick = async () => {
+  if (!me.name) return location.href = "/account";
+  const { askReport } = await import("./comments/parts.tsx");
+  askReport("team", t.name, (reason, details) => go("/report", { reason, details }));
+};
+if ($("join")) $("join").onclick = () => go("/join", {});
+if ($("no")) $("no").onclick = () => go(`/invites/${encodeURIComponent(me.name)}`, {}, "DELETE");
+if ($("leave")) $("leave").onclick = async () => await sure(`Leave ${t.name}? Your programs come off the team too.`, "Leave") && go(`/members/${encodeURIComponent(me.name)}`, {}, "DELETE");
+if ($("delete")) $("delete").onclick = async () => await sure(`Delete ${t.name}? You can't undo this.`, "Delete") && await go("", {}, "DELETE") && (location.href = "/teams");
+if ($("edit")) $("edit").onclick = () => { const bio = prompt("Bio", t.bio); if (bio !== null) go("", { bio }, "PATCH"); }; // TODO: a real edit box
+
+$("members").innerHTML = t.members.map((m: any) => `<li>${avatar(m.nick || m.name, m.img)}
+  <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
+  ${rank === 3 && m.role !== "leader" ? `<button class="btn btn-second" data-role="${m.role === "captain" ? "member" : "captain"}" data-who="${esc(m.name)}"><span>${m.role === "captain" ? "Make member" : "Make captain"}</span></button>` : ""}
+  ${rank >= 2 && rank > ranks[m.role]! ? `<button class="btn btn-second" data-remove="${esc(m.name)}"><span>Remove</span></button>` : ""}</li>`).join("");
+$("members").onclick = async (e: MouseEvent) => {
+  const b = (e.target as Element).closest<HTMLElement>(".btn");
+  if (b?.dataset.role) go(`/members/${encodeURIComponent(b.dataset.who!)}`, { role: b.dataset.role }, "PUT");
+  if (b?.dataset.remove && await sure(`Remove ${b.dataset.remove} from ${t.name}?`, "Remove")) go(`/members/${encodeURIComponent(b.dataset.remove)}`, {}, "DELETE");
+};
+
+$("invite").hidden = rank < 2;
+$("invite").onsubmit = (e: SubmitEvent) => { e.preventDefault(); go("/invites", { name: $("invite").name.value.trim() }); };
+$("invites").innerHTML = t.invites.map((n: string) => `<li>${avatar(n)}
+  <div>${personLink(n)} <span class="quiet">Invited</span></div>
+  <button class="btn btn-second" data-cancel="${esc(n)}"><span>Cancel</span></button></li>`).join("");
+$("invites").onclick = (e: MouseEvent) => { const n = (e.target as Element).closest<HTMLElement>(".btn")?.dataset.cancel; if (n) go(`/invites/${encodeURIComponent(n)}`, {}, "DELETE"); };
+
+const added = new Set(t.programs.map((p: any) => p.id));
+const mine = (me.programs ?? []).filter((p: any) => p.by === me.name && !added.has(p.id));
+$("add").hidden = !rank || !mine.length;
+$("add").program.innerHTML = mine.map((p: any) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+$("add").onsubmit = (e: SubmitEvent) => { e.preventDefault(); go(`/programs/${$("add").program.value}`, {}, "PUT"); };
+
+$("programs").innerHTML = t.programs.length ? t.programs.map((p: any) => card(toCard(p))).join("") : `<p class="quiet">No programs yet.</p>`;
+[...$("programs").children].forEach((c, i) => {
+  const p = t.programs[i];
+  if (!p || !(rank === 3 || p.by === me.name)) return;
+  c.querySelector(".card-info").insertAdjacentHTML("beforeend", `<button class="btn btn-second"><span>Take off</span></button>`);
+  c.querySelector(".card-info .btn").onclick = () => go(`/programs/${p.id}`, {}, "DELETE");
+});

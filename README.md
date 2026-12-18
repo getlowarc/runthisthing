@@ -1,18 +1,12 @@
-# RunThisThing
+<h1><picture><source srcset="public/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="public/logo.png" width="330" alt="RunThisThing"></picture></h1>
 
-A new home for the community around Khan Academy's computer programming section (the KACP): a place
-to write programs in the browser, share them, and see what everyone else is making.
+A place to write programs in your browser, share them, and see what everyone else is making. Remix
+what you like, get feedback, and build things together.
 
-Khan Academy is [retiring its social features](https://support.khanacademy.org/hc/en-us/articles/50921910588557-An-updated-practice-experience-and-retiring-our-social-features),
-including the program gallery, Hotlist, contests, voting, discussions, and profile bios. This
-project is building a dedicated site to carry that on.
-
-- **January 6, 2027:** no new posts, answers, votes, or bio edits.
-- **February 24, 2027:** discussions, galleries, voting, and bios are removed, and posts are
-  permanently deleted.
-
-Programs themselves stay on Khan Academy and can still be opened, run, and spun off by direct link.
-Save any posts and links you want to keep before then.
+**Coming from Khan Academy?** You're welcome here! Its
+[social features are going away](https://support.khanacademy.org/hc/en-us/articles/50921910588557-An-updated-practice-experience-and-retiring-our-social-features),
+with no new posts after January 6, 2027, and existing posts deleted on February 24. Save anything you
+want to keep before then.
 
 ## Status
 
@@ -37,7 +31,7 @@ Share ideas in [Discussions](https://github.com/getlowarc/runthisthing/discussio
 
 ## License
 
-Copyright (c) 2026 Nolan Baxter. Licensed under the [GNU AGPL v3.0](LICENSE).
+Copyright (c) 2026 Nolan Baxter. Licensed under the [GNU AGPL v3.0](LICENSE). The RunThisThing name and logo aren't covered by it, so use your own if you run a copy.
 
 ---
 

@@ -1,0 +1,8 @@
+// runthisthing.dev, where people's programs run. It's only files, so there's nothing on it to break into
+{
+  "name": "runthisthing-programs",
+  "compatibility_date": "2026-12-16",
+  "assets": { "directory": "./sandbox", "not_found_handling": "single-page-application" }, // index.html answers every address
+  "routes": [{ "pattern": "*.runthisthing.dev/*", "zone_name": "runthisthing.dev" }],
+  "workers_dev": false
+}

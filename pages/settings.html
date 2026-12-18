@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Settings - RunThisThing</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program settings">
+    <div class="page-top"><h1>Settings</h1></div>
+    <form class="account" id="username" hidden>
+      <h2>Username</h2>
+      <p id="username-now"></p>
+      <label>New username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-second can-load"><span>Change username</span></button>
+    </form>
+    <form class="account" id="request" hidden>
+      <h2>Request a username</h2>
+      <p id="request-now"></p>
+      <label>Username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <label>Why do you want it? <textarea name="why" rows="3" maxlength="500" required></textarea></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-second can-load"><span>Request</span></button>
+    </form>
+    <form class="account" id="email">
+      <h2>Email</h2>
+      <p id="now"></p>
+      <label>New email <input name="email" type="email" autocomplete="email" required></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-second can-load"><span>Change email</span></button>
+    </form>
+    <form class="account" id="password">
+      <h2>Password</h2>
+      <label>Current password <input name="now" type="password" autocomplete="current-password" required></label>
+      <label>New password (at least 8 characters) <input name="new" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-second can-load"><span>Change password</span></button>
+    </form>
+    <form class="account" id="others">
+      <h2>Devices</h2>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-second can-load"><span>Sign out everywhere else</span></button>
+    </form>
+    <form class="account" id="delete">
+      <h2>Delete account</h2>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-danger can-load"><span>Delete account</span></button>
+    </form>
+  </main>
+  </div>
+  <dialog class="ask" id="sure" aria-labelledby="sure-text">
+    <p id="sure-text">Delete your account, with your profile, programs and posts? You can't undo this.</p>
+    <form method="dialog">
+      <button class="btn btn-second"><span>Cancel</span></button>
+      <button class="btn btn-danger" value="yes"><span>Delete</span></button>
+    </form>
+  </dialog>
+
+  <script type="module" src="../src/client/settings.ts"></script>
+</body>
+</html>
