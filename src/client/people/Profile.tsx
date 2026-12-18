@@ -224,7 +224,7 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
         <label>Bio <textarea name="bio" rows={3} maxLength={200} defaultValue={who.bio} /></label>
         <p className="quiet">Don't share your real name, school or where you live.</p>
         {error && <p className="account-error" role="alert">{error}</p>}
-        <button className="btn btn-second" formNoValidate><span>Cancel</span></button>
+        <button type="button" className="btn btn-second" onClick={e => e.currentTarget.closest("dialog")!.close()}><span>Cancel</span></button>
         <button className="btn btn-main" data-send="yes"><span>Save</span></button>
       </form>
     </dialog>

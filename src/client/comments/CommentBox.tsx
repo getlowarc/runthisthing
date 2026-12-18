@@ -1,11 +1,14 @@
 // Where you write a comment, with a drag handle to resize it and panels for formatting help and a preview
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { format } from "./format.ts";
 
 const longest = 2000;
 const touch = matchMedia("(pointer: coarse)");
+let pressed = false;
+addEventListener("mousedown", () => { pressed = true; }, true);
+addEventListener("mouseup", () => { pressed = false; }, true);
 
 // what goes before, an example, what goes after
 const ways: [string, string, string][] = [
@@ -47,6 +50,14 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
     setHeight(undefined);
   };
 
+  const onLeave = (e: FocusEvent<HTMLFormElement>) => {
+    const form = e.currentTarget;
+    if (text || panel || form.contains(e.relatedTarget)) return;
+    if (!pressed) return close();
+    // closing moves the page, so wait or the click misses what's below
+    addEventListener("mouseup", () => setTimeout(() => { if (!form.contains(document.activeElement)) close(); }), { once: true });
+  };
+
   const send = async () => {
     if (!ready) return;
     setSending(true);
@@ -84,7 +95,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
   return (
     <form
       className="comment-box" onSubmit={e => { e.preventDefault(); void send(); }}
-      onBlur={e => { if (!text && !panel && !e.currentTarget.contains(e.relatedTarget)) close(); }}
+      onBlur={onLeave}
     >
       <div className="box-row">
         <div className="box-input">

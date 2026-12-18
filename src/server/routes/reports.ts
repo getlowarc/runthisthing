@@ -27,12 +27,12 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
   router.get("/reports", async (req, res) => {
     const me = await moderator(req);
     if (!me) return void res.status(403).json({ error: "Only moderators can see this." });
-    const name = (id: string) => `(SELECT name FROM people WHERE id = ${id})`;
+    const maker = (what: "name" | "nick") => `coalesce(${["c.author", "w.author", "p.owner", "s.person", "(SELECT person FROM team_members WHERE team = t.id AND role = 'leader')",
+      "(SELECT person FROM evidence WHERE kind = r.kind AND target = r.target ORDER BY id DESC LIMIT 1)"].map(id => `(SELECT ${what} FROM people WHERE id = ${id})`).join(", ")})`;
     const { results } = await db.prepare(`
       SELECT r.kind, r.target, count(*) AS count, max(r.created) AS last, json_group_array(json_object('reason', r.reason, 'details', r.details)) AS said,
         coalesce(c.text, w.text, iif(o.nick = '', o.bio, trim(o.nick || char(10) || o.bio, char(10))), t.bio, s.note) AS text, coalesce(p.name, o.name, t.name) AS name,
-        coalesce(${name("c.author")}, ${name("w.author")}, ${name("p.owner")}, ${name("s.person")}, ${name("(SELECT person FROM team_members WHERE team = t.id AND role = 'leader')")},
-          ${name("(SELECT person FROM evidence WHERE kind = r.kind AND target = r.target ORDER BY id DESC LIMIT 1)")}) AS by,
+        ${maker("name")} AS by, ${maker("nick")} AS byNick, o.nick,
         EXISTS (SELECT 1 FROM evidence WHERE kind = r.kind AND target = r.target) AS saved, (SELECT count(*) FROM notes WHERE kind = r.kind AND target = r.target) AS notes, ${voters("iif(r.kind = 'person', 'account', r.kind)", "r.target")} AS votes, s.program AS suggestedTo,
         c.program AS onProgram, c.post AS onPost, c.deleted, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL AND t.id IS NULL AND s.id IS NULL) AS gone
       FROM reports r
@@ -84,7 +84,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     const who = found?.who ?? (thing && (await db.prepare("SELECT person FROM evidence WHERE kind = ? AND target = ? ORDER BY id DESC LIMIT 1").bind(kind, target).first<{ person: string | null }>())?.person);
     if (who === me) return void res.status(403).json({ error: "Another moderator has to handle this one." });
     const isModerator = !!who && !!await db.prepare("SELECT 1 FROM moderators WHERE person = ?").bind(who).first();
-    if (remove === "account" && isModerator) return void res.status(403).json({ error: "They're a moderator." });
+    if ((remove === "account" || suspend !== undefined) && isModerator) return void res.status(403).json({ error: "They're a moderator." });
     if (copy === true && found) await keepCopy(db, kind, target);
 
     const tell = (what: string, text: string | null) => db.prepare("INSERT INTO removals (person, kind, what, reason, created) SELECT id, ?, ?, ?, ? FROM people WHERE id = ?").bind(what, text, open.reason, now, who ?? "");
@@ -128,7 +128,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
 
   router.get("/suspensions", async (req, res) => {
     if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
-    const { results } = await db.prepare(`SELECT o.id, o.name, s.until, (SELECT name FROM people WHERE id = s.by) AS by, ${voters("'lift'", "o.id")} AS lift, ${voters("'suspend'", "o.id")} AS forever,
+    const { results } = await db.prepare(`SELECT o.id, o.name, o.nick, s.until, (SELECT name FROM people WHERE id = s.by) AS by, ${voters("'lift'", "o.id")} AS lift, ${voters("'suspend'", "o.id")} AS forever,
       (SELECT count(*) FROM notes WHERE kind = 'person' AND target = o.id) AS notes FROM suspensions s JOIN people o ON o.id = s.person WHERE s.until IS NULL OR s.until > ? ORDER BY s.created DESC`).bind(Date.now()).all<{ lift: string; forever: string }>();
     res.json(results.map(r => ({ ...r, lift: JSON.parse(r.lift), forever: JSON.parse(r.forever) })));
   });

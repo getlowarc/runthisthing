@@ -40,7 +40,7 @@ export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onRep
         </fieldset>
         <label>Anything else we should know? <textarea name="details" rows={2} maxLength={500} /></label>
         <p className="quiet">{by} won't be told it was you.</p>
-        <button className="btn btn-second" formNoValidate><span>Cancel</span></button>
+        <button type="button" className="btn btn-second" onClick={e => e.currentTarget.closest("dialog")!.close()}><span>Cancel</span></button>
         <button className="btn btn-danger" data-send="yes"><span>Report</span></button>
       </form>
     )}

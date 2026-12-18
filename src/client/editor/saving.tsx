@@ -71,8 +71,8 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     const { data, error } = !start.id ? await api("/programs", { ...body, name })
       : theirs ? await fork(start.id, { ...body, base: Object.fromEntries(saved!) })
       : await api(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
-    setBusy(false);
     if (error) {
+      setBusy(false);
       if (data.updated) setNewer(data.updated);
       else setError(error);
       return;
@@ -82,8 +82,9 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     if (!start.id || theirs) {
       now.current.over = true;
       keep();
-      return start.open(data.id);
+      return start.open(data.id); // still busy, so a double click can't make two
     }
+    setBusy(false);
     setSaved(files); // what got sent, you might have typed more since
     setBase(data.updated);
     setStopSaved(stopped);

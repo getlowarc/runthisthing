@@ -245,10 +245,10 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const me = await userId(req) ?? "";
     const [people, invited, you] = await Promise.all([
       db.prepare("SELECT o.name, o.nick, o.id = p.owner AS isOwner, d.updated FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ? ORDER BY d.updated DESC, o.name").bind(req.params.id).all(),
-      db.prepare("SELECT o.name FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ? AND p.owner = ? ORDER BY i.created").bind(req.params.id, me).all<{ name: string }>(),
+      db.prepare("SELECT o.name, o.nick FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ? AND p.owner = ? ORDER BY i.created").bind(req.params.id, me).all(),
       db.prepare("SELECT 1 FROM invites WHERE program = ? AND person = ?").bind(req.params.id, me).first(),
     ]);
-    res.json({ people: people.results, invited: invited.results.map(i => i.name), invitedYou: !!you });
+    res.json({ people: people.results, invited: invited.results, invitedYou: !!you });
   });
 
   router.post("/:id/developers", async (req, res) => {

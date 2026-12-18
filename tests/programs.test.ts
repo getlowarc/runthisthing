@@ -165,7 +165,7 @@ test("invite, join, remove and leave", async () => {
   const { call, close } = await start();
   const { id, updated } = (await call("POST", "/", "a", { name: "Space Dodge", files })).data;
   const invite = (name: unknown, who = "a") => call("POST", `/${id}/developers`, who, { name });
-  const list = async (who = "a") => { const { people, invited } = (await call("GET", `/${id}/developers`, who)).data; return [people.map((p: any) => p.name), invited]; };
+  const list = async (who = "a") => { const { people, invited } = (await call("GET", `/${id}/developers`, who)).data; return [people.map((p: any) => p.name), invited.map((p: any) => p.name)]; };
   const save = (who: string, base: number) => call("PUT", `/${id}/files`, who, { base, files });
 
   assert.equal((await invite("mossy", "b")).status, 403);
@@ -619,6 +619,10 @@ test("search", async () => {
   assert.deepEqual([await programs("ROCK"), await programs("100%"), await programs("_"), (await programs("  ")).length], [["rocket", "Rock Dodge"], ["100% fun"], [], 5]);
   const people = async (q: string) => (await call("GET", `/people?q=${encodeURIComponent(q)}`)).data.map((p: any) => p.name);
   assert.deepEqual([await people("o"), await people("MOSSY"), await people(""), await people("%")], [["mossy", "orbitkid", "newperson"], ["mossy"], [], []]);
+  // blocked people don't see each other when inviting
+  await call("PUT", "/people/mossy/block", "a", {});
+  const inviting = async (who: string) => (await call("GET", "/people?invite&q=o", who)).data.map((p: any) => p.name);
+  assert.deepEqual([await inviting("a"), await inviting("b"), await inviting("c")], [["orbitkid", "newperson"], ["mossy", "newperson"], ["mossy", "orbitkid", "newperson"]]);
   close();
 });
 
@@ -632,7 +636,7 @@ test("teams", async () => {
   // invites: only captains and up, and you join from your own invite
   assert.deepEqual([await status("POST", "/teams/Rockets/invites", "b", { name: "mossy" }), await status("POST", "/teams/Rockets/join", "b")], [403, 403]);
   assert.deepEqual([await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), await status("POST", "/teams/Rockets/invites", "a", { name: "newperson" })], [201, 201]);
-  assert.deepEqual([(await team()).invites.sort(), (await team("b")).invited, (await team("b")).invites], [["mossy", "newperson"], true, []]);
+  assert.deepEqual([(await team()).invites.map((p: any) => p.name).sort(), (await team("b")).invited, (await team("b")).invites], [["mossy", "newperson"], true, []]);
   assert.deepEqual((await call("GET", "/notifications", "b")).data.map((n: any) => [n.kind, n.name, n.team]), [["team", "orbitkid", "Rockets"]]);
   assert.deepEqual([await status("POST", "/teams/Rockets/join", "b"), await status("DELETE", "/teams/Rockets/invites/newperson", "c")], [200, 200]);
   assert.deepEqual([(await team()).members.map((m: any) => m.name + " " + m.role), (await team()).invites], [["orbitkid leader", "mossy member"], []]);
@@ -653,8 +657,10 @@ test("teams", async () => {
   assert.deepEqual([await status("DELETE", "/teams/Rockets/members/orbitkid", "a"), await status("DELETE", "/teams/Rockets/members/mossy", "b")], [403, 200]);
   assert.deepEqual([(await team()).programs, (await team()).members.length], [[], 1]);
 
-  // blocked people can't be invited, and deleting the team is the leader's
+  // blocked people can't be invited, blocking takes back an invite, and deleting the team is the leader's
+  assert.equal(await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), 201);
   await call("PUT", "/people/mossy/block", "a", {});
+  assert.deepEqual([(await team()).invites, await status("POST", "/teams/Rockets/join", "b")], [[], 403]);
   assert.equal(await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), 403);
   assert.deepEqual([await status("PATCH", "/teams/Rockets", "a", { bio: "new" }), (await team()).bio], [200, "new"]);
   assert.deepEqual([await status("DELETE", "/teams/Rockets", "b"), await status("DELETE", "/teams/Rockets", "a"), (await call("GET", "/teams/Rockets", "a")).status], [403, 200, 404]);
@@ -762,7 +768,8 @@ test("suspending people and resetting names", async () => {
 
   // never a moderator
   await call("POST", "/people/newperson/report", "a", { reason: "Spam" });
-  await call("POST", "/reports/person/c", "n", { suspend: 0 });
+  assert.equal((await call("POST", "/reports/person/c", "n", { suspend: 0 })).status, 403);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM reports WHERE target = 'c' AND closed IS NULL").get()!.n, 1); // and it stays open
   assert.equal((await post("c")).status, 201);
 
   await call("POST", "/people/orbitkid/report", "b", { reason: "The name or bio isn't appropriate" });
@@ -781,6 +788,10 @@ test("nicknames, and changing your username by email", async () => {
   await nick("  Orbit   Kid ");
   const { data } = await call("GET", "/me", "a");
   assert.deepEqual([data.name, data.nick, (await call("GET", "/people?q=bit%20k")).data[0].name], ["orbitkid", "Orbit Kid", "orbitkid"]);
+  // both show up on an invite
+  const { id } = (await call("POST", "/", "b", { name: "Space Dodge", files })).data;
+  await call("POST", `/${id}/developers`, "b", { name: "orbitkid" });
+  assert.deepEqual((await call("GET", `/${id}/developers`, "b")).data.invited, [{ name: "orbitkid", nick: "Orbit Kid" }]);
   assert.deepEqual([(await call("PUT", "/me", "d", { name: "-no" })).status, (await call("PUT", "/me", "d", { name: "MOSSY" })).status, (await call("PUT", "/me", "d", { name: "dee" })).status], [400, 409, 200]);
 
   const ask = async (who: string, name: unknown) => (await call("POST", "/username", who, { name })).status, confirm = (token?: string) => call("POST", "/username/confirm", "", { token });

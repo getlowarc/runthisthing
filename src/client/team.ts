@@ -3,6 +3,7 @@ import { api } from "./account/account.ts";
 import { card, toCard } from "./cards.ts";
 import { $, avatar, esc, icon, leave, personLink, show } from "./page.ts";
 import { saveFollow } from "./people/bond.ts";
+import { findPeople } from "./people/find.ts";
 import { ask, buttons } from "./program/parts.ts";
 
 const name = decodeURIComponent(location.search.slice(1));
@@ -65,10 +66,11 @@ $("members").onclick = async (e: MouseEvent) => {
 };
 
 $("invite").hidden = rank < 2;
-$("invite").onsubmit = (e: SubmitEvent) => { e.preventDefault(); go("/invites", { name: $("invite").name.value.trim() }); };
-$("invites").innerHTML = t.invites.map((n: string) => `<li>${avatar(n)}
-  <div>${personLink(n)} <span class="quiet">Invited</span></div>
-  <button class="btn btn-second" data-cancel="${esc(n)}"><span>Cancel</span></button></li>`).join("");
+const who = findPeople($("invite").querySelector("input"));
+$("invite").onsubmit = async (e: SubmitEvent) => { e.preventDefault(); go("/invites", { name: await who() }); };
+$("invites").innerHTML = t.invites.map((p: any) => `<li>${avatar(p.nick || p.name, p.img)}
+  <div>${personLink(p.name, p.nick)} <span class="quiet">Invited</span></div>
+  <button class="btn btn-second" data-cancel="${esc(p.name)}"><span>Cancel</span></button></li>`).join("");
 $("invites").onclick = (e: MouseEvent) => { const n = (e.target as Element).closest<HTMLElement>(".btn")?.dataset.cancel; if (n) go(`/invites/${encodeURIComponent(n)}`, {}, "DELETE"); };
 
 const added = new Set(t.programs.map((p: any) => p.id));

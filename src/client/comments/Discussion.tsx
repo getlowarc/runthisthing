@@ -48,10 +48,16 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "Ow
   const [target, setTarget] = useState("");
   const [asking, setAsking] = useState<{ what: "delete" | "report"; comment: Comment }>();
   const [, tick] = useReducer((n: number) => n + 1, 0);
+  const now = useRef(all);
+  now.current = all;
 
   useEffect(() => {
     const timer = setInterval(tick, 60000);
-    const look = () => setTarget(location.hash.startsWith("#comment-") ? location.hash.slice(9) : "");
+    const look = (e?: Event) => {
+      const id = location.hash.startsWith("#comment-") ? location.hash.slice(9) : "";
+      if (e && id && saveTo?.startsWith("/programs/") && !now.current.some(c => c.id === id)) return location.reload(); // it isn't loaded yet. News does this itself
+      setTarget(id);
+    };
     look();
     addEventListener("hashchange", look);
     return () => { clearInterval(timer); removeEventListener("hashchange", look); };

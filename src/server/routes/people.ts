@@ -108,12 +108,13 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   // you and them are how much the viewer and each person follow each other: 0, 1, or 2 for best friends
   // exact username first, then the shortest
+  // with ?invite it leaves out anyone you blocked, and anyone who blocked you
   router.get("/people", async (req, res) => {
     const like = likeFrom(req.query.q);
     if (!like) return void res.json([]);
     const { results } = await db.prepare(`
       SELECT name, nick, bio, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img FROM people
-      WHERE name LIKE ?1 ESCAPE '\\' OR nick LIKE ?1 ESCAPE '\\' ORDER BY name = ?2 DESC, length(name), name LIMIT 20`).bind(like, String(req.query.q).trim()).all();
+      WHERE (name LIKE ?1 ESCAPE '\\' OR nick LIKE ?1 ESCAPE '\\') AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) ORDER BY name = ?2 DESC, nick = ?2 COLLATE NOCASE DESC, length(name), name LIMIT 20`).bind(like, String(req.query.q).trim(), req.query.invite === undefined ? "" : await userId(req) ?? "").all();
     res.json(results);
   });
 
@@ -188,6 +189,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       db.prepare("INSERT INTO blocks (person, blocked) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM people WHERE id = ?1) ON CONFLICT DO UPDATE SET blocked = excluded.blocked").bind(me, them.id),
       db.prepare("DELETE FROM follows WHERE person IN (?1, ?2) AND follows IN (?1, ?2) AND changes() = 1").bind(me, them.id),
       db.prepare("DELETE FROM invites WHERE person IN (?1, ?2) AND program IN (SELECT id FROM programs WHERE owner IN (?1, ?2) AND owner <> invites.person)").bind(me, them.id),
+      db.prepare("DELETE FROM team_invites WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role <> 'member' AND person <> team_invites.person)").bind(me, them.id),
     ]);
     if (!done!.meta.changes) return void res.status(403).json({ error: "Pick a username first." });
     res.json({});

@@ -47,7 +47,7 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
     const me = await moderator(req);
     if (!me) return void res.status(403).json({ error: "Only moderators can see this." });
     const { results } = await db.prepare(`
-      SELECT r.id, r.name, r.why, r.created, r.approved + ?2 AS ready, o.name AS by, w.joined, coalesce(u.active, w.joined) AS used,
+      SELECT r.id, r.name, r.why, r.created, r.approved + ?2 AS ready, o.name AS by, o.nick AS byNick, w.nick, w.joined, coalesce(u.active, w.joined) AS used,
         (SELECT count(*) FROM programs WHERE owner = w.id) AS programs,
         (SELECT count(*) FROM notes WHERE kind = 'username' AND target = CAST(r.id AS TEXT)) AS notes,
         (SELECT json_group_array(json_object('name', p.name, 'yes', v.yes)) FROM votes v JOIN moderators m ON m.person = v.person JOIN people p ON p.id = v.person WHERE v.kind = 'username' AND v.target = CAST(r.id AS TEXT)) AS votes
@@ -102,7 +102,7 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
 
   router.get("/notes/:kind/:target", async (req, res) => {
     if (!await allowed(req)) return void res.status(403).json({ error: "You can't see this." });
-    const { results } = await db.prepare("SELECT n.text, n.created, o.name AS by FROM notes n LEFT JOIN people o ON o.id = n.person WHERE n.kind = ? AND n.target = ? ORDER BY n.id LIMIT 500").bind(req.params.kind, req.params.target).all();
+    const { results } = await db.prepare("SELECT n.text, n.created, o.name AS by, o.nick AS byNick FROM notes n LEFT JOIN people o ON o.id = n.person WHERE n.kind = ? AND n.target = ? ORDER BY n.id LIMIT 500").bind(req.params.kind, req.params.target).all();
     res.json(results);
   });
 

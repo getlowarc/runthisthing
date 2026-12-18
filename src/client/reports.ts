@@ -11,14 +11,13 @@ const { data, error } = await api("/reports");
 if (error) $("list").textContent = error;
 else if (!data.length) $("list").innerHTML = nothing;
 
-const person = (name: string) => personLink(name); // usernames, since two people can have the same nickname
 const what = (r: any) => (({
-  comment: () => `Comment by ${person(r.by ?? "")} on <a href="${r.onProgram ? `/program?${r.onProgram}&discussion` : "/"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
-  post: () => `<a href="/#post-${r.target}">Post</a> by ${person(r.by)}`,
-  program: () => `<a href="/program?${r.target}">${esc(r.name)}</a> by ${person(r.by)}`,
-  person: () => `Profile of ${person(r.name)}`,
-  team: () => `Team <a href="/team?${encodeURIComponent(r.name)}">${esc(r.name)}</a>${r.by ? ` led by ${person(r.by)}` : ""}`,
-  suggestion: () => `<a href="/program?${r.suggestedTo}&suggestions&${r.target}">Suggestion</a> by ${person(r.by)}`,
+  comment: () => `Comment by ${personLink(r.by ?? "", r.byNick)} on <a href="${r.onProgram ? `/program?${r.onProgram}&discussion` : "/"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
+  post: () => `<a href="/#post-${r.target}">Post</a> by ${personLink(r.by, r.byNick)}`,
+  program: () => `<a href="/program?${r.target}">${esc(r.name)}</a> by ${personLink(r.by, r.byNick)}`,
+  person: () => `Profile of ${personLink(r.name, r.nick)}`,
+  team: () => `Team <a href="/team?${encodeURIComponent(r.name)}">${esc(r.name)}</a>${r.by ? ` led by ${personLink(r.by, r.byNick)}` : ""}`,
+  suggestion: () => `<a href="/program?${r.suggestedTo}&suggestions&${r.target}">Suggestion</a> by ${personLink(r.by, r.byNick)}`,
   site: () => `Let programs load from <b>${esc(r.target)}</b>`,
 }) as Record<string, () => string>)[r.kind]!();
 const removeWord: Record<string, string> = { comment: "Delete", post: "Delete", program: "Delete", person: "Clear profile", team: "Delete", suggestion: "Delete" };
@@ -35,7 +34,7 @@ const talk = (row: HTMLElement, kind: string, target: string, count: number) => 
     problem.textContent = error;
     if (error) return;
     box.querySelector("summary span span")!.textContent = "Discussion" + (data.length ? " " + data.length : "");
-    box.querySelector("div")!.innerHTML = data.map((n: any) => `<div class="comment"><div class="comment-body"><div class="comment-top"><span>${n.by ? person(n.by) : "Deleted account"}</span><span class="quiet">${ago(new Date(n.created))}</span></div><p class="said">${esc(n.text)}</p></div></div>`).join("");
+    box.querySelector("div")!.innerHTML = data.map((n: any) => `<div class="comment"><div class="comment-body"><div class="comment-top"><span>${n.by ? personLink(n.by, n.byNick) : "Deleted account"}</span><span class="quiet">${ago(new Date(n.created))}</span></div><p class="said">${esc(n.text)}</p></div></div>`).join("");
   };
   box.ontoggle = () => { if (box.open) void load(); };
   form.onsubmit = async e => {
@@ -59,7 +58,7 @@ const usernames = async () => {
     const row = document.createElement("article"), mine = r.votes.find((v: any) => v.name === me.name)?.yes;
     row.className = "comment";
     row.innerHTML = `<div class="comment-body">
-      <div class="comment-top"><span>${person(r.by)} wants ${person(r.name)}</span><span class="quiet">${ago(new Date(r.created))}</span></div>
+      <div class="comment-top"><span>${personLink(r.by, r.byNick)} wants ${personLink(r.name, r.nick)}</span><span class="quiet">${ago(new Date(r.created))}</span></div>
       <p class="said">${esc(r.why)}</p>
       <ul class="quiet"><li>Last used ${date(r.used)}</li><li>Joined ${date(r.joined)}</li><li>${r.programs} ${r.programs === 1 ? "program" : "programs"}</li>${r.votes.map((v: any) => `<li><b>${v.yes ? "Yes" : "No"}</b>: ${esc(v.name)}</li>`).join("")}</ul>
       ${r.ready ? `<p>Changes hands after ${date(r.ready)}</p>` : `<div class="program-do">${[["yes", "Yes", 1], ["no", "No", 0]].map(([value, word, n]) => `<button class="btn btn-second can-load${mine === n ? " is-selected" : ""}" value="${value}" aria-pressed="${mine === n}"><span>${word}</span></button>`).join("")}</div>`}
@@ -90,7 +89,7 @@ const suspended = async () => {
     const row = document.createElement("article");
     row.className = "comment";
     row.innerHTML = `<div class="comment-body">
-      <div class="comment-top"><span>${person(s.name)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}</span></div>
+      <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}</span></div>
       <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until lifted", s.forever) : ""}</div>
       <p class="account-error" role="alert"></p>
     </div>`;
@@ -113,7 +112,7 @@ for (const r of Array.isArray(data) ? data : []) {
   const row: HTMLElement = $("list").appendChild(document.createElement("article"));
   row.className = "comment";
   row.innerHTML = `<div class="comment-body">
-    <div class="comment-top"><span>${r.gone || r.deleted ? `Already gone${r.by ? `, by ${person(r.by)}` : ""}` : what(r)}</span>
+    <div class="comment-top"><span>${r.gone || r.deleted ? `Already gone${r.by ? `, by ${personLink(r.by, r.byNick)}` : ""}` : what(r)}</span>
       <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
     <p class="said"></p>
     <ul class="quiet">${r.said.map((s: any) => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>

@@ -15,7 +15,10 @@ export const Avatar = ({ name, img }: { name: string; img?: string }) => img
   ? <img className="avatar" src={img} alt="" />
   : <span className="avatar" aria-hidden="true">{[...name][0]?.toUpperCase()}</span>;
 
-export const PersonLink = ({ name, nick, className }: { name: string; nick?: string; className?: string }) => <a className={className} href={profileOf(name)} title={"@" + name}>{nick || name}</a>;
+export const PersonLink = ({ name, nick, className }: { name: string; nick?: string; className?: string }) => <>
+  <a className={className} href={profileOf(name)} title={"@" + name}>{nick || name}</a>
+  {nick && nick !== name && className !== "card-by" && <>{" "}<span className="handle quiet">@{name}</span></>}
+</>;
 
 export const Card = ({ name, by, byNick, img, url, likes, forks, developers, kind = "" }: Program & { kind?: string }) => (
   <article className={"card " + kind}>

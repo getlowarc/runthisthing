@@ -22,7 +22,7 @@ else {
   const found = people.data ?? [];
   $("people-box").hidden = !found.length;
   $("people").innerHTML = found.map((p: any) => `<li>${avatar(p.nick || p.name, p.img)}
-    <div>${personLink(p.name, p.nick)}${p.nick ? ` <span class="quiet">@${p.name}</span>` : ""}${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
+    <div>${personLink(p.name, p.nick)}${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
   const any = $("page").querySelector(".card");
   if (any) $("programs-top").style.display = "";
   if (!any && !found.length && !problem.textContent) $("page").innerHTML = `<p class="quiet">Nothing found.</p>`;

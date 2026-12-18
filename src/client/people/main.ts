@@ -5,11 +5,11 @@ import { profileOf, saveBlock, saveFollow, saveReport } from "./bond.ts";
 import { openProfile } from "./Profile.tsx";
 
 const { data: me } = await api("/me");
-const name = decodeURIComponent(location.pathname.split("/")[2] ?? "") || me.name;
+const name = location.pathname.split("/")[2] || (me.name && encodeURIComponent(me.name)); // already encoded
 if (!name) await leave("/account");
 show(me);
 
-const { data, error } = await api("/people/" + encodeURIComponent(name));
+const { data, error } = await api("/people/" + name);
 if (error) $("profile").textContent = error;
 else {
   history.replaceState(null, "", profileOf(data.who.name) + location.hash);

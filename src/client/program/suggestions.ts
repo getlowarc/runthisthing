@@ -10,7 +10,7 @@ import { languageFor } from "../editor/Editor.tsx";
 import "../editor/editor.css";
 import { isFolder, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
-import { button, link, make, send } from "./parts.ts";
+import { button, handle, link, make, person, send } from "./parts.ts";
 
 type Program = { id: string; updated: number; canSave: boolean; files: Record<string, string> };
 type Links = { suggestion: (n: number) => string; person: (name: string) => string; program: (id: string) => string; done: () => void };
@@ -22,7 +22,8 @@ export async function listSuggestions(box: HTMLElement, id: string, to: Links) {
   if (error || !data.length) return box.replaceChildren(make("p", "quiet", error || "No suggestions yet."));
   const list = make("ul", "person-list");
   for (const s of data) {
-    const row = make("li"), words = make("div"), by = make("p", "quiet", `${s.byNick || s.by}, ${ago(new Date(s.closed ?? s.updated))}`);
+    const row = make("li"), words = make("div"), by = make("p", "quiet", s.byNick || s.by);
+    by.append(...handle(s.by, s.byNick), `, ${ago(new Date(s.closed ?? s.updated))}`);
     words.append(link(s.note, to.suggestion(s.id)), by);
     row.append(words, make("span", s.closed ? "quiet" : "", state(s)));
     list.append(row);
@@ -36,7 +37,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   if (error) return box.replaceChildren(make("p", "quiet", error));
 
   const by = make("p", "quiet");
-  by.append("By ", link(s.byNick || s.by, to.person(s.by)));
+  by.append("By ", person(s.by, s.byNick, to.person(s.by)));
   if (s.forkId) by.append(", from ", link("their fork", to.program(s.forkId)));
   by.append(`. ${s.closed ? state(s) : "Sent"} ${ago(new Date(s.closed ?? s.updated))}.`);
   const top = [make("h2", "suggestion-note", s.note), by];

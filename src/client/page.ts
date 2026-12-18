@@ -1,7 +1,9 @@
 // The header, sidebar and small helpers every page shares. Icons are from tabler/tabler-icons (MIT)
 
+import { api } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { profileOf } from "./people/bond.ts";
+import { tell } from "./tell.ts";
 
 document.body.insertAdjacentHTML("afterbegin", `<svg style="display: none">
   <symbol id="player-play" viewBox="0 0 24 24"><path d="M7 4v16l13 -8l-13 -8"/></symbol>
@@ -49,8 +51,10 @@ export const icon = (name: string) => `<svg aria-hidden="true"><use href="#${nam
 
 /** Someone's avatar. Usually their nickname's first letter */
 export const avatar = (name: string, img?: string) => img ? `<img class="avatar" src="${img}" alt="">` : `<span class="avatar" aria-hidden="true">${esc([...name][0]!.toUpperCase())}</span>`;
-/** A link to someone: people see the nickname, and the username is in the tooltip. Teams don't have nicknames */
-export const personLink = (name: string, nick?: string, kind = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${esc(nick || name)}</a>`;
+/** Their username, for next to a nickname. Phones hide it where it's tight */
+export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
+/** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
+export const personLink = (name: string, nick?: string, kind = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${esc(nick || name)}</a>${kind ? "" : handle(name, nick)}`;
 
 type Me = { name?: string; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string }[] };
 
@@ -73,7 +77,7 @@ const header = (user?: Me) => `<header class="header">
     <details class="more" id="you">
       <summary class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}</summary>
       <div>
-        <a class="btn" href="/profile"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span></span></a>
+        <a class="btn" href="/profile"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
         <a class="btn" href="/teams"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="/settings"><span>${icon("settings")}Settings</span></a>
         ${user.moderator ? `<a class="btn" href="/reports"><span>${icon("shield")}Reports${user.reports ? ` (${user.reports})` : ""}</span></a>` : ""}
@@ -125,7 +129,7 @@ const sidebar = (programs: Me["programs"], page?: string) => `<div>
 
 const side = $("side");
 const small = matchMedia("(max-width: 768px), (max-height: 479px)");
-const sync = () => $("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open;
+const sync = () => $("menu") && ($("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open);
 
 /** me is what /api/me sends, page is which sidebar link you're on */
 export const show = (me: Me, page?: string) => {
@@ -134,17 +138,17 @@ export const show = (me: Me, page?: string) => {
   side.innerHTML = sidebar(programs, page);
   if ($("notes")) $("notes").ontoggle = async () => {
     if (!$("notes").open) return;
-    const list = await (await fetch("/api/notifications")).json();
-    $("notes-list").innerHTML = Array.isArray(list) && list.length ? list.map(note).join("") : `<p class="quiet">Nothing yet.</p>`;
+    const { data: list, error } = await api("/notifications");
+    if (error) return void ($("notes-list").innerHTML = `<p>${esc(error)}</p>`);
+    $("notes-list").innerHTML = list.length ? list.map(note).join("") : `<p class="quiet">Nothing yet.</p>`;
     if (!user?.unread) return;
     user.unread = 0;
     $("notes").querySelector(".badge")?.remove();
     $("notes").firstElementChild.ariaLabel = "Notifications";
-    fetch("/api/notifications/seen", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    api("/notifications/seen", {});
   };
   if ($("sign-out")) $("sign-out").onclick = async () => {
-    await fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-    location.href = "/account";
+    if (!tell((await api("/auth/sign-out", {})).error)) location.href = "/account";
   };
 
   $("menu").onclick = () => {
@@ -191,9 +195,9 @@ const note = (n: any) => {
 };
 
 const menus = ["you", "notes"];
-addEventListener("click", e => menus.forEach(m => { if ($(m) && !$(m).contains(e.target)) $(m).open = false; }));
+addEventListener("click", e => menus.forEach(m => { if ($(m) && (!$(m).contains(e.target) || (e.target as Element).closest("a"))) $(m).open = false; }));
 addEventListener("keydown", e => menus.forEach(m => { if (e.key === "Escape" && $(m)?.open) { $(m).open = false; $(m).firstElementChild.focus(); } }));
 
 side.onclose = sync;
-side.onclick = (e: Event) => e.target === side && side.matches(":modal") && side.close();
+side.onclick = (e: Event) => { if (side.matches(":modal") && (e.target === side || (e.target as Element).closest("a"))) side.close(); }; // without the braces it gives back false, which stops links
 small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };

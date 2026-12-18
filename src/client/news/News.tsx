@@ -209,10 +209,11 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
   const saveTo = saves ? `/posts/${p.id}/comments` : undefined;
   const target = hash === "#post-" + p.id;
   const mine = p.by === user, shown = p.byNick || p.by;
+  const inside = () => isAt(p, hash) || /^#comment-\d+$/.test(hash) && !!box.current?.querySelector(hash);
 
   useEffect(() => {
     if (target) box.current?.scrollIntoView({ block: "center" });
-    else if (isAt(p, hash)) setOpen(true); // Discussion scrolls to the comment itself
+    else if (inside()) setOpen(true); // Discussion scrolls to the comment itself
   }, [hash]);
 
   useEffect(() => {
@@ -229,7 +230,7 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
 
   const toggle = () => {
     setOpen(!open);
-    if (!open || !isAt(p, hash)) return;
+    if (!open || !inside()) return;
     history.replaceState(null, "", location.pathname + location.search); // so the same link works again
     dispatchEvent(new HashChangeEvent("hashchange"));
   };

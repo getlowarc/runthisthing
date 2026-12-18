@@ -56,10 +56,10 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
         WHERE m.team = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'captain' THEN 1 ELSE 2 END, m.joined`).bind(team.id).all(),
       db.prepare(`SELECT ${card} FROM team_programs t JOIN programs p ON p.id = t.program WHERE t.team = ? ORDER BY t.added DESC`).bind(team.id).all(),
       db.prepare("SELECT 1 FROM team_invites WHERE team = ? AND person = ?").bind(team.id, team.me).all(),
-      db.prepare(`SELECT o.name FROM team_invites i JOIN people o ON o.id = i.person WHERE i.team = ? AND ? >= 2 ORDER BY i.created DESC`).bind(team.id, team.rank).all(),
+      db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_invites i JOIN people o ON o.id = i.person WHERE i.team = ? AND ? >= 2 ORDER BY i.created DESC`).bind(team.id, team.rank).all(),
       db.prepare("SELECT 1 FROM reports WHERE kind = 'team' AND target = CAST(? AS TEXT) AND person = ?").bind(String(team.id), team.me).all(),
     ]);
-    res.json({ ...info.results[0] as object, role: team.role, invited: !!invited.results.length, reported: !!reported.results.length, members: members.results, programs: programs.results, invites: invites.results.map((i: any) => i.name) });
+    res.json({ ...info.results[0] as object, role: team.role, invited: !!invited.results.length, reported: !!reported.results.length, members: members.results, programs: programs.results, invites: invites.results });
   });
 
   router.patch("/teams/:name", async (req, res) => {

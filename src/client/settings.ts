@@ -2,23 +2,24 @@ import { api } from "./account/account.ts";
 import { $, leave, show } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 
-// from the email about changing your username
-const token = new URLSearchParams(location.search).get("username");
+// from the emails about changing your username or email
+const query = new URLSearchParams(location.search), token = query.get("username"), oldLink = query.has("error");
 let problem = "";
+if (token || oldLink) history.replaceState(null, "", location.pathname); // it's as good as a password, so don't leave it in the address
 if (token) {
-  history.replaceState(null, "", location.pathname); // it's as good as a password, so don't leave it in the address
   const { data, error } = await api("/username/confirm", { token });
   if (!error) await leave(profileOf(data.name));
   problem = error;
 }
 
 const [{ data: me }, { data: session }] = await Promise.all([api("/me"), api("/auth/get-session")]);
-if (!session?.user) await leave(token ? "/account?error" : "/account?next=/settings");
+if (!session?.user) await leave(token || oldLink ? "/account?error" : "/account?next=/settings");
 show(me.name ? me : { ...me, name: session.user.email, programs: [] });
 $("now").textContent = session.user.email;
 $("username").hidden = !me.name;
 $("username-now").textContent = "@" + me.name;
 $("username").querySelector("[role=alert]").textContent = problem;
+if (oldLink) $("email").querySelector("[role=alert]").textContent = "That link doesn't work anymore.";
 
 // each form shows its own error, or done words where the button was
 type Get = (key: string) => string;
@@ -77,3 +78,4 @@ form("delete", async get => {
   if (error) return { error };
   location.href = "/account";
 });
+document.querySelector("main")!.inert = false; // sending a form before this would put your password in the address

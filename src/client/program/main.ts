@@ -12,8 +12,13 @@ const [id = "", tab = "run", n] = location.search.slice(1).split("&");
 const { data: me } = await api("/me");
 show(me);
 const address = (id: string, tab: Tab) => `/program?${id}${tab === "Run" ? "" : "&" + tab.toLowerCase()}`;
+// if you press Back after this, the page starts over instead of showing what was already saved
+const open = (id: string) => {
+  window.onpageshow = e => { if (e.persisted) location.reload(); };
+  location.href = address(id, "Code");
+};
 const code = async (name: string, files: Record<string, string>, saved: Pick<Saved, "updated" | "canSave"> & Partial<Saved>) => (await import("../editor/main.tsx")).openCodeScreen($("screen"), name, files, {
-  signedIn: !!me.name, signUp: "/account", open: id => { location.href = address(id, "Code"); }, ...saved,
+  signedIn: !!me.name, signUp: "/account", open, ...saved,
 });
 
 if (id === "new") {
@@ -30,12 +35,16 @@ if (id === "new") {
       return !tell((await api(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
     };
     programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
+    let forking = false;
     const forkIt = async () => {
+      if (forking) return; // a double click would make two
       const changed = !p.canSave && document.querySelector<HTMLElement>(".save:enabled");
       if (changed) return changed.click(); // takes your changes along
       if (!me.name) return location.href = "/account";
+      forking = true;
       const { data, error } = await fork(id);
-      if (!tell(error)) location.href = address(data.id, "Code");
+      if (tell(error)) forking = false;
+      else open(data.id);
     };
     for (const b of document.querySelectorAll<HTMLElement>(".fork")) b.onclick = forkIt;
     const reported = () => document.querySelectorAll<HTMLButtonElement>(".report").forEach(b => {
