@@ -12,7 +12,7 @@ export default async (swap: Swap) => {
     return `<article class="card">
       ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#school"/></svg></div>`}
       <div class="card-info">
-        <a class="card-name" href="/course?${c.id}" title="${esc(c.name)}">${esc(c.name)}</a>
+        <a class="card-name" href="/course/${c.id}" title="${esc(c.name)}">${esc(c.name)}</a>
         <div class="card-counts">${articles ? count("file-text", articles, articles === 1 ? "article" : "articles") : ""}${videos ? count("player-play", videos, videos === 1 ? "video" : "videos") : ""}${done ? `<span title="${done} of ${c.lessons.length} finished">${icon("circle-check")}${done} of ${c.lessons.length}<span class="unseen"> finished</span></span>` : ""}</div>
       </div>
     </article>`;

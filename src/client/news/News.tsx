@@ -40,7 +40,7 @@ export async function loadPosts(team = ""): Promise<{ posts: Post[]; error: stri
   return { error, posts: error ? [] : data.map((p: any) => ({
     id: String(p.id), by: p.by, byNick: p.byNick, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined, toYou: !!p.yourTeam,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
-    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, url: "/program?" + p.program } : undefined,
+    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, url: "/program/" + p.program } : undefined,
   })) };
 }
 
@@ -118,7 +118,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
             </select>}
           </>}
         />
-      ) : <p><a href="/account">Sign in</a> or <a href="/account?up">sign up</a> to post.</p>}
+      ) : <p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
@@ -254,7 +254,7 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
       <Avatar name={shown} img={p.img} />
       <div className="comment-body">
         <div className="comment-top">
-          {p.team && <><a className="cut" href={"/team?" + encodeURIComponent(p.team)}>{p.team}</a><span className="quiet">by</span></>}
+          {p.team && <><a className="cut" href={"/team/" + encodeURIComponent(p.team)}>{p.team}</a><span className="quiet">by</span></>}
           <PersonLink name={p.by} nick={p.byNick} className="cut" />
           {p.from && <span className="badge">Official</span>}
           <span className="quiet">

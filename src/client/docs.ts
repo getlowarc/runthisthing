@@ -22,15 +22,15 @@ md.core.ruler.push("smaller headings", state => {
 });
 
 md.renderer.rules.link_open = (tokens, i, options, env, self) => {
-  const { path, docs, course } = env as { path: string; docs: string[]; course?: string };
+  const { path, docs, at, course } = env as { path: string; docs: string[]; at: string; course?: string };
   const link = tokens[i]!;
   const href = String(link.attrGet("href"));
   if (/^(https?:|mailto:)/i.test(href)) link.attrSet("rel", "nofollow ugc noopener");
-  else if (course) link.attrSet("href", href.replace(/^([a-z0-9-]+)\.md$/, `/course?${course}&$1`));
+  else if (course) link.attrSet("href", href.replace(/^([a-z0-9-]+)\.md$/, `/course/${course}/$1`));
   else {
     // links between docs open here. Anything else has nowhere to go yet, even headings
     const to = URL.parse(href, "http://x/" + address(path))?.pathname.slice(1);
-    if (docs.some(d => d !== path && address(d) === to)) link.attrSet("href", "#" + to);
+    if (docs.some(d => d !== path && address(d) === to)) link.attrSet("href", at + to);
     else link.attrs = null;
   }
   return self.renderToken(tokens, i, options);
@@ -42,11 +42,12 @@ md.renderer.rules.image = (tokens, i, _options, env: any) => {
   return img ? `<img src="${md.utils.escapeHtml(img)}" alt="${name}">` : name;
 };
 
-export const renderDoc = (text: string, path: string, docs: string[]) => md.render(text, { path, docs });
+/** at is the address all the docs are under */
+export const renderDoc = (text: string, path: string, docs: string[], at: string) => md.render(text, { path, docs, at });
 /** Lessons are ours, so they can have pictures and link to the rest of the site */
 export const renderLesson = (text: string, course: string, picture: (file: string) => string | undefined) => md.render(text, { course, picture });
 
-export function showDocs(box: HTMLElement, files: Record<string, string>) {
+export function showDocs(box: HTMLElement, files: Record<string, string>, at: string, asked = "") {
   const docs = listDocs(Object.keys(files));
   const esc = md.utils.escapeHtml;
   const icon = (name: string) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -54,7 +55,7 @@ export function showDocs(box: HTMLElement, files: Record<string, string>) {
   const button = (d: string, on: boolean) => {
     const name = esc(d.replace(/\.md$/i, ""));
     const sign = known[d.toLowerCase()];
-    return `<a class="btn ${sign ? "is-known" : ""} ${on ? "is-selected" : ""}" ${on ? 'aria-current="page"' : ""} href="#${esc(address(d))}" title="${esc(d)}" aria-label="${name}"><span>${icon(sign ?? "file-text")}<span class="cut">${name}</span></span></a>`;
+    return `<a class="btn ${sign ? "is-known" : ""} ${on ? "is-selected" : ""}" ${on ? 'aria-current="page"' : ""} href="${esc(at + address(d))}" title="${esc(d)}" aria-label="${name}"><span>${icon(sign ?? "file-text")}<span class="cut">${name}</span></span></a>`;
   };
 
   // one line of buttons. The ones that don't fit go in the menu at the end
@@ -76,16 +77,15 @@ export function showDocs(box: HTMLElement, files: Record<string, string>) {
   };
 
   const show = () => {
-    const path = docs.find(d => "#" + address(d) === location.hash) ?? docs[0];
+    const path = docs.find(d => address(d) === asked) ?? docs[0];
     if (!path) return box.innerHTML = `<p class="quiet">This program doesn't have any docs.</p>`;
     const text = files[path]!;
     box.innerHTML = `
       ${docs.length > 1 ? `<nav class="tabs doc-tabs" aria-label="Docs">${docs.map(d => button(d, d === path)).join("")}<details class="more"><summary class="btn"></summary><div></div></details></nav>` : ""}
-      <article class="doc">${text.trim() ? renderDoc(text, path, docs) : `<p class="quiet">This file is empty.</p>`}</article>`;
+      <article class="doc">${text.trim() ? renderDoc(text, path, docs, at) : `<p class="quiet">This file is empty.</p>`}</article>`;
     fit();
   };
   const signal = untilLeave();
-  addEventListener("hashchange", () => { show(); scrollTo(0, 0); }, { signal });
   addEventListener("click", e => {
     const more = box.querySelector("details");
     if (more && !more.contains(e.target as Node)) more.open = false;

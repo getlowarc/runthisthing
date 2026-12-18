@@ -40,14 +40,14 @@ function fakeD1(db: DatabaseSync) {
   } } as any;
 }
 
-async function start() {
+async function start(wait = 0) {
   const db = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -180,7 +180,7 @@ test("invite, join, remove and leave", async () => {
   const { id, updated } = (await call("POST", "/", "a", { name: "Space Dodge", files })).data;
   const invite = (name: unknown, who = "a") => call("POST", `/${id}/developers`, who, { name });
   const list = async (who = "a") => { const { people, invited } = (await call("GET", `/${id}/developers`, who)).data; return [people.map((p: any) => p.name), invited.map((p: any) => p.name)]; };
-  const save = (who: string, base: number) => call("PUT", `/${id}/files`, who, { base, files });
+  const save = (who: string, base: number) => call("PUT", `/${id}/files`, who, { base, files: { ...files, new: who + base } });
 
   assert.equal((await invite("mossy", "b")).status, 403);
   assert.equal((await invite("nobody")).status, 404);
@@ -285,13 +285,14 @@ test("thumbs-up", async () => {
   const { id } = (await call("POST", "/", "a", { name: "x", files })).data;
   const like = async (who: string, method = "PUT") => (await call(method, `/${id}/like`, who, {})).status;
   const look = async (who: string) => { const { likes, liked } = (await call("GET", "/" + id, who)).data; return [likes, liked]; };
+  assert.deepEqual(await look("a"), [1, false]);
   assert.deepEqual([await like(""), await like("nameless"), await like("a")], [401, 403, 403]);
   await like("b");
   await like("b");
   await like("c");
-  assert.deepEqual([await look("b"), await look("a")], [[2, true], [2, false]]);
+  assert.deepEqual([await look("b"), await look("a")], [[3, true], [3, false]]);
   await like("b", "DELETE");
-  assert.deepEqual(await look("b"), [1, false]);
+  assert.deepEqual(await look("b"), [2, false]);
   close();
 });
 
@@ -1013,6 +1014,24 @@ test("saving over and over doesn't pile up", async () => {
   for (let i = 0; i < 5; i++) updated = (await call("PUT", `/${id}/files`, "a", { base: updated, files: { a: String(i) }, thumb: `/9j/${i}abc` })).data.updated;
   assert.equal((await call("PUT", `/${id}/files`, "a", { base: 1, files: { a: "late" } })).status, 409);
   assert.equal(db.prepare("SELECT count(*) AS n FROM blobs").get()!.n, 2);
+  close();
+});
+
+test("saving too fast", async () => {
+  const { call, db, close } = await start(1000);
+  const { id, updated } = (await call("POST", "/", "a", { name: "x", files })).data;
+  const save = (more: object, who = "a") => call("PUT", `/${id}/files`, who, { base: updated, files, ...more });
+  assert.deepEqual([(await save({})).status, (await save({})).data.updated], [200, updated]); // nothing changed, so there's nothing to slow down
+  const saved = await save({ files: { a: "new" } });
+  assert.equal(saved.status, 200); // making it doesn't count as a save
+  assert.equal((await save({ base: saved.data.updated, files: { a: "newer" } })).status, 429);
+  assert.equal((await call("POST", "/", "a", { name: "y", files })).status, 429);
+  assert.equal((await call("POST", `/${id}/fork`, "a", {})).status, 429);
+  assert.equal((await call("POST", `/${id}/fork`, "b", {})).status, 201); // only slows down the person doing it
+  db.exec("UPDATE programs SET created = created - 1000");
+  assert.equal((await call("POST", `/${id}/fork`, "a", {})).status, 201); // right after a save is fine
+  db.exec("UPDATE developers SET updated = updated - 1000");
+  assert.equal((await save({ base: saved.data.updated, files: { a: "newer" } })).status, 200);
   close();
 });
 

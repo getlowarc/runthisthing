@@ -15,54 +15,95 @@
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main data-page="settings" class="program settings" inert>
     <div class="page-top"><h1>Settings</h1></div>
-    <div class="account">
-      <h2>Theme</h2>
-      <div class="tabs" id="theme" role="group" aria-label="Theme">
-        <button class="btn" value=""><span>System</span></button>
-        <button class="btn" value="light"><span>Light</span></button>
-        <button class="btn" value="dark"><span>Dark</span></button>
+    <!-- each setting is one row. Change opens its form under it, and Cancel folds it back -->
+    <section class="settings-group" aria-labelledby="look">
+      <h2 id="look">Look</h2>
+      <div class="setting">
+        <div class="setting-top">
+          <h3>Theme</h3>
+          <div class="tabs" id="theme" role="group" aria-label="Theme">
+            <button class="btn" value=""><span>System</span></button>
+            <button class="btn" value="light"><span>Light</span></button>
+            <button class="btn" value="dark"><span>Dark</span></button>
+          </div>
+        </div>
       </div>
-    </div>
-    <form class="account" id="username" hidden>
-      <h2>Username</h2>
-      <p id="username-now"></p>
-      <label>New username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-      <p class="account-error" role="alert"></p>
-      <button class="btn btn-second can-load"><span>Change username</span></button>
-    </form>
-    <form class="account" id="request" hidden>
-      <h2>Request a username</h2>
-      <p id="request-now"></p>
-      <label>Username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-      <label>Why do you want it? <textarea name="why" rows="3" maxlength="500" required></textarea></label>
-      <p class="account-error" role="alert"></p>
-      <button class="btn btn-second can-load"><span>Request</span></button>
-    </form>
-    <form class="account" id="email">
-      <h2>Email</h2>
-      <p id="now"></p>
-      <label>New email <input name="email" type="email" autocomplete="email" required></label>
-      <p class="account-error" role="alert"></p>
-      <button class="btn btn-second can-load"><span>Change email</span></button>
-    </form>
-    <form class="account" id="password">
-      <h2>Password</h2>
-      <label>Current password <input name="now" type="password" autocomplete="current-password" required></label>
-      <label>New password (at least 8 characters) <input name="new" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
-      <p class="account-error" role="alert"></p>
-      <button class="btn btn-second can-load"><span>Change password</span></button>
-    </form>
-    <form class="account" id="others">
-      <h2>Devices</h2>
-      <p class="account-error" role="alert"></p>
-      <button class="btn btn-second can-load"><span>Sign out everywhere else</span></button>
-    </form>
-    <form class="account" id="delete">
-      <h2>Delete account</h2>
-      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-      <p class="account-error" role="alert"></p>
-      <button class="btn btn-danger can-load"><span>Delete account</span></button>
-    </form>
+    </section>
+
+    <section class="settings-group" aria-labelledby="profile" id="profile-group" hidden>
+      <h2 id="profile">Profile</h2>
+      <form class="setting" id="username" hidden>
+        <div class="setting-top">
+          <div><h3>Username</h3><p id="username-now" class="quiet"></p></div>
+          <button type="button" class="btn btn-second setting-open" aria-label="Change username"><span>Change</span></button>
+        </div>
+        <div class="setting-fold" hidden>
+          <label>New username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+          <p class="account-error" role="alert"></p>
+          <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Change username</span></button></div>
+        </div>
+      </form>
+      <form class="setting" id="request" hidden>
+        <div class="setting-top">
+          <div><h3>Request a username</h3><p id="request-now" class="quiet"></p></div>
+          <button type="button" class="btn btn-second setting-open" aria-label="Request a username"><span>Request</span></button>
+        </div>
+        <div class="setting-fold" hidden>
+          <label>Username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+          <label>Why do you want it? <textarea name="why" rows="3" maxlength="500" required></textarea></label>
+          <p class="account-error" role="alert"></p>
+          <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Request</span></button></div>
+        </div>
+      </form>
+    </section>
+
+    <section class="settings-group" aria-labelledby="signing-in">
+      <h2 id="signing-in">Signing in</h2>
+      <form class="setting" id="email">
+        <div class="setting-top">
+          <div><h3>Email</h3><p id="now" class="quiet"></p></div>
+          <button type="button" class="btn btn-second setting-open" aria-label="Change email"><span>Change</span></button>
+        </div>
+        <div class="setting-fold" hidden>
+          <label>New email <input name="email" type="email" autocomplete="email" required></label>
+          <p class="account-error" role="alert"></p>
+          <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Change email</span></button></div>
+        </div>
+      </form>
+      <form class="setting" id="password">
+        <div class="setting-top">
+          <h3>Password</h3>
+          <button type="button" class="btn btn-second setting-open" aria-label="Change password"><span>Change</span></button>
+        </div>
+        <div class="setting-fold" hidden>
+          <label>Current password <input name="now" type="password" autocomplete="current-password" required></label>
+          <label>New password (at least 8 characters) <input name="new" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+          <p class="account-error" role="alert"></p>
+          <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Change password</span></button></div>
+        </div>
+      </form>
+      <form class="setting" id="others">
+        <div class="setting-top">
+          <div><h3>Devices</h3><p class="quiet account-error" role="alert"></p></div>
+          <button class="btn btn-second can-load"><span>Sign out everywhere else</span></button>
+        </div>
+      </form>
+    </section>
+
+    <section class="settings-group is-danger" aria-labelledby="danger">
+      <h2 id="danger">Danger zone</h2>
+      <form class="setting" id="delete">
+        <div class="setting-top">
+          <div><h3>Delete account</h3><p class="quiet">Your profile, programs and posts go with it.</p></div>
+          <button type="button" class="btn btn-second setting-open"><span>Delete account</span></button>
+        </div>
+        <div class="setting-fold" hidden>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <p class="account-error" role="alert"></p>
+          <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-danger can-load"><span>Delete account</span></button></div>
+        </div>
+      </form>
+    </section>
     <dialog class="ask" id="sure" aria-labelledby="sure-text">
       <p id="sure-text">Delete your account, with your profile, programs and posts? You can't undo this.</p>
       <form method="dialog">

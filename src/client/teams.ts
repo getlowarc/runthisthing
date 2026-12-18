@@ -10,7 +10,7 @@ export default async (swap: Swap) => {
   swap(me);
   if (error) return void ($("problem").textContent = error);
   const letter = (name: string) => `<span class="avatar" aria-hidden="true">${esc(name[0]!.toUpperCase())}</span>`;
-  const link = (name: string) => `<a href="/team?${encodeURIComponent(name)}">${esc(name)}</a>`;
+  const link = (name: string) => `<a href="/team/${encodeURIComponent(name)}">${esc(name)}</a>`;
   const roles: Record<string, string> = { leader: "Leader", captain: "Captain" };
 
   $("invites-box").hidden = !data.invites.length;
@@ -24,7 +24,7 @@ export default async (swap: Swap) => {
       : await api(`/teams/${encodeURIComponent(b.dataset.no!)}/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
     $("problem").textContent = error;
     if (error) return;
-    if (b.dataset.join) location.href = `/team?${encodeURIComponent(b.dataset.join)}`;
+    if (b.dataset.join) location.href = `/team/${encodeURIComponent(b.dataset.join)}`;
     else again();
   };
   $("teams").innerHTML = data.teams.length ? data.teams.map((t: any) => `<li>${letter(t.name)}<div>${link(t.name)} ${roles[t.role] ? `<span class="badge">${roles[t.role]}</span>` : ""}
@@ -38,6 +38,6 @@ export default async (swap: Swap) => {
     const { error } = await api("/teams", { name, bio: get.get("bio") });
     b.classList.remove("is-loading");
     $("new").querySelector("[role=alert]").textContent = error;
-    if (!error) location.href = `/team?${encodeURIComponent(name)}`;
+    if (!error) location.href = `/team/${encodeURIComponent(name)}`;
   };
 };

@@ -1,6 +1,6 @@
 # Courses
 
-Each folder here is a course on the Learn page. The folder's name is its address, so `making-a-game` is at `/course?making-a-game`.
+Each folder here is a course on the Learn page. The folder's name is its address, so `making-a-game` is at `/course/making-a-game`.
 
 `course.json` says what's in it:
 

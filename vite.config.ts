@@ -5,8 +5,9 @@ import { defineConfig, type Plugin } from "vite";
 // /learn opens learn.html and / opens index.html, same as the live site. The ones with made-up data come from tests/
 const names: Plugin = {
   name: "names",
+  transformIndexHtml: { order: "pre", handler: html => html.replaceAll('"../src/', '"/src/') }, // addresses with more slashes would look in the wrong folder
   configureServer: server => void server.middlewares.use((req, _res, next) => {
-    const [, name, query = ""] = /^\/([a-z]*)(\?.*)?$/.exec((req.url ?? "").replace(/^\/profile\/[^/?]+/, "/profile")) ?? [];
+    const [, name, query = ""] = /^\/([a-z]*)(\?.*)?$/.exec((req.url ?? "").replace(/^\/program\/[^/?]+\/full(?=$|\?)/, "/full").replace(/^\/(profile|program|team|course|account)\/[^?]*/, "/$1")) ?? [];
     const page = name === "" ? "index" : name, folder = page && ["pages", "tests"].find(f => existsSync(`${f}/${page}.html`));
     if (folder) req.url = `/${folder}/${page}.html${query}`;
     next();

@@ -69,8 +69,8 @@ const header = (user?: Me) => `<header class="header">
   </form>
   <div>
     <a class="btn btn-icon phone" href="/search" aria-label="Search">${icon("search")}</a>
-    <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="/program?new"><span>${icon("plus")}New program</span></a>
-    ${user ? `<a class="btn btn-main btn-icon phone" href="/program?new" aria-label="New program">${icon("plus")}</a>
+    <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="/program/new"><span>${icon("plus")}New program</span></a>
+    ${user ? `<a class="btn btn-main btn-icon phone" href="/program/new" aria-label="New program">${icon("plus")}</a>
     <details class="more notes" id="notes">
       <summary class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${Math.min(user.unread, 99)}</span>` : ""}</summary>
       <div id="notes-list" aria-live="polite"></div>
@@ -86,7 +86,7 @@ const header = (user?: Me) => `<header class="header">
       </div>
     </details>` :
     `<a class="btn" href="/account"><span>Sign in</span></a>
-    <a class="btn btn-main" href="/account?up"><span>Sign up</span></a>`}
+    <a class="btn btn-main" href="/account/sign-up"><span>Sign up</span></a>`}
   </div>
 </header>`;
 
@@ -110,8 +110,8 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
     ${([["news", "News", "/"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => `<a class="btn" href="${to}"><span>${icon(image)}${name}</span></a>`).join("")}
   </nav>
   <hr>
-  ${!programs ? `<a class="btn btn-main" href="/account?up"><span>Sign up</span></a>` : `
-  <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="/program?new" aria-label="New program">${icon("plus")}</a></div>
+  ${!programs ? `<a class="btn btn-main" href="/account/sign-up"><span>Sign up</span></a>` : `
+  <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="/program/new" aria-label="New program">${icon("plus")}</a></div>
   ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
   <ul id="mine"></ul>
   <p class="quiet" id="none" hidden></p>
@@ -199,7 +199,7 @@ const draw = (me: Me) => {
   const list = () => {
     const find = $("find")?.value.trim().toLowerCase() ?? "";
     const found = programs.filter(({ name }) => name.toLowerCase().includes(find));
-    $("mine").innerHTML = found.slice(0, max).map(({ id, name, img }) => `<li><a class="btn" href="/program?${id}" title="${esc(name)}"><span>
+    $("mine").innerHTML = found.slice(0, max).map(({ id, name, img }) => `<li><a class="btn" href="/program/${id}" title="${esc(name)}"><span>
       ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#player-play"/></svg>`}<span class="cut">${esc(name)}</span></span></a></li>`).join("");
     $("more").hidden = found.length <= max;
     $("none").hidden = found.length > 0;
@@ -214,14 +214,14 @@ const note = (n: any) => {
   const who = `<b>${esc(n.nick || n.name || "")}</b>`, on = n.program ? `<b>${esc(n.programName)}</b>` : "a post";
   const [did, to] = ({
     follow: [`${who} followed you`, profileOf(n.name)],
-    fork: [`${who} forked ${on}`, `/program?${n.program}`],
+    fork: [`${who} forked ${on}`, `/program/${n.program}`],
     invite: [`${who} invited you to ${on}`, "/"],
-    team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `/team?${encodeURIComponent(n.team ?? "")}`],
+    team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `/team/${encodeURIComponent(n.team ?? "")}`],
     comment: [`${who} commented on ${n.program ? on : "your post"}`],
     reply: [`${who} replied on ${on}`],
     removed: n.removedKind?.endsWith("-name") ? [{ "got-name": "You got the username you asked for", "no-name": "You can't have the username you asked for", "lost-name": "You weren't using your username, so someone else has it now" }[n.removedKind as "no-name"], n.removedKind === "no-name" ? "/settings" : "/profile"] : [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your username" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "nickname, picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind as "post"]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "/legal#guidelines"],
   } as Record<string, string[]>)[n.kind] ?? [];
-  const link = to ?? (n.program ? `/program?${n.program}&discussion#comment-${n.comment}` : `/#comment-${n.comment}`);
+  const link = to ?? (n.program ? `/program/${n.program}/discussion#comment-${n.comment}` : `/#comment-${n.comment}`);
   return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text && n.removedKind !== "suspended" ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
 };
 

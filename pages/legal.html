@@ -15,10 +15,15 @@
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main data-page="legal" class="program legal">
-    <p class="quiet">Updated December 18, 2026</p>
-    <nav class="tabs" aria-label="Pages">
-      <a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="#guidelines">Guidelines</a><a href="#copyright">Copyright</a><a href="#parents">Parents</a>
-    </nav>
+    <div class="legal-top">
+      <nav class="tabs legal-tabs" aria-label="Pages">
+        <a class="btn" href="#terms"><span>Terms</span></a><a class="btn" href="#privacy"><span>Privacy</span></a><a class="btn" href="#guidelines"><span>Guidelines</span></a><a class="btn" href="#copyright"><span>Copyright</span></a><a class="btn" href="#parents"><span>Parents</span></a>
+      </nav>
+      <p class="quiet">Updated December 18, 2026</p>
+    </div>
+    <div class="legal-body">
+    <nav class="legal-parts" aria-label="On this page" hidden></nav>
+    <div class="legal-text">
 
     <section id="terms">
       <h1>Terms</h1>
@@ -179,9 +184,12 @@
       </ul>
       <p>Want your child's account deleted, or have a question? Email <a href="mailto:help@runthisthing.com">help@runthisthing.com</a>.</p>
     </section>
+    </div>
+    </div>
   </main>
   </div>
 
+  <script type="module" src="../src/client/legal.ts"></script>
   <script type="module" src="../src/client/app.ts"></script>
 </body>
 </html>

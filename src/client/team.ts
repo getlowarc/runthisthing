@@ -1,4 +1,4 @@
-// One team, with ?name
+// One team, at /team/name
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { card, toCard } from "./cards.ts";
@@ -10,7 +10,7 @@ import { ask, buttons } from "./program/parts.ts";
 import { again, here } from "./visit.ts";
 
 export default async (swap: Swap) => {
-  const name = decodeURIComponent(location.search.slice(1));
+  const name = decodeURIComponent(location.pathname.split("/")[2] ?? "");
   if (!name) await leave("/teams");
   const at = "/teams/" + encodeURIComponent(name);
   const [me, { data: t, error }, { posts, error: broke }] = await Promise.all([getMe(), api(at), loadPosts(name)]);
