@@ -647,6 +647,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .cover .btn { position: static; width: 80px; height: 80px; padding: 0; z-index: 1; }
 .cover .btn::after { content: ""; position: absolute; inset: 0; }
 .cover .btn svg { width: 40px; height: 40px; }
+.cover:has(p:not([hidden])) { align-content: center; gap: 16px; }
+.cover p { z-index: 1; box-sizing: border-box; max-width: min(420px, 100% - 16px); margin: 0; padding: 12px; border-radius: 8px; background: var(--bg); overflow-wrap: anywhere; }
 
 .run-bar { container-type: inline-size; display: flex; align-items: center; gap: 4px; padding: 8px; }
 .run-bar .gap { flex: 1; }

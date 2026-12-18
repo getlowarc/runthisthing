@@ -48,7 +48,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   root.innerHTML = `
     <div class="stage">
       <div class="screen">
-        <div class="cover"><img alt="" hidden><button class="btn btn-main can-load" aria-label="Run">${icons.play}</button></div>
+        <div class="cover"><img alt="" hidden><button class="btn btn-main can-load" aria-label="Run">${icons.play}</button><p role="alert" hidden></p></div>
       </div>
     </div>
     <div class="run-bar">
@@ -64,7 +64,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     </div>`;
 
   const get = <T extends HTMLElement>(css: string) => root.querySelector<T>(css)!;
-  const stage = get(".stage"), screen = get(".screen"), cover = get(".cover"), badge = get(".badge");
+  const stage = get(".stage"), screen = get(".screen"), cover = get(".cover"), badge = get(".badge"), note = get(".cover p");
   const panel = get(".console"), lines = get(".console-lines"), thumb = get<HTMLImageElement>("img");
   const play = get<HTMLButtonElement>(".cover .btn"), clearButton = get(".console-top .btn");
   type B = HTMLButtonElement;
@@ -74,6 +74,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   let names = new Map<string, string>();
   let frame: HTMLIFrameElement | undefined;
   let next: HTMLIFrameElement | undefined; // starting up, swapped in once it's ready
+  let waiting: HTMLIFrameElement | undefined; // hasn't said it's ready yet
   let wantsFocus = false;
   let ranBefore = false, stuck: ReturnType<typeof setTimeout> | undefined;
   let errors = 0;
@@ -137,20 +138,35 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     play.classList.remove("is-loading");
     frame?.remove();
     next?.remove();
-    frame = next = undefined;
+    frame = next = waiting = undefined;
+    note.hidden = true;
     cover.hidden = false;
     stopButton.disabled = restartButton.disabled = true;
     fit();
   };
 
+  /** Parents and schools can block runthisthing.dev and not us, so it has to say that or Run just looks broken */
+  const noAnswer = async (from: HTMLIFrameElement) => {
+    if (waiting !== from) return;
+    const online = await fetch("/icon.svg", { method: "HEAD", cache: "no-store" }).then(r => r.ok, () => false);
+    if (waiting !== from) return;
+    stop();
+    note.textContent = online ? `It looks like ${domain} is blocked on this device or network. Programs need it to run. Ask whoever manages it to allow ${domain} and *.${domain}.` : "Can't connect. Check your internet.";
+    note.hidden = false;
+  };
+
   const run = (focus = true, waited = false) => {
     clear();
+    note.hidden = true;
     next?.remove();
     next = document.createElement("iframe");
     next.className = "is-next";
     next.setAttribute("sandbox", "allow-scripts allow-same-origin"); // the same as itself, not us. Saving things needs it
     next.title = program.name;
     next.src = addressOf(program.name, program.by, domain) + "?start";
+    const now = waiting = next;
+    fetch(now.src, { method: "HEAD", mode: "no-cors", credentials: "omit" }).catch(() => setTimeout(noAnswer, 1000, now));
+    now.onload = () => setTimeout(noAnswer, 5000, now); // something loaded, but it wasn't ours. Ours takes 3 seconds at most
     wantsFocus = focus;
     // browsers put everything from one address in the same process, so after an endless loop nothing else from it can
     // start. Chrome ends that process 10 seconds after its last frame is gone
@@ -195,6 +211,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     if (type === "ready") {
       if (e.source !== next?.contentWindow) return;
       clearTimeout(stuck);
+      waiting = undefined;
       ranBefore = true;
       const base = addressOf(program.name, program.by, domain), { html, names: inside } = plain ? build(program.files) : {};
       names = inside ?? new Map([[base, "index.html"], ...[...program.files.keys()].map(path => [base + path.split("/").map(encodeURIComponent).join("/"), path] as const)]);
