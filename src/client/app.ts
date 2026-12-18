@@ -13,6 +13,7 @@ const pages = new Map<string | undefined, () => Promise<Page>>([
   ["community", () => import("./community.ts")],
   ["course", () => import("./course.ts")],
   ["learn", () => import("./learn.ts")],
+  ["legal", () => import("./legal.ts")],
   ["news", () => import("./news/main.ts")],
   ["profile", () => import("./people/main.ts")],
   ["program", () => import("./program/main.ts")],
