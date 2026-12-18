@@ -1,15 +1,15 @@
 // The top of every program screen: name, buttons and tabs
-import { $, icon, personLink, short } from "../page.ts";
+import { $, esc, icon, personLink, short } from "../page.ts";
 
 const icons = { Run: "player-play", Code: "code", Docs: "book", Discussion: "message-circle", Forks: "git-fork", Suggestions: "git-pull-request", Developers: "users" };
 export type Tab = keyof typeof icons;
 type About = {
-  by: string; byNick?: string; tabs: Tab[]; to: (tab: Tab) => string; counts: Partial<Record<Tab, number>>; likes: number; liked: number;
+  by: string; byNick?: string; from?: { name: string; to: string }; tabs: Tab[]; to: (tab: Tab) => string; counts: Partial<Record<Tab, number>>; likes: number; liked: number;
   canSave: boolean; isOwner?: boolean; canSuggest?: boolean; onLike: (on: boolean) => Promise<unknown>;
 };
 
 export function programTop(selected: Tab | undefined, name: string, about: About) {
-  const { by, byNick, counts, canSave, isOwner, canSuggest } = about;
+  const { by, byNick, from, counts, canSave, isOwner, canSuggest } = about;
   const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
   const forkCount = counts.Forks || "";
   const send = `<span>${icon("git-pull-request")}Suggest changes</span>`;
@@ -18,6 +18,7 @@ export function programTop(selected: Tab | undefined, name: string, about: About
     <div class="program-name">
       <h1 id="name"></h1>
       <p class="quiet">by ${personLink(by, byNick)}</p>
+      ${from ? `<p class="quiet">forked from <a href="${from.to}">${esc(from.name)}</a></p>` : ""}
     </div>
     <div class="program-do">
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes"></span></span></button>

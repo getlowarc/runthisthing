@@ -98,7 +98,11 @@ test("fork, rename and delete", async () => {
 
   const copy = (await call("POST", `/${id}/fork`, "b", {})).data.id;
   const opened = (await call("GET", "/" + copy, "b")).data;
-  assert.deepEqual([opened.name, opened.by, opened.fromId, opened.fromBy, opened.canSave, opened.isOwner, opened.files], ["Space Dodge", "mossy", id, "orbitkid", true, true, files]);
+  assert.deepEqual([opened.name, opened.by, opened.fromId, opened.fromBy, opened.canSave, opened.isOwner, opened.files], ["Fork of \"Space Dodge\"", "mossy", id, "orbitkid", true, true, files]);
+  const again = (await call("POST", `/${copy}/fork`, "a", {})).data.id;
+  assert.equal((await call("GET", "/" + again)).data.name, "Fork of \"Space Dodge\"");
+  const long = (await call("POST", "/", "a", { name: "é".repeat(100), files })).data.id, longFork = (await call("POST", `/${long}/fork`, "b", {})).data.id;
+  assert.equal((await call("GET", "/" + longFork)).data.name.length, 100);
   assert.equal("owner" in opened, false);
   const changed = (await call("POST", `/${id}/fork`, "b", { files: { "index.html": "mine" } })).data.id;
   assert.deepEqual((await call("GET", "/" + changed)).data.files, { "index.html": "mine" });

@@ -725,6 +725,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .program h1 { display: -webkit-box; overflow: hidden; font-size: 20px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .program-top { flex-wrap: nowrap; }
   .program-name { display: block; }
+  .program-name p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .program-do { flex: none; gap: 4px; }
   .program-do > .no-phone.no-phone { display: none; }
   .program-do .more { display: block; }
@@ -786,6 +787,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .program-name { display: block; flex: 0 1 auto; max-width: 30%; }
   .program-name h1 { display: block; overflow: hidden; font-size: 18px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
   .program-name p { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .program-name p + p { display: none; }
   .program-tabs { flex: 1; flex-wrap: nowrap; min-width: 0; margin: 0; }
   .program-top > .program-do { order: 1; flex: none; gap: 4px; }
   .program-top .program-do > .no-phone.no-phone { display: none; }

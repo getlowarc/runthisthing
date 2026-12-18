@@ -160,11 +160,12 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const id = randomBytes(6).toString("hex"), now = Date.now(), thumb = thumbFrom(req.body);
     const root = files ? (await readCode(db, "SELECT code FROM programs WHERE id = ?", from))?.root : undefined;
     const code = files ? codeBlob(files, root) : undefined, was = base.files ? codeBlob(base.files, root) : undefined;
+    // a fork of a fork keeps the name, so they don't stack up
     // without files, it's the same code as the original, so there's nothing to store
     const made = (await db.batch([
       ...[code, was, thumb].filter(b => !!b).map(b => addBlob(db, b, "EXISTS (SELECT 1 FROM programs WHERE id = ?1)", from)),
       db.prepare(`INSERT INTO programs (id, owner, name, forked_from, is_fork, created, updated, thumb, code, forked_code, picture)
-        SELECT ?1, ?2, name, id, 1, ?3, ?3, iif(?5 IS NULL, thumb, ?3), coalesce(${blobId("?6")}, code), coalesce(${blobId("?7")}, code), coalesce(${blobId("?5")}, picture) FROM programs WHERE id = ?4`)
+        SELECT ?1, ?2, iif(name LIKE 'Fork of "%', name, 'Fork of "' || substr(name, 1, 90) || '"'), id, 1, ?3, ?3, iif(?5 IS NULL, thumb, ?3), coalesce(${blobId("?6")}, code), coalesce(${blobId("?7")}, code), coalesce(${blobId("?5")}, picture) FROM programs WHERE id = ?4`)
         .bind(id, person, now, from, thumb?.hash ?? null, code?.hash ?? null, was?.hash ?? null),
     ])).at(-1)!;
     if (!made.meta.changes) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
