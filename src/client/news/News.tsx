@@ -28,15 +28,17 @@ export type Post = Item & {
   muted?: boolean;
   hidden?: "hid" | "reported";
   answer?: (yes: boolean) => Promise<string>;
+  owning?: boolean; // the invite is to be the owner
 };
 type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; teams?: string[]; plain?: boolean; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
 type Change = (id: string, to: Partial<Post>) => Promise<string>;
 
 const step = 15;
+const sorts = ["Recent", "Trending"] as const;
 
-export async function loadPosts(team = ""): Promise<{ posts: Post[]; error: string }> {
+export async function loadPosts({ team = "", by = "", sort = "" } = {}): Promise<{ posts: Post[]; error: string }> {
   const [, kind, id] = /^#(post|comment)-(\d+)$/.exec(location.hash) ?? [];
-  const { data, error } = await api(`/posts?team=${encodeURIComponent(team)}${kind ? `&${kind}=${id}` : ""}`);
+  const { data, error } = await api(`/posts?${new URLSearchParams({ team, by, sort })}${kind ? `&${kind}=${id}` : ""}`);
   return { error, posts: error ? [] : data.map((p: any) => ({
     id: String(p.id), by: p.by, byNick: p.byNick, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined, toYou: !!p.yourTeam,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
@@ -44,12 +46,17 @@ export async function loadPosts(team = ""): Promise<{ posts: Post[]; error: stri
   })) };
 }
 
-// Without saves it only changes this page. Plain is just the posts, newest first
+// Without saves it only changes this page. Plain is just the posts, in the order they come
 export function News({ user, nick, img, bonds: old, programs, start, teams = [], plain, saves, follow }: Props) {
-  const following = Object.keys(old).filter(n => old[n]!.you);
-  // only sorted once, so posts don't jump around when you follow someone
-  const [all, setAll] = useState(() => plain ? start : feed(start, following, user, following.filter(n => best(old[n]!))));
   const [bonds, setBonds] = useState(old);
+  const [sort, setSort] = useState<typeof sorts[number]>("Recent");
+  const sorted = (posts: Post[], by: typeof sort) => {
+    if (by === "Recent") return posts.toSorted((a, b) => +b.at - +a.at);
+    const following = Object.keys(bonds).filter(n => bonds[n]!.you);
+    return feed(posts, following, user, following.filter(n => best(bonds[n]!)));
+  };
+  // only sorted when you pick one, so posts don't jump around when you follow someone
+  const [all, setAll] = useState(() => plain ? start : sorted(start, sort));
   const [max, setMax] = useState(step);
   const [picked, setPicked] = useState("");
   const [as, setAs] = useState("");
@@ -102,11 +109,19 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     else set(p.id, { hidden: "reported" });
   };
 
+  const picker = all.length > 1 && (
+    <div className="tabs">
+      {sorts.map(s => (
+        <button key={s} type="button" className={"btn" + (s === sort ? " is-selected" : "")} aria-pressed={s === sort} onClick={() => { setSort(s); setAll(old => sorted(old, s)); }}><span>{s}</span></button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="discussion">
       {plain ? null : user ? (
         <CommentBox
-          label="Write a post" button="Post" onSend={send} above={program && <Card {...program} kind="post-card" />}
+          label="Write a post" button="Post" side={picker} onSend={send} above={program && <Card {...program} kind="post-card" />}
           tools={<>
             {programs.length > 0 && <select className={"btn" + (program ? " is-selected" : "")} aria-label="Add a program" value={picked} onChange={e => setPicked(e.target.value)}>
               <option value="">{program ? "No program" : "Add a program"}</option>
@@ -118,7 +133,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
             </select>}
           </>}
         />
-      ) : <p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p>}
+      ) : <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p>{picker}</div>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
@@ -145,31 +160,31 @@ const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || hash !== "" 
 
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
 
-const Activity = ({ by, byNick, did, program, where, text, at, answer, gone }: Post & { gone: () => void }) => (
+const Activity = ({ by, byNick, did, program, where, text, at, answer, owning, gone }: Post & { gone: () => void }) => (
   <div className="comment activity">
-    <Avatar name={byNick || by} />
+    <Avatar name={byNick || by} who={by} />
     <div className="comment-body">
       <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
-      {answer && <Answer answer={answer} gone={gone} />}
+      {answer && <Answer answer={answer} owning={owning} gone={gone} />}
     </div>
   </div>
 );
 
-function Answer({ answer, gone }: { answer: NonNullable<Post["answer"]>; gone: () => void }) {
+function Answer({ answer, owning, gone }: { answer: NonNullable<Post["answer"]>; owning?: boolean; gone: () => void }) {
   const [busy, setBusy] = useState<boolean>();
   const [said, setSaid] = useState("");
   const send = async (yes: boolean) => {
     setBusy(yes);
     const error = await answer(yes);
-    if (error || yes) setSaid(error || "Joined");
+    if (error || yes) setSaid(error || (owning ? "You're the owner" : "Joined"));
     else gone();
   };
   if (said) return <p className="quiet" role="status">{said}</p>;
   const loading = (yes: boolean) => busy === yes ? " is-loading" : "";
   return (
     <div className="program-do">
-      <button className={"btn btn-main can-load" + loading(true)} disabled={busy !== undefined} onClick={() => send(true)}><span>Join</span></button>
+      <button className={"btn btn-main can-load" + loading(true)} disabled={busy !== undefined} onClick={() => send(true)}><span>{owning ? "Accept" : "Join"}</span></button>
       <button className={"btn btn-second can-load" + loading(false)} disabled={busy !== undefined} onClick={() => send(false)}><span>Decline</span></button>
     </div>
   );
@@ -251,18 +266,18 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
   const known = p.from || mine || !user ? "" : status(bond);
   return (
     <article ref={box} id={"post-" + p.id} className={"comment" + (target ? " is-target" : "")} aria-label={"Post by " + shown}>
-      <Avatar name={shown} img={p.img} />
+      <Avatar name={shown} img={p.img} who={p.by} />
       <div className="comment-body">
         <div className="comment-top">
           {p.team && <><a className="cut" href={"/team/" + encodeURIComponent(p.team)}>{p.team}</a><span className="quiet">by</span></>}
           <PersonLink name={p.by} nick={p.byNick} className="cut" />
-          {p.from && <span className="badge">Official</span>}
           <span className="quiet">
             <When at={p.at} />
             {p.edited && <span title={p.edited.toLocaleString()}> (edited)</span>}
             {known && " · " + known}
             {p.muted && " · Muted"}
           </span>
+          {p.from && <span className="badge">official</span>}
           <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
         </div>
         {p.program && <Card {...p.program} kind="post-card" />}
@@ -282,7 +297,7 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
         {opened.current && (
           <div className="thread" hidden={!open}>
             {error && <p className="quiet">{error}</p>}
-            {comments && <Discussion user={user} nick={nick} img={img} owner={p.by} ownerIs="Author" developers={[]} start={comments} onCount={setCount} saveTo={saveTo} />}
+            {comments && <Discussion user={user} nick={nick} img={img} owner={p.by} ownerIs="author" developers={[]} start={comments} onCount={setCount} saveTo={saveTo} />}
           </div>
         )}
       </div>

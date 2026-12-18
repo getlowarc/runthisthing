@@ -117,15 +117,16 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     if (frame) frame.style.scale = `${scale}`;
   };
 
-  let gotPicture: ((url: string) => void) | undefined;
-  let asking: Promise<string> | undefined;
+  type Picture = { url: string; card: string }; // the whole window, and the one for cards
+  let gotPicture: ((p: Picture) => void) | undefined;
+  let asking: Promise<Picture> | undefined;
   /** What the program looks like right now, or when it stopped */
   const picture = () => {
-    if (!frame) return Promise.resolve(program.thumb ?? "");
-    return asking ??= new Promise<string>(done => {
+    if (!frame) return Promise.resolve({ url: "", card: program.thumb ?? "" });
+    return asking ??= new Promise<Picture>(done => {
       gotPicture = done;
       frame!.contentWindow!.postMessage({ type: "picture" }, "*");
-      setTimeout(done, 800, ""); // it might be stuck in a loop
+      setTimeout(done, 800, { url: "", card: "" }); // it might be stuck in a loop
     }).finally(() => asking = undefined);
   };
   const showThumb = () => {
@@ -212,8 +213,8 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   };
 
   const onMessage = (e: MessageEvent) => {
-    const { type, text, file, line, w, h, url, plain } = e.data ?? {};
-    if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.(/^data:image\/jpeg;base64,[\w+/]+=*$/.test(url) ? url : "");
+    const { type, text, file, line, w, h, url, card = url, plain } = e.data ?? {};
+    if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.([url, card].every(u => /^data:image\/jpeg;base64,[\w+/]+=*$/.test(u)) ? { url, card } : { url: "", card: "" });
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
     if (type === "ready") {
       if (e.source !== next?.contentWindow) return;
@@ -247,12 +248,13 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     const was = frame;
     if (!next && was) {
       stopButton.disabled = true;
-      const url = await picture();
+      const { url, card } = await picture();
       if (next || frame !== was) return;
       if (url) {
-        program.thumb = url;
+        program.thumb = card;
         showThumb();
-        onStop?.(url);
+        thumb.src = url;
+        onStop?.(card);
       }
     }
     stop();
@@ -277,7 +279,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   return {
     run,
     stop,
-    picture,
+    picture: async () => (await picture()).card,
     /** Swaps in new code. A running program keeps going until you call run */
     load(p: Program) {
       program = { ...p, size: p.size ?? (p.name === program.name ? program.size : undefined) };

@@ -16,9 +16,9 @@ export default async (swap: Swap) => {
   if (location.pathname !== address) history.replaceState(null, "", address + location.hash);
   document.title = data.who.nick || data.who.name;
   openProfile($("profile"), {
-    user: me.name,
+    user: me.name, nick: me.nick, img: me.img,
     who: { ...data.who, joined: new Date(data.who.joined) },
-    programs: data.programs.map((p: any) => ({ ...p, url: "/program/" + p.id, at: new Date(p.updated) })),
+    programs: data.programs.map((p: any) => ({ ...p, url: "/program/" + p.id, at: new Date(p.updated), fork: !!p.isFork })),
     people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow, blocked: data.blocked, block: on => saveBlock(data.who.name, on),
     reported: data.reported, report: (reason, details) => saveReport(data.who.name, reason, details),
     save: async ({ nick, bio, img = "", banner = "" }) => {

@@ -11,7 +11,7 @@ export const notes = `
     UNION ALL
     SELECT 'fork', p.created, p.owner, p.id, NULL, NULL FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1
     UNION ALL
-    SELECT 'invite', i.created, p.owner, p.id, NULL, NULL FROM invites i JOIN programs p ON p.id = i.program WHERE i.person = ?1
+    SELECT iif(EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1), 'owner', 'invite'), i.created, p.owner, p.id, NULL, NULL FROM invites i JOIN programs p ON p.id = i.program WHERE i.person = ?1
     UNION ALL
     SELECT 'team', i.created, (SELECT person FROM team_members WHERE team = i.team AND role = 'leader'), NULL, NULL, i.team FROM team_invites i WHERE i.person = ?1
     UNION ALL

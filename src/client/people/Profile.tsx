@@ -1,12 +1,15 @@
-// Someone's profile: who they are, their programs, and the people they know
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+// Someone's profile: who they are, their programs, posts and comments, and the people they know
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { urgent } from "../../reasons.ts";
+import { api } from "../account/account.ts";
+import { ago } from "../ago.ts";
 import { Avatar, Card, compact, PersonLink, type Program } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
-import { Ask, showModal } from "../comments/parts.tsx";
+import { Ask, showModal, Text } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
+import { loadPosts, News, type Post } from "../news/News.tsx";
 import { best, followItems, followWord, friends, status, strangers, toggle, type Bond } from "./bond.ts";
 import { mount } from "../mount.ts";
 
@@ -14,8 +17,10 @@ export type Person = { name: string; nick?: string; bio: string; img?: string; b
 type View = "friends" | "followers" | "following";
 type Props = {
   user?: string;
+  nick?: string;
+  img?: string;
   who: Person & { joined: Date; posts: number; comments: number };
-  programs: (Program & { likes: number; at: Date })[];
+  programs: (Program & { likes: number; at: Date; fork: boolean })[];
   people: Person[];
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>;
@@ -28,14 +33,17 @@ type Props = {
 };
 
 const step = 24;
+const filters = { programs: ["Recent", "Top", "Forks", "Collabs"], posts: ["Recent", "Top"], comments: ["Recent", "Top"] };
+type Kind = keyof typeof filters;
+const kinds = Object.keys(filters) as Kind[];
 const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The username, nickname or bio isn't appropriate", "Pretending to be someone else", "Under 13", ...urgent, "Something else"];
 
-export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow, blocked, block, reported, report }: Props) {
+export function Profile({ user, nick, img, who: start, programs, people, lists, bonds: old, save, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);
   const [bonds, setBonds] = useState(old);
   const [hash, setHash] = useState(location.hash);
-  const [sort, setSort] = useState<"Recent" | "Top">("Recent");
+  const [sort, setSort] = useState("Recent");
   const [max, setMax] = useState(step);
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const [asking, setAsking] = useState<"edit" | "report" | "block">();
@@ -48,7 +56,8 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   };
   const mine = !!user && user === start.name, shown = who.nick || who.name;
   const bond = bonds[start.name] ?? strangers;
-  const view = views.find(v => hash === "#" + v);
+  const view = views.find(v => hash === "#" + v), kind = kinds.find(k => hash === "#" + k) ?? "programs";
+  const filter = filters[kind].includes(sort) ? sort : "Recent";
 
   useEffect(() => {
     const look = () => setHash(location.hash);
@@ -59,13 +68,14 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   const setBond = (name: string, b: Bond) => setBonds(all => ({ ...all, [name]: b }));
   const busy = useRef(false);
   const setFollow = async (name: string, b: Bond) => {
-    if (busy.current) return;
+    if (busy.current) return "";
     busy.current = true;
     const before = bonds[name] ?? strangers;
     setBond(name, b);
     const error = await follow?.(name, b);
     busy.current = false;
     if (error) { setBond(name, before); tell(error); }
+    return error ?? "";
   };
 
   const list = (v: View) => {
@@ -78,10 +88,10 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   // only listed when you open it, so people don't vanish while you're unfollowing
   const listed = useMemo(() => view && list(view).sort((a, b) => rank(b) - rank(a)), [view]);
 
-  const sorted = programs.toSorted((a, b) => sort === "Top" ? b.likes - a.likes : +b.at - +a.at);
+  const sorted = programs.filter(p => filter === "Forks" ? p.fork : filter !== "Collabs" || p.by !== who.name).sort((a, b) => filter === "Top" ? b.likes - a.likes : +b.at - +a.at);
   const total = (key: "likes" | "forks") => programs.reduce((n, p) => n + (p[key] ?? 0), 0);
   const stats: [number, string, string][] = [
-    [programs.length, "program", "programs"], [total("likes"), "thumbs-up", "thumbs-up"], [total("forks"), "fork", "forks"],
+    [programs.length, "program", "programs"], [total("likes") - programs.length, "thumbs-up", "thumbs-up"], [total("forks"), "fork", "forks"],
     [who.posts, "post", "posts"], [who.comments, "comment", "comments"],
   ];
 
@@ -129,11 +139,16 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
     </header>
 
     <div className="page-top">
-      <h2>{view ? view[0]!.toUpperCase() + view.slice(1) : "Programs"}</h2>
-      {view ? <a className="btn" href="#programs"><span>Back to programs</span></a> : programs.length > 1 && (
+      {view ? <>
+        <h2>{view[0]!.toUpperCase() + view.slice(1)}</h2>
+        <a className="btn" href="#programs"><span>Back to programs</span></a>
+      </> : <nav className="tabs" aria-label="What they made">
+        {kinds.map(k => <a key={k} className={"btn" + (k === kind ? " is-selected" : "")} href={"#" + k} aria-current={k === kind ? "page" : undefined}><span>{k[0]!.toUpperCase() + k.slice(1)}</span></a>)}
+      </nav>}
+      {!view && (kind === "programs" ? programs.length : who[kind]) > 1 && (
         <div className="tabs">
-          {(["Recent", "Top"] as const).map(s => (
-            <button key={s} className={"btn" + (s === sort ? " is-selected" : "")} aria-pressed={s === sort} onClick={() => { setSort(s); setMax(step); }}><span>{s}</span></button>
+          {filters[kind].map(s => (
+            <button key={s} className={"btn" + (s === filter ? " is-selected" : "")} aria-pressed={s === filter} onClick={() => { setSort(s); setMax(step); }}><span>{s}</span></button>
           ))}
         </div>
       )}
@@ -147,7 +162,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
           const b = bonds[n] ?? strangers;
           return (
             <li key={n}>
-              <Avatar name={p.nick || n} img={p.img} />
+              <Avatar name={p.nick || n} img={p.img} who={n} />
               <div>
                 <PersonLink name={n} nick={p.nick} /> <span className="quiet">{n === user ? "You" : user && status(b)}</span>
                 {p.bio && <p className="quiet">{p.bio}</p>}
@@ -157,8 +172,9 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
           );
         })}
       </ul>
-    </> : <>
-      {!programs.length && <p className="quiet">No programs yet.</p>}
+    </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={[]} start={start} plain saves />} />
+    : kind === "comments" ? <Comments key={filter} by={who.name} sort={filter} /> : <>
+      {!sorted.length && <p className="quiet">No {filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
       <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} />)}</div>
       {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
     </>}
@@ -183,6 +199,53 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
         </form>
       </dialog>
     )}
+  </>;
+}
+
+function Posts({ by, sort, show }: { by: string; sort: string; show: (start: Post[]) => ReactNode }) {
+  const [got, setGot] = useState<Awaited<ReturnType<typeof loadPosts>>>();
+  useEffect(() => void loadPosts({ by, sort: sort.toLowerCase() }).then(setGot), []);
+  return got && (got.error ? <p className="quiet">{got.error}</p> : show(got.posts));
+}
+
+type Said = { id: number; text: string; created: number; edited?: number; reply: number; program?: string; programName?: string; postBy?: string; postNick?: string; score: number };
+
+function Comments({ by, sort }: { by: string; sort: string }) {
+  const [all, setAll] = useState<Said[]>();
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState("");
+  const page = useRef(0), busy = useRef(false);
+  const load = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    const { data, error } = await api(`/people/${by}/comments?sort=${sort.toLowerCase()}&page=${page.current}`);
+    busy.current = false;
+    setError(error);
+    if (error) return;
+    page.current++;
+    setAll((old = []) => [...old, ...data.comments.filter((c: Said) => !old.some(o => o.id === c.id))]);
+    setMore(data.more);
+  };
+  useEffect(() => void load(), []);
+  return <>
+    {all?.length === 0 && <p className="quiet">No comments yet.</p>}
+    <ul className="history discussion">
+      {all?.map(c => {
+        const at = new Date(c.created);
+        return (
+          <li key={c.id}>
+            <div className="comment-top">
+              <a href={(c.program ? `/program/${c.program}/discussion` : "/") + "#comment-" + c.id}>{c.programName ?? `${c.postNick || c.postBy}'s post`}</a>
+              <span className="quiet"><time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>{!!c.edited && " (edited)"}{!!c.reply && " · Reply"}</span>
+              {!c.reply && <span className="quiet votes" title="Score"><Icon svg={icons.thumbUp} />{Math.max(0, c.score)}</span>}
+            </div>
+            <Text text={c.text} />
+          </li>
+        );
+      })}
+    </ul>
+    {error && <p className="quiet">{error}</p>}
+    {more && <button className="btn btn-second show-more" onClick={load}><span>Show more</span></button>}
   </>;
 }
 

@@ -11,9 +11,10 @@ export const Picture = ({ img, kind }: { img: string; kind: string }) => img
   ? <img className={kind} src={img} alt="" loading="lazy" />
   : <span className={kind + " card-empty"}><Icon svg={icons.play} /></span>;
 
-export const Avatar = ({ name, img }: { name: string; img?: string }) => img
-  ? <img className="avatar" src={img} alt="" />
-  : <span className="avatar" aria-hidden="true">{[...name][0]?.toUpperCase()}</span>;
+/** With who, their username, pointing at it shows more about them */
+export const Avatar = ({ name, img, who }: { name: string; img?: string; who?: string }) => img
+  ? <img className="avatar" data-who={who} src={img} alt="" />
+  : <span className="avatar" data-who={who} aria-hidden="true">{[...name][0]?.toUpperCase()}</span>;
 
 export const PersonLink = ({ name, nick, className }: { name: string; nick?: string; className?: string }) => <>
   <a className={className} href={profileOf(name)} title={"@" + name}>{nick || name}</a>

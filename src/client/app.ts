@@ -1,6 +1,7 @@
 // Starts each page. Going to another page only swaps <main>, so the header and sidebar stay where they are.
 // Browsers without the Navigation API load every page from scratch
 import { $, getMe, setSide, show, type Me } from "./page.ts";
+import "./people/hover.ts";
 import { here, leavePage, nextTurn } from "./visit.ts";
 
 /** Call it once everything is loaded. Until then the last page stays up */

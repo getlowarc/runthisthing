@@ -11,7 +11,7 @@ export type Item = Scored & {
   toYou?: boolean; // a follow, a reply, a thread you're in, a comment on something you made, or a post from your team. Shows no matter who did it
 };
 
-const heat = (p: Item, now: number) => score(p) / ((now - +p.at) / 3600000 + 2) ** 1.5;
+const heat = (p: Item, now: number) => (score(p) - 1) / ((now - +p.at) / 3600000 + 2) ** 1.5;
 
 // TODO: this moves to the server, which shouldn't have to look at every post ever made
 export function feed<T extends Item>(all: T[], following: string[], user?: string, best: string[] = [], now = Date.now()): T[] {

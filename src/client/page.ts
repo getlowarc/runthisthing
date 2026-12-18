@@ -50,8 +50,11 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
 export const $ = (id: string): any => document.getElementById(id);
 export const icon = (name: string) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 
-/** Someone's avatar. Usually their nickname's first letter */
-export const avatar = (name: string, img?: string) => img ? `<img class="avatar" src="${img}" alt="">` : `<span class="avatar" aria-hidden="true">${esc([...name][0]!.toUpperCase())}</span>`;
+/** Someone's avatar. Usually their nickname's first letter. With who, their username, pointing at it shows more about them */
+export const avatar = (name: string, img?: string, who = "") => {
+  const about = `class="avatar"${who && ` data-who="${who}"`}`;
+  return img ? `<img ${about} src="${img}" alt="">` : `<span ${about} aria-hidden="true">${esc([...name][0]!.toUpperCase())}</span>`;
+};
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
@@ -76,7 +79,7 @@ const header = (user?: Me) => `<header class="header">
       <div id="notes-list" aria-live="polite"></div>
     </details>
     <details class="more" id="you">
-      <summary class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}</summary>
+      <summary class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img, user.name)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}</summary>
       <div>
         <a class="btn" href="${profileOf(user.name!)}"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
         <a class="btn" href="/teams"><span>${icon("users-group")}Teams</span></a>
@@ -216,6 +219,7 @@ const note = (n: any) => {
     follow: [`${who} followed you`, profileOf(n.name)],
     fork: [`${who} forked ${on}`, `/program/${n.program}`],
     invite: [`${who} invited you to ${on}`, "/"],
+    owner: [`${who} wants you to be the owner of ${on}`, `/program/${n.program}/developers`],
     team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `/team/${encodeURIComponent(n.team ?? "")}`],
     comment: [`${who} commented on ${n.program ? on : "your post"}`],
     reply: [`${who} replied on ${on}`],
