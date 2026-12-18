@@ -600,7 +600,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 .runner {
   --fill-w: calc(100cqw - 2px);
-  --fill-h: max(300px, 100dvh - 224px);
+  --fill-h: max(300px, 100dvh - 241px);
   --room: max(300px, 100dvh - 70px);
   box-sizing: border-box;
   width: fit-content;
@@ -614,7 +614,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 }
 
 .runner:has(.console:not([hidden])) {
-  --fill-h: max(220px, 100dvh - 429px);
+  --fill-h: max(220px, 100dvh - 446px);
   --room: max(220px, 100dvh - 275px);
 }
 
@@ -720,7 +720,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .doc-tabs .more { margin-left: auto; }
   .doc-tabs .more > div { box-sizing: border-box; max-width: calc(100vw - 16px); }
   .doc-tabs > .is-known .cut { display: none; }
-  .runner { --fill-h: max(300px, 100dvh - 230px); }
+  .runner { --fill-h: max(300px, 100dvh - 232px); }
 }
 
 /* signing in and up */
