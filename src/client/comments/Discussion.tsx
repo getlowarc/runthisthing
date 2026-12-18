@@ -9,7 +9,8 @@ import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
 import { tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
-import { Ask, Text, Votes } from "./parts.tsx";
+import { Ask, Text, VoteBar, Votes } from "./parts.tsx";
+import { voteBar } from "./settings.ts";
 import { score, type Scored } from "./score.ts";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
@@ -220,7 +221,10 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
         </>}
 
         <div className="comment-do">
-          {!hidden && <Votes on={c} off={!user || mine} onVote={vote => change(c.id, { vote })} />}
+          {/* only the main comment of a thread can be voted on */}
+          {!hidden && !c.parent && (voteBar === "off"
+            ? <Votes on={c} off={!user || mine} onVote={vote => change(c.id, { vote })} />
+            : <VoteBar on={c} off={!user || mine} how={voteBar} onVote={vote => change(c.id, { vote })} />)}
           {!hidden && canReply && !c.parent && <button className="btn" onClick={reply}><span><Icon svg={icons.reply} />Reply</span></button>}
           {replies.length > 0 && (
             <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>

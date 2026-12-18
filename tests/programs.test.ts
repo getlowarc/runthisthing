@@ -11,6 +11,8 @@ import { comments } from "../src/server/routes/comments.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
+import { apply, changes } from "../src/server/blobs.ts";
+import { progress } from "../src/server/routes/progress.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
 import { teams } from "../src/server/routes/teams.ts";
@@ -21,10 +23,11 @@ const folder = new URL("../migrations/", import.meta.url);
 // just enough of D1 to run the real queries
 // D1 is stricter than node:sqlite in places, so this checks those too
 function fakeD1(db: DatabaseSync) {
+  const plain = (row: any) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v instanceof Uint8Array ? [...v] : v])); // what D1 does with bytes
   const prepare = (sql: string, values: any[] = []): any => (assert.ok((sql.match(/\bUNION\b/g) ?? []).length < 5, "D1 allows 5 parts in a UNION"), {
     bind: (...v: any[]) => prepare(sql, v),
-    first: async () => db.prepare(sql).get(...values) ?? null,
-    all: async () => ({ results: db.prepare(sql).all(...values) }),
+    first: async () => { const row = db.prepare(sql).get(...values); return row ? plain(row) : null; },
+    all: async () => ({ results: db.prepare(sql).all(...values).map(plain) }),
     run: async () => prepare(sql, values).now(),
     now: () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
   });
@@ -43,7 +46,7 @@ async function start() {
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -937,5 +940,90 @@ test("urgent reports save a copy and email moderators, and old things get cleane
 
   for (let i = 0; i < 60; i++) db.prepare("INSERT INTO reports (person, kind, target, reason) VALUES ('b', 'post', ?, 'Spam')").run("x" + i);
   assert.equal(await report(await (async () => (await call("POST", "/posts", "c", { text: "x" })).data.id)(), "Spam"), 429);
+  close();
+});
+
+test("finish lessons", async () => {
+  const { call, db, close } = await start(), at = "/progress/making-a-game/", mine = async (who = "a") => (await call("GET", "/progress", who)).data.map((p: any) => p.lesson);
+  assert.deepEqual([await call("PUT", at + "setup", "", {}), await call("PUT", at + "setup", "nameless", {}), await call("PUT", at + "No%20way", "a", {})].map(r => r.status), [401, 403, 400]);
+  for (const lesson of ["setup", "setup", "moving"]) assert.equal((await call("PUT", at + lesson, "a", {})).status, 200);
+  assert.deepEqual([await mine(), await mine("b"), await mine("")], [["moving", "setup"], [], []]);
+  await call("DELETE", at + "moving", "b");
+  await call("DELETE", at + "setup", "a");
+  assert.deepEqual(await mine(), ["moving"]);
+  db.exec("DELETE FROM people WHERE id = 'a'"); // it goes with the account
+  assert.equal(db.prepare("SELECT count(*) AS n FROM progress").get()!.n, 0);
+  close();
+});
+
+test("storing only what changed never loses anything", () => {
+  let seed = 1;
+  const random = (n: number) => (seed = seed * 48271 % 2147483647) % n, line = () => ["}", "", "a", "b", "\\", "x\\n", "é\"", "{", "  go();"][random(9)]!;
+  for (let i = 0; i < 3000; i++) {
+    const was = Array.from({ length: random(30) }, line), now = [...was];
+    for (let n = random(6); n--;) now.splice(random(now.length + 1), random(4), ...Array.from({ length: random(4) }, line));
+    const [a, b] = [was, now].map(l => JSON.stringify({ f: l.join("\n"), g: "1" })) as [string, string];
+    assert.equal(apply(a, JSON.parse(JSON.stringify(changes(a, b)))), b);
+  }
+  const same = "\\n".repeat(500_000), start = performance.now(); // a slower way would take minutes on this
+  assert.equal(apply(same + "a", changes(same + "a", same + "b")), same + "b");
+  assert.ok(performance.now() - start < 5000);
+});
+
+test("forks only store what they changed, and don't care what the original does", async () => {
+  const { call, db, close } = await start(), open = async (id: string) => (await call("GET", "/" + id)).data;
+  const blobs = () => db.prepare("SELECT id, length(data) AS size, base FROM blobs ORDER BY id").all() as { id: number; size: number; base: number | null }[];
+  const noise = Array.from({ length: 400 }, (_, i) => `const v${i} = ${Math.sin(i)};`), v1 = { "a.js": noise.join("\n") }, thumb = "/9j/one=";
+  const { id, updated } = (await call("POST", "/", "a", { name: "x", files: v1, thumb })).data;
+  const fork = (await call("POST", `/${id}/fork`, "b", {})).data, second = (await call("POST", `/${id}/fork`, "c", {})).data;
+  assert.equal(blobs().length, 2); // one code and one picture for all three
+
+  const mine = { "a.js": noise.with(200, "mine").join("\n"), "b.js": "new" };
+  await call("PUT", `/${fork.id}/files`, "b", { base: fork.updated, files: mine });
+  const [whole, , changed] = blobs();
+  assert.ok(changed!.base === whole!.id && changed!.size < whole!.size / 20, JSON.stringify(blobs()));
+
+  // a fork of the fork still goes on the same original
+  const third = (await call("POST", `/${fork.id}/fork`, "a", { base: mine, files: { ...mine, "c.js": "deeper" } })).data;
+  assert.equal(blobs().at(-1)!.base, whole!.id);
+
+  await call("POST", `/${fork.id}/suggest`, "b", { note: "x" });
+  await call("PUT", `/${id}/files`, "a", { base: updated, files: { "a.js": "all different" } });
+  const check = async () => assert.deepEqual([(await open(fork.id)).files, (await open(second.id)).files, (await open(third.id)).files], [mine, v1, { ...mine, "c.js": "deeper" }]);
+  await check();
+  const n = (await call("GET", `/${id}/suggestions`)).data[0].id, { files, base } = (await call("GET", `/${id}/suggestions/${n}`)).data;
+  assert.deepEqual([files, base], [mine, v1]);
+
+  await call("DELETE", "/" + id, "a");
+  await check();
+  assert.ok((await open(fork.id)).img);
+  for (const [f, who] of [[fork, "b"], [second, "c"], [third, "a"]] as const) await call("DELETE", "/" + f.id, who);
+  assert.deepEqual(blobs(), []); // nothing left behind
+  close();
+});
+
+test("saving over and over doesn't pile up", async () => {
+  const { call, db, close } = await start();
+  let { id, updated } = (await call("POST", "/", "a", { name: "x", files, thumb: "/9j/one=" })).data;
+  for (let i = 0; i < 5; i++) updated = (await call("PUT", `/${id}/files`, "a", { base: updated, files: { a: String(i) }, thumb: `/9j/${i}abc` })).data.updated;
+  assert.equal((await call("PUT", `/${id}/files`, "a", { base: 1, files: { a: "late" } })).status, 409);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM blobs").get()!.n, 2);
+  close();
+});
+
+test("locked copies have the code and pictures in them", async () => {
+  const { call, db, close } = await start(), thumb = "/9j/one=";
+  const { id } = (await call("POST", "/", "a", { name: "x", files, thumb })).data;
+  db.prepare("UPDATE people SET picture = ? WHERE id = 'a'").run(id);
+  const fork = (await call("POST", `/${id}/fork`, "b", { files: { a: "theirs" } })).data.id;
+  await call("POST", `/${fork}/suggest`, "b", { note: "look" });
+  const n = (await call("GET", `/${id}/suggestions`)).data[0].id, reason = "Threats or violence";
+  assert.deepEqual([await call("POST", `/${id}/report`, "c", { reason }), await call("POST", `/${id}/suggestions/${n}/report`, "c", { reason }), await call("POST", "/people/orbitkid/report", "c", { reason })].map(r => r.status), [200, 200, 200]);
+  await call("DELETE", "/" + id, "a");
+  const copies = db.prepare("SELECT content FROM evidence ORDER BY id").all().map(c => JSON.parse(c.content as string));
+  const same = (jpeg: string) => Buffer.from(jpeg, "base64").equals(Buffer.from(thumb, "base64"));
+  assert.deepEqual([copies[0].name, copies[0].files, same(copies[0].jpeg)], ["x", files, true]);
+  assert.deepEqual(copies[1], { note: "look", files: { a: "theirs" } });
+  assert.deepEqual([copies[2].name, same(copies[2].picture), copies[2].banner], ["orbitkid", true, null]);
   close();
 });

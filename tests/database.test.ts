@@ -12,7 +12,8 @@ function open() {
     INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy');
     INSERT INTO programs (id, owner, name) VALUES ('p', 'a', 'Space Dodge');
     INSERT INTO programs (id, owner, name, forked_from) VALUES ('q', 'b', 'Space Dodge 2', 'p');
-    INSERT INTO files (program, path, text) VALUES ('p', 'index.html', 'hi');
+    INSERT INTO blobs (id, packed, data) VALUES (1, 0, x'7b7d');
+    UPDATE programs SET code = 1 WHERE id = 'p';
     INSERT INTO comments (id, program, author, text) VALUES (1, 'p', 'b', 'nice');
     INSERT INTO comments (id, program, parent, author, text) VALUES (2, 'p', 1, 'a', 'thanks');
   `);
@@ -40,7 +41,7 @@ test("bad data is refused", () => {
 test("deleting a program keeps its forks", () => {
   const db = open();
   db.exec("DELETE FROM programs WHERE id = 'p'");
-  assert.equal(count(db, "files"), 0);
+  assert.equal(count(db, "blobs"), 0);
   assert.equal(count(db, "comments"), 0);
   assert.equal(count(db, "programs WHERE id = 'q' AND forked_from IS NULL"), 1);
 });
@@ -51,4 +52,25 @@ test("deleting an account clears its comments but keeps the replies", () => {
   assert.equal(count(db, "programs WHERE id = 'q'"), 0);
   assert.equal(count(db, "comments WHERE id = 1 AND author IS NULL AND text = '' AND deleted = 1"), 1);
   assert.equal(count(db, "comments WHERE id = 2 AND text = 'thanks'"), 1);
+});
+
+test("programs from before blobs come through the same", () => {
+  const db = new DatabaseSync(":memory:"), all = readdirSync(folder).sort(), run = (names: string[]) => names.forEach(f => db.exec(readFileSync(new URL(f, folder), "utf8")));
+  run(all.filter(f => f < "0020"));
+  const pictures = [1, 2, 3, 3000].map(n => Buffer.from(Array.from({ length: n }, (_, i) => i * 7 % 256)));
+  db.exec(`INSERT INTO people (id, name) VALUES ('a', 'orbitkid');
+    INSERT INTO programs (id, owner, name) VALUES ('p0', 'a', 'x'), ('p1', 'a', 'x'), ('p2', 'a', 'x'), ('p3', 'a', 'x');
+    INSERT INTO files (program, path, text) VALUES ('p0', 'a.js', 'hi "é" \\n' || char(10)), ('p0', 'b/', ''), ('p1', 'a.js', 'hi "é" \\n' || char(10)), ('p1', 'b/', ''), ('p2', 'c', 'mine');
+    INSERT INTO fork_bases (program, files) SELECT 'p1', json_group_object(path, text) FROM files WHERE program = 'p0';
+    INSERT INTO suggestions (program, fork, person, note, files, created, updated) VALUES ('p0', 'p2', 'a', 'x', '{"c":"mine"}', 1, 1)`);
+  pictures.forEach((jpeg, i) => db.prepare("INSERT INTO thumbnails (program, jpeg) VALUES (?, ?)").run("p" + i, jpeg.toString("base64")));
+  run(all.filter(f => f >= "0020"));
+  const get = (sql: string) => Buffer.from(db.prepare(`SELECT data FROM blobs WHERE id = (${sql})`).get()!.data as Uint8Array);
+  const code = { "a.js": 'hi "é" \\n\n', "b/": "" };
+  for (const sql of ["SELECT code FROM programs WHERE id = 'p0'", "SELECT code FROM programs WHERE id = 'p1'", "SELECT forked_code FROM programs WHERE id = 'p1'"]) assert.deepEqual(JSON.parse(get(sql).toString()), code);
+  assert.deepEqual(JSON.parse(get("SELECT code FROM suggestions").toString()), { c: "mine" });
+  pictures.forEach((jpeg, i) => assert.deepEqual(get(`SELECT picture FROM programs WHERE id = 'p${i}'`), jpeg));
+  assert.equal(count(db, "blobs"), 6); // two codes, four pictures
+  db.exec("DELETE FROM people");
+  assert.equal(count(db, "blobs"), 0);
 });

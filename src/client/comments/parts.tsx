@@ -1,5 +1,5 @@
 // Pieces that comments and posts share
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { mount } from "../mount.ts";
 import { onLeave } from "../visit.ts";
 import { urgent } from "../../reasons.ts";
@@ -16,6 +16,29 @@ export const Votes = ({ on, off, onVote }: { on: Scored; off: boolean; onVote: (
     {v === 1 && <span className="score" title="Score">{Math.max(0, score(on))}</span>}
   </Fragment>
 ));
+
+/** One bar with thumbs-up and the score in one big button, and thumbs-down next to it. Folded, thumbs-down only shows on hover or focus.
+ * The highlight is one piece that glides between the two when you change your vote */
+export function VoteBar({ on, off, onVote, how }: { on: Scored; off: boolean; onVote: (vote?: 1 | -1) => void; how: "folded" | "open" }) {
+  const n = Math.max(0, score(on));
+  const vote = (v: 1 | -1) => onVote(on.vote === v ? undefined : v);
+  const up = useRef<HTMLButtonElement>(null), down = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<{ x: number; w: number }>();
+  // it stays where it was when you take your vote back, so it fades out in place
+  useLayoutEffect(() => {
+    const b = on.vote === 1 ? up.current : on.vote === -1 ? down.current : undefined;
+    if (b) setAt({ x: b.offsetLeft, w: b.offsetWidth });
+  }, [on.vote, n]);
+  return (
+    <div role="group" aria-label="Votes" className={"vote-bar" + (how === "folded" && !on.vote ? " is-folded" : "")}>
+      {at && <span className={"vote-glide" + (on.vote ? " is-on" : "")} style={{ translate: at.x + "px 0", width: at.w }} aria-hidden="true" />}
+      <button ref={up} className={"btn" + (on.vote === 1 ? " is-selected" : "")} aria-label={`Thumbs-up, score ${n}`} title="Thumbs-up" aria-pressed={on.vote === 1} disabled={off} onClick={() => vote(1)}>
+        <span><Icon svg={icons.thumbUp} /><span className="score" key={n}>{n}</span></span>
+      </button>
+      <button ref={down} className={"btn" + (on.vote === -1 ? " is-selected" : "")} aria-label="Thumbs-down" title="Thumbs-down" aria-pressed={on.vote === -1} disabled={off} onClick={() => vote(-1)}><Icon svg={icons.thumbDown} /></button>
+    </div>
+  );
+}
 
 const usual = ["Mean or bullying", "Spam", "Shares personal information", "Not appropriate", ...urgent, "Something else"];
 export const showModal = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };

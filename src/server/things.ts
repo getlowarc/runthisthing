@@ -2,38 +2,47 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Response } from "express";
 import { saved } from "../reasons.ts";
+import { readCode, readPicture } from "./blobs.ts";
 
 const number = "x.id = CAST(?1 AS INTEGER)", text = "substr(x.text, 1, 140)";
-const jpeg = (program: string) => `(SELECT jpeg FROM thumbnails WHERE program = ${program})`;
 
-// who made it, what to call it when telling them it's gone, and what goes in a locked copy. ?1 is its id
-export const things: Record<string, { table: string; where: string; who: string; what: string; copy: string; yours?: string }> = {
+// who made it, what to call it when telling them it's gone, and what goes in a locked copy. blobs get added to the copy. ?1 is its id
+export const things: Record<string, { table: string; where: string; who: string; what: string; copy: string; blobs?: Record<string, string>; yours?: string }> = {
   comment: { table: "comments", where: `${number} AND x.deleted = 0`, who: "x.author", what: text, copy: "x.text" },
   post: { table: "posts", where: number, who: "x.author", what: text, copy: "x.text" },
   program: {
     table: "programs", where: "x.id = ?1", who: "x.owner", what: "x.name",
-    copy: `json_object('name', x.name, 'files', json((SELECT json_group_object(path, text) FROM files WHERE program = x.id)), 'jpeg', ${jpeg("x.id")})`,
+    copy: "json_object('name', x.name)", blobs: { files: "x.code", jpeg: "x.picture" },
     yours: "EXISTS (SELECT 1 FROM developers WHERE program = x.id AND person = ?2)",
   },
-  person: { table: "people", where: "x.id = ?1", who: "x.id", what: "NULL", copy: `json_object('name', x.name, 'nick', x.nick, 'bio', x.bio, 'picture', ${jpeg("x.picture")}, 'banner', ${jpeg("x.banner")})` },
+  person: { table: "people", where: "x.id = ?1", who: "x.id", what: "NULL", copy: "json_object('name', x.name, 'nick', x.nick, 'bio', x.bio)",
+    blobs: { picture: "(SELECT picture FROM programs WHERE id = x.picture)", banner: "(SELECT picture FROM programs WHERE id = x.banner)" } },
   team: { table: "teams", where: number, who: "(SELECT person FROM team_members WHERE team = x.id AND role = 'leader')", what: "x.name", copy: "json_object('name', x.name, 'bio', x.bio)" },
-  suggestion: { table: "suggestions", where: number, who: "x.person", what: "substr(x.note, 1, 140)", copy: "json_object('note', x.note, 'files', json(nullif(x.files, '')))" },
+  suggestion: { table: "suggestions", where: number, who: "x.person", what: "substr(x.note, 1, 140)", copy: "json_object('note', x.note)", blobs: { files: "x.code" } },
 };
 
 /** Saves a locked copy, if it's still there and has an open report. Skips ones that are already saved */
 export async function keepCopy(db: D1Database, kind: string, target: string, reason: string | null = null) {
-  const { table, where, who, what, copy } = things[kind]!;
+  const { table, where, who, what, copy, blobs } = things[kind]!, from = `FROM ${table} x WHERE ${where}`;
   // if it's too big to save whole, at least save who and what
-  for (const content of [copy, what]) try {
+  for (const part of [copy, what]) try {
+    const found = await db.prepare(`SELECT ${part} AS content ${from}`).bind(target).first<{ content: string | null }>();
+    if (!found) return;
+    let { content } = found;
+    if (blobs && part === copy) {
+      const all = Object.entries(blobs).map(async ([key, id]) => [key, key === "files" ? JSON.parse((await readCode(db, `SELECT ${id} ${from}`, target))?.text ?? "null")
+        : (await readPicture(db, `SELECT ${id} ${from}`, target))?.toString("base64") ?? null]);
+      content = JSON.stringify({ ...JSON.parse(content!), ...Object.fromEntries(await Promise.all(all)) });
+    }
     return await db.prepare(`
       INSERT INTO evidence (kind, target, person, name, email, sign_ins, content, reason, created)
       SELECT ?2, ?1, w.who, (SELECT name FROM people WHERE id = w.who), (SELECT email FROM "user" WHERE id = w.who),
-        (SELECT json_group_array(json_object('ip', ipAddress, 'browser', userAgent, 'at', createdAt)) FROM session WHERE userId = w.who), w.copy,
+        (SELECT json_group_array(json_object('ip', ipAddress, 'browser', userAgent, 'at', createdAt)) FROM session WHERE userId = w.who), ?4,
         coalesce(?3, (SELECT reason FROM reports WHERE kind = ?2 AND target = ?1 AND closed IS NULL GROUP BY reason ORDER BY count(*) DESC LIMIT 1)),
         CAST(unixepoch('subsec') * 1000 AS INTEGER)
-      FROM (SELECT ${who} AS who, ${content} AS copy FROM ${table} x WHERE ${where}) w
+      FROM (SELECT ${who} AS who ${from}) w
       WHERE EXISTS (SELECT 1 FROM reports WHERE kind = ?2 AND target = ?1 AND closed IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM evidence WHERE kind = ?2 AND target = ?1 AND content IS w.copy)`).bind(target, kind, reason).run();
+        AND NOT EXISTS (SELECT 1 FROM evidence WHERE kind = ?2 AND target = ?1 AND content IS ?4)`).bind(target, kind, reason, content).run();
   } catch (error) { console.error(error); }
 }
 

@@ -717,7 +717,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .video iframe { width: 100%; height: 100%; border: 0; }
 .program-top + .doc { margin-top: 12px; }
 .lesson-go { display: flex; gap: 8px; max-width: 760px; margin-top: 24px; }
-.lesson-go .btn-main { margin-left: auto; }
+.lesson-go #finish { margin-left: auto; }
 .doc hr { border: 0; border-top: 1px solid var(--press); }
 
 @media (max-width: 640px) {
@@ -828,3 +828,49 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .legal .tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 16px; font-size: 13px; }
 .side-legal a { color: inherit; }
+
+/* discussion, easier to read: more room between comments, smaller replies, and fewer lines */
+.discussion > .comment { padding: 16px 0 12px; }
+.discussion .comment-body > .doc, .discussion .comment-body > div:has(> .doc) { margin: 4px 0 8px; }
+.discussion .comment-top > .quiet:not(.handle) { color: var(--quiet); }
+/* the ... button stays quiet until you need it */
+.discussion .comment-top .btn-icon { color: var(--quiet); }
+.discussion .comment:is(:hover, :focus-within) > .comment-body > .comment-top .btn-icon { color: inherit; }
+/* replies sit under the words, without lines between them */
+.discussion .thread { margin: 8px 0 0; padding-left: 16px; border-left-width: 2px; }
+.discussion .thread .comment { padding: 10px 0 4px; border-top: 0; }
+.discussion .thread .avatar { width: 28px; height: 28px; font-size: 13px; }
+.discussion .thread > .comment-box { margin: 8px 0 4px; }
+/* the vote bar lines up with the words above it */
+.discussion .comment-do > .vote-bar { margin-left: 8px; margin-right: 8px; }
+
+/* votes under comments: one bar, thumbs-up and the score in one big button, thumbs-down next to it. See comments/settings.ts */
+.vote-bar { position: relative; display: inline-flex; margin-right: 4px; border-radius: 18px; background: var(--hover); }
+.comment-do .vote-bar .btn { min-height: 36px; padding: 0 12px; border-radius: 18px; }
+.vote-bar .btn:hover:not(:disabled) { background: var(--press); }
+.vote-bar .btn + .btn { padding: 0 12px 0 10px; }
+.vote-bar .score { font-weight: 600; animation: bump .25s ease-out; }
+.vote-bar .btn.is-selected svg { animation: pop .3s ease-out; }
+
+/* the highlight is one piece that glides from one thumb to the other, with a tiny overshoot */
+.vote-bar .btn.is-selected { border-color: transparent; box-shadow: none; }
+.vote-glide {
+  position: absolute; top: 0; left: 0; height: 100%; box-sizing: border-box;
+  border: 1px solid var(--select); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--select);
+  background: color-mix(in srgb, var(--select), transparent 88%);
+  pointer-events: none; opacity: 0; scale: .85;
+  transition: translate .35s cubic-bezier(.3, 1.25, .5, 1), width .35s cubic-bezier(.3, 1.25, .5, 1), opacity .18s ease-out, scale .25s ease-out;
+}
+.vote-glide.is-on { opacity: 1; scale: 1; }
+
+/* folded: thumbs-down waits until you point at or tab to the bar */
+.vote-bar.is-folded .btn + .btn { max-width: 0; padding: 0; overflow: hidden; opacity: 0; transition: max-width .2s ease-out, padding .2s ease-out, opacity .15s ease-out; }
+.vote-bar.is-folded:is(:hover, :focus-within) .btn + .btn { max-width: 48px; padding: 0 12px 0 10px; opacity: 1; }
+
+@keyframes pop { 40% { scale: 1.25; } }
+@keyframes bump { from { translate: 0 -3px; opacity: .4; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-bar.is-folded .btn + .btn, .vote-glide { transition: none; }
+  .vote-bar .score, .vote-bar .btn.is-selected svg { animation: none; }
+}
