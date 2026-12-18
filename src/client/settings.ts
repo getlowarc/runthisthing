@@ -18,7 +18,7 @@ export default async (swap: Swap) => {
   if (!session?.user) await leave(token || oldLink ? "/account?error" : "/account?next=/settings");
   swap(me.name ? me : { ...me, name: session.user.email, programs: [] });
   $("now").textContent = session.user.email;
-  $("username").hidden = !me.name;
+  $("username").hidden = $("profile-group").hidden = !me.name;
   $("username-now").textContent = "@" + me.name;
   $("username").querySelector("[role=alert]").textContent = problem;
   if (oldLink) $("email").querySelector("[role=alert]").textContent = "That link doesn't work anymore.";
@@ -37,7 +37,7 @@ export default async (swap: Swap) => {
   type Get = (key: string) => string;
   const form = (id: string, send: (get: Get) => Promise<{ error?: string; done?: string } | undefined>) => $(id).onsubmit = async (e: SubmitEvent) => {
     e.preventDefault();
-    const b = $(id).querySelector(".btn"), said = $(id).querySelector("[role=alert]");
+    const b = $(id).querySelector(".can-load"), said = $(id).querySelector("[role=alert]");
     if (b.classList.contains("is-loading")) return;
     said.textContent = "";
     b.classList.add("is-loading");
@@ -48,6 +48,20 @@ export default async (swap: Swap) => {
     said.textContent = error ?? "";
     if (done) { said.textContent = done; $(id).reset(); }
   };
+
+  // Change opens a setting's form, Cancel folds it back up and forgets what you typed
+  const fold = (row: HTMLFormElement, open: boolean) => {
+    const opener = row.querySelector<HTMLElement>(".setting-open"), box = row.querySelector<HTMLElement>(".setting-fold");
+    if (!opener || !box) return;
+    box.hidden = !open;
+    opener.hidden = open;
+    if (open) box.querySelector<HTMLElement>("input:not(:disabled), textarea:not(:disabled)")?.focus();
+    else { row.reset(); row.querySelector("[role=alert]")!.textContent = ""; opener.focus(); }
+  };
+  for (const row of document.querySelectorAll<HTMLFormElement>("form.setting")) {
+    row.querySelector<HTMLElement>(".setting-open")?.addEventListener("click", () => fold(row, true));
+    row.querySelector<HTMLElement>(".setting-cancel")?.addEventListener("click", () => fold(row, false));
+  }
 
   form("username", async get => {
     const { error } = await api("/username", { name: get("name") });
@@ -60,8 +74,12 @@ export default async (swap: Swap) => {
     for (const label of box.querySelectorAll("label")) { label.hidden = asked; label.lastElementChild.disabled = asked; }
     $("request-now").hidden = !asked;
     $("request-now").textContent = !asked ? "" : `@${data.name} · ` + (data.ready ? `Yours after ${new Date(data.ready).toLocaleDateString(undefined, { dateStyle: "long" })} unless they come back` : "Waiting for moderators");
-    box.querySelector(".btn span").textContent = asked ? "Cancel" : "Request";
+    box.querySelector(".can-load span").textContent = asked ? "Cancel request" : "Request";
     box.dataset.asked = asked ? "yes" : "";
+    // while you wait, the row just says what you asked for, with a way to cancel it
+    box.querySelector(".setting-fold").hidden = !asked;
+    box.querySelector(".setting-open").hidden = asked;
+    box.querySelector(".setting-cancel").hidden = asked;
   };
   void showRequest();
   form("request", async get => {

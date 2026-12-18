@@ -780,8 +780,33 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .talk form { display: flex; align-items: end; gap: 8px; margin-top: 4px; }
 .account-error { font-weight: 600; }
 .account-error:empty { display: none; }
-.settings .account { margin: 0 0 32px; }
-.settings .account h2 { font-size: 18px; }
+/* settings: groups of rows. Each row says what it is and what it's set to, and its form opens under it */
+.settings-group { max-width: 640px; margin: 0 0 28px; border: 1px solid var(--press); border-radius: 8px; }
+.settings-group[hidden] { display: none; }
+.settings-group > h2 { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--press); font-size: 16px; }
+.settings-group.is-danger { border-color: var(--danger-fill); }
+.settings-group.is-danger > h2 { border-color: var(--danger-fill); color: var(--danger); }
+.setting { padding: 14px 16px; }
+.setting[hidden] { display: none; }
+.setting + .setting { border-top: 1px solid var(--press); }
+.setting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.setting-top > div { min-width: 0; }
+.setting h3 { margin: 0; font-size: 15px; }
+.setting-top p { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.setting-top p:empty { display: none; }
+.setting-top .tabs { margin: 0; }
+.setting-top .btn { flex: none; }
+.setting-fold { display: grid; gap: 12px; max-width: 400px; margin-top: 14px; }
+.setting-fold[hidden], .setting-fold [hidden] { display: none; }
+.setting-fold > * { margin: 0; }
+.setting-fold label { display: grid; gap: 4px; font-weight: 600; }
+.setting-fold input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: inherit; font: inherit; font-weight: normal; }
+.setting-fold input:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+.setting-fold textarea { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; font-weight: normal; }
+.setting-do { display: flex; justify-content: end; gap: 8px; }
+.setting-fold { animation: setting-open .18s ease-out; }
+@keyframes setting-open { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .setting-fold { animation: none; } }
 
 /* phones on their side. There's almost no height, so the name and tabs share a line */
 @media (max-height: 479px) {
@@ -826,13 +851,56 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .account .account-check input { width: 18px; height: 18px; padding: 0; margin: 3px 0 0; flex: none; accent-color: var(--main); }
 
 /* terms and policies */
-.legal { max-width: 760px; line-height: 1.6; }
-.legal section { margin-bottom: 48px; }
-.legal h1 { font-size: 28px; margin: 24px 0 8px; }
-.legal h2 { font-size: 18px; margin: 24px 0 4px; }
-.legal ul { padding-left: 20px; }
-.legal li { margin-bottom: 4px; }
-.legal .tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+/* terms and policies: one at a time, with its parts listed on the side when there's room */
+.legal { max-width: 1040px; }
+.legal-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; border-bottom: 1px solid var(--press); }
+.legal-top .tabs { display: flex; flex-wrap: wrap; margin: 8px 0; }
+@media (max-width: 640px) {
+  /* one row you can swipe, instead of two */
+  .legal-top .tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .legal-top .tabs .btn { flex: none; padding: 0 12px; }
+}
+.legal-top > p { margin: 8px 0; font-size: 13px; }
+.legal-text { max-width: 720px; font-size: 16px; line-height: 1.7; }
+.legal section { margin-bottom: 56px; }
+.legal section[hidden] { margin: 0; } /* "until-found" keeps the box, so find in page can open it */
+.legal h1 { margin: 28px 0 12px; font-size: 30px; line-height: 1.25; }
+/* the first lines say what it's about, so they're a little bigger */
+.legal h1 + p { margin-top: 0; font-size: 17px; }
+.legal h2 { margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--press); font-size: 19px; line-height: 1.35; }
+.legal h1 + p + h2, .legal h1 + h2 { border-top: 0; padding-top: 4px; }
+.legal p { margin: 0 0 12px; }
+.legal ul { margin: 0 0 12px; padding-left: 22px; }
+.legal li { margin-bottom: 6px; }
+.legal li::marker { color: var(--quiet); }
+/* the parents page is a list of short points, so each one gets its own box */
+.legal #parents ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 16px 0 20px; padding: 0; list-style: none; }
+.legal #parents li { margin: 0; padding: 14px 16px; border: 1px solid var(--press); border-radius: 8px; line-height: 1.55; }
+.legal #parents li b { display: block; margin-bottom: 2px; }
+
+.legal-parts summary { margin: 0 0 8px; color: var(--quiet); font-size: 13px; font-weight: 600; }
+.legal-parts ol { margin: 0; padding: 0; list-style: none; }
+.legal-parts a { display: block; padding: 5px 10px; border-left: 2px solid var(--press); color: var(--quiet); font-size: 14px; line-height: 1.4; text-decoration: none; transition: color .15s ease-out, border-color .15s ease-out; }
+.legal-parts a:hover { color: inherit; }
+.legal-parts a[aria-current] { border-color: var(--select); color: inherit; font-weight: 600; }
+
+/* side by side when there's room, and the list stays put while you scroll */
+.legal-body { display: grid; gap: 0 48px; }
+@media (min-width: 1100px) {
+  .legal-body { grid-template-columns: minmax(0, 720px) 220px; }
+  .legal-parts { position: sticky; top: 71px; /* under the header */ grid-column: 2; grid-row: 1; align-self: start; margin-top: 36px; }
+  .legal-parts summary { list-style: none; pointer-events: none; }
+  .legal-parts summary::-webkit-details-marker { display: none; }
+}
+/* on smaller screens it's a short list above the text */
+@media (max-width: 1099px) {
+  .legal-parts { margin: 16px 0 0; padding: 0 8px; border: 1px solid var(--press); border-radius: 8px; }
+  .legal-parts summary { margin: 0; padding: 12px 10px; cursor: pointer; }
+  .legal-parts ol { padding-bottom: 8px; }
+  .legal-parts a { padding: 6px 10px; border: 0; }
+  .legal-parts a[aria-current] { font-weight: inherit; }
+}
+@media (prefers-reduced-motion: reduce) { .legal-parts a { transition: none; } }
 .side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 16px; font-size: 13px; }
 .side-legal a { color: inherit; }
 
@@ -880,4 +948,11 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .vote-bar.is-folded .btn + .btn, .vote-glide { transition: none; }
   .vote-bar .score, .vote-bar .btn.is-selected svg { animation: none; }
+}
+
+/* printing the terms gives all of them, without the tabs or the list */
+@media print {
+  .legal section[hidden] { display: block !important; content-visibility: visible; margin-bottom: 56px; }
+  .legal-tabs, .legal-parts { display: none !important; }
+  .legal-body { display: block; }
 }
