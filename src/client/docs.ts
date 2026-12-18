@@ -1,5 +1,6 @@
 // The Docs screen: every .md file in a program, as safe HTML
 import MarkdownIt from "markdown-it";
+import { onLeave, untilLeave } from "./visit.ts";
 
 // these come first and have their own icons, so phones can show only the icon
 const known: Record<string, string> = { "readme.md": "info-circle", "contributing.md": "heart-handshake", "changelog.md": "history", "license.md": "scale" };
@@ -77,12 +78,15 @@ export function showDocs(box: HTMLElement, files: Record<string, string>) {
       <article class="doc">${text.trim() ? renderDoc(text, path, docs) : `<p class="quiet">This file is empty.</p>`}</article>`;
     fit();
   };
-  addEventListener("hashchange", () => { show(); scrollTo(0, 0); });
+  const signal = untilLeave();
+  addEventListener("hashchange", () => { show(); scrollTo(0, 0); }, { signal });
   addEventListener("click", e => {
     const more = box.querySelector("details");
     if (more && !more.contains(e.target as Node)) more.open = false;
-  });
+  }, { signal });
   show();
   let width = box.clientWidth;
-  new ResizeObserver(() => { if (width !== (width = box.clientWidth)) fit(); }).observe(box);
+  const watch = new ResizeObserver(() => { if (width !== (width = box.clientWidth)) fit(); });
+  watch.observe(box);
+  onLeave(() => watch.disconnect());
 }

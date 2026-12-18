@@ -1,11 +1,12 @@
 // The header, sidebar and small helpers every page shares. Icons are from tabler/tabler-icons (MIT)
 
-import { api } from "./account/account.ts";
+import { api, call } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { profileOf } from "./people/bond.ts";
 import { tell } from "./tell.ts";
+import { changed, here } from "./visit.ts";
 
-document.body.insertAdjacentHTML("afterbegin", `<svg style="display: none">
+document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><svg style="display: none">
   <symbol id="player-play" viewBox="0 0 24 24"><path d="M7 4v16l13 -8l-13 -8"/></symbol>
   <symbol id="git-pull-request" viewBox="0 0 24 24"><path d="M4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M6 8l0 8"/><path d="M11 6h5a2 2 0 0 1 2 2v8"/><path d="M14 9l-3 -3l3 -3"/></symbol>
   <symbol id="git-fork" viewBox="0 0 24 24"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/></symbol>
@@ -56,7 +57,7 @@ export const handle = (name: string, nick?: string) => nick && nick !== name ? `
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
 export const personLink = (name: string, nick?: string, kind = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${esc(nick || name)}</a>${kind ? "" : handle(name, nick)}`;
 
-type Me = { name?: string; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string }[] };
+export type Me = { name?: string; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
@@ -64,7 +65,7 @@ const header = (user?: Me) => `<header class="header">
     <a class="logo" href="/" aria-label="RunThisThing"><svg viewBox="14 4 770 186" aria-hidden="true"><use href="/logo.svg#logo"/></svg><svg class="rtt" viewBox="0 0 400 186" aria-hidden="true"><use href="/logo.svg#rtt"/></svg></a>
   </div>
   <form class="search" role="search" action="/search">
-    ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search" value="${esc(new URLSearchParams(location.search).get("q") ?? "")}" required>
+    ${icon("search")}<input type="search" id="q" name="q" placeholder="Search" aria-label="Search" value="${esc(new URLSearchParams(location.search).get("q") ?? "")}" required>
   </form>
   <div>
     <a class="btn btn-icon phone" href="/search" aria-label="Search">${icon("search")}</a>
@@ -77,7 +78,7 @@ const header = (user?: Me) => `<header class="header">
     <details class="more" id="you">
       <summary class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}</summary>
       <div>
-        <a class="btn" href="/profile"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
+        <a class="btn" href="${profileOf(user.name!)}"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
         <a class="btn" href="/teams"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="/settings"><span>${icon("settings")}Settings</span></a>
         ${user.moderator ? `<a class="btn" href="/reports"><span>${icon("shield")}Reports${user.reports ? ` (${user.reports})` : ""}</span></a>` : ""}
@@ -103,13 +104,10 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)
 
 export const ago = (date: Date) => `<time datetime="${date.toISOString()}" title="${date.toLocaleString()}">${words(date)}</time>`;
 
-const sidebar = (programs: Me["programs"], page?: string) => `<div>
+const sidebar = (programs: Me["programs"], name = "") => `<div>
   <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
-    ${([["news", "News", "/"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => {
-      const here = name.toLowerCase() === page;
-      return `<a class="btn${here ? " is-selected" : ""}" ${here ? 'aria-current="page"' : ""} href="${to}"><span>${icon(image)}${name}</span></a>`;
-    }).join("")}
+    ${([["news", "News", "/"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => `<a class="btn" href="${to}"><span>${icon(image)}${name}</span></a>`).join("")}
   </nav>
   <hr>
   ${!programs ? `<a class="btn btn-main" href="/account?up"><span>Sign up</span></a>` : `
@@ -119,7 +117,7 @@ const sidebar = (programs: Me["programs"], page?: string) => `<div>
   <p class="quiet" id="none" hidden></p>
   <div class="side-row">
     <button class="btn" id="more"><span>Show more</span></button>
-    ${programs.length ? `<a class="btn" href="/profile"><span>View all</span></a>` : ""}
+    ${programs.length ? `<a class="btn" href="${profileOf(name)}"><span>View all</span></a>` : ""}
   </div>`}
   <nav class="side-legal quiet" aria-label="Policies">
     ${[["terms", "Terms"], ["privacy", "Privacy"], ["guidelines", "Guidelines"], ["copyright", "Copyright"], ["parents", "Parents"]].map(([at, name]) => `<a href="/legal#${at}">${name}</a>`).join("")}
@@ -131,11 +129,49 @@ const side = $("side");
 const small = matchMedia("(max-width: 768px), (max-height: 479px)");
 const sync = () => $("menu") && ($("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open);
 
-/** me is what /api/me sends, page is which sidebar link you're on */
-export const show = (me: Me, page?: string) => {
+let known: Me | undefined, asOf = -1, asking: Promise<Me> | undefined;
+const askMe = (): Promise<Me> => asking ??= (async () => {
+  const at = changed(), { data, error } = await call("/me");
+  asking = undefined;
+  if (at !== changed()) return askMe(); // something changed while it was loading
+  if (!error) { known = data; asOf = at; }
+  return data;
+})();
+/** You. If it already knows, it uses that and checks for anything new in the background */
+export const getMe = async () => {
+  if (!known?.name || asOf !== changed()) return here(askMe());
+  const was = known;
+  void askMe().then(me => { if (me.name && shown === JSON.stringify(was)) show(me); });
+  return was;
+};
+
+let on: string | undefined, shown = "";
+/** page is the sidebar link you're on. The header and sidebar only get redrawn if something in them changed */
+export const show = (me: Me, page = on) => {
+  on = page;
+  const now = JSON.stringify(me);
+  if (now !== shown && !(me.name && menus.some(m => $(m)?.open))) { shown = now; draw(me); }
+  for (const link of $("pages").children) {
+    const here = link.textContent.trim().toLowerCase() === page;
+    link.classList.toggle("is-selected", here);
+    link.ariaCurrent = here ? "page" : null;
+  }
+};
+/** closed is for pages that start without the sidebar */
+export const setSide = (closed?: string) => {
+  if (side.matches(":modal")) side.close();
+  if (closed === side.dataset.closed) return;
+  if (closed) side.dataset.closed = closed;
+  else delete side.dataset.closed;
+  fitSide();
+};
+
+const draw = (me: Me) => {
+  const typed = $("q")?.value;
   const user = me.name ? me : undefined, programs = user && (user.programs ?? []);
   $("header").innerHTML = header(user);
-  side.innerHTML = sidebar(programs, page);
+  if (typed) $("q").value = typed;
+  side.innerHTML = sidebar(programs, me.name);
   if ($("notes")) $("notes").ontoggle = async () => {
     if (!$("notes").open) return;
     const { data: list, error } = await api("/notifications");
@@ -157,10 +193,6 @@ export const show = (me: Me, page?: string) => {
     sync();
   };
   $("close").onclick = () => side.close();
-  pick($("pages"), b => {
-    side.querySelector("[aria-current]")?.removeAttribute("aria-current");
-    b.ariaCurrent = "page";
-  });
   sync();
   if (!programs) return;
 
@@ -200,4 +232,4 @@ addEventListener("keydown", e => menus.forEach(m => { if (e.key === "Escape" && 
 
 side.onclose = sync;
 side.onclick = (e: Event) => { if (side.matches(":modal") && (e.target === side || (e.target as Element).closest("a"))) side.close(); }; // without the braces it gives back false, which stops links
-small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };
+const fitSide = small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };

@@ -1,6 +1,5 @@
 // Someone's profile: who they are, their programs, and the people they know
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
-import { createRoot } from "react-dom/client";
 import { urgent } from "../../reasons.ts";
 import { Avatar, Card, compact, PersonLink, type Program } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
@@ -9,6 +8,7 @@ import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
 import { best, followItems, followWord, friends, status, strangers, toggle, type Bond } from "./bond.ts";
+import { mount } from "../mount.ts";
 
 export type Person = { name: string; nick?: string; bio: string; img?: string; banner?: string };
 type View = "friends" | "followers" | "following";
@@ -231,8 +231,4 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
   );
 }
 
-export const openProfile = (box: HTMLElement, props: Props) => {
-  const root = createRoot(box);
-  root.render(<Profile {...props} />);
-  return root;
-};
+export const openProfile = (box: HTMLElement, props: Props) => mount(box, <Profile {...props} />);

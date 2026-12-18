@@ -40,6 +40,7 @@ body {
 }
 
 .quiet { color: var(--quiet); }
+#said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* only for screen readers */
 .handle { font-size: 14px; font-weight: 400; }
 
 svg:has(> use), .icon-tabler {

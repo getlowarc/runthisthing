@@ -1,18 +1,19 @@
 // Someone's profile, at /profile/username. Without a name it's yours
 import { api } from "../account/account.ts";
-import { $, leave, show } from "../page.ts";
+import type { Swap } from "../app.ts";
+import { $, getMe, leave, show } from "../page.ts";
 import { profileOf, saveBlock, saveFollow, saveReport } from "./bond.ts";
 import { openProfile } from "./Profile.tsx";
 
-const { data: me } = await api("/me");
-const name = location.pathname.split("/")[2] || (me.name && encodeURIComponent(me.name)); // already encoded
-if (!name) await leave("/account");
-show(me);
-
-const { data, error } = await api("/people/" + name);
-if (error) $("profile").textContent = error;
-else {
-  history.replaceState(null, "", profileOf(data.who.name) + location.hash);
+export default async (swap: Swap) => {
+  const named = location.pathname.split("/")[2]; // already encoded
+  const [me, found] = await Promise.all([getMe(), named ? api("/people/" + named) : undefined]);
+  if (!named && !me.name) await leave("/account");
+  const { data, error } = found ?? await api("/people/" + encodeURIComponent(me.name!));
+  swap(me);
+  if (error) return void ($("profile").textContent = error);
+  const address = profileOf(data.who.name);
+  if (location.pathname !== address) history.replaceState(null, "", address + location.hash);
   document.title = (data.who.nick || data.who.name) + " - RunThisThing";
   openProfile($("profile"), {
     user: me.name,
@@ -23,8 +24,8 @@ else {
     save: async ({ nick, bio, img = "", banner = "" }) => {
       const programOf = (url: string) => url.split("/")[3] ?? "";
       const { error } = await api("/me", { nick, bio, picture: programOf(img), banner: programOf(banner) }, "PUT");
-      if (!error) show((await api("/me")).data);
+      if (!error) show(await getMe());
       return error;
     },
   });
-}
+};

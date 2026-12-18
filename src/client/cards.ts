@@ -1,5 +1,6 @@
 // Grids of program cards, for the pages that aren't React
-import { esc, personLink, pick, short } from "./page.ts";
+import { api } from "./account/account.ts";
+import { $, esc, personLink, pick, short } from "./page.ts";
 
 export type Card = [name: string, by: string, likes: number, forks: number, developers: number, img?: string, id?: string, nick?: string];
 type Got = { programs: Card[]; more: boolean };
@@ -46,3 +47,16 @@ export const cardGrid = (row: HTMLElement, box: HTMLElement, sorts: string[], lo
 };
 export const sortHere = (all: Card[], sorts: Record<string, (a: Card, b: Card) => number>, step: number) => (by: string, page: number) => ({ programs: all.toSorted(sorts[by]).slice(page * step, (page + 1) * step), more: all.length > (page + 1) * step });
 export const toCard = (p: any): Card => [p.name, p.by, p.likes, p.forks, p.developers, p.img, p.id, p.byNick];
+
+export const findPrograms = (sort: string, page = 0, q = "") => api(`/programs?sort=${sort.toLowerCase()}&page=${page}&q=${encodeURIComponent(q)}`);
+/** The grid on Community and Search. first is its first page, already loaded */
+export const programGrid = (sorts: string[], first: Awaited<ReturnType<typeof findPrograms>>, q = "") => {
+  const problem = document.querySelector("main [role=alert]")!;
+  let ready: typeof first | undefined = first;
+  return cardGrid($("sort"), $("page"), sorts, async (sort, page) => {
+    const { data, error } = ready ?? await findPrograms(sort, page, q);
+    ready = undefined;
+    problem.textContent = error;
+    return error ? undefined : { programs: data.programs.map(toCard), more: data.more };
+  });
+};

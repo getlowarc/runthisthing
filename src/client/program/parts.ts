@@ -1,5 +1,6 @@
 // Small pieces the program screens share
 import type { api } from "../account/account.ts";
+import { onLeave } from "../visit.ts";
 
 export const make = (tag: string, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
 export const link = (text: string, href: string) => Object.assign(document.createElement("a"), { textContent: text, href });
@@ -33,6 +34,7 @@ export function ask(html: string, fill: (box: HTMLDialogElement) => void) {
   fill(box);
   document.body.append(box);
   box.showModal();
+  onLeave(() => box.remove());
   return new Promise<HTMLDialogElement | undefined>(done => box.onclose = () => { box.remove(); done(box.returnValue === "yes" ? box : undefined); });
 }
 export const buttons = (word: string, kind: string) => `<button class="btn btn-second" formnovalidate value=""><span>Cancel</span></button><button class="btn ${kind}" value="yes"><span>${word}</span></button>`;

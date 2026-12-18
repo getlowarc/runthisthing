@@ -1,8 +1,11 @@
 // Signing up, signing in, and getting back in when you forget your password
 import { oldEnough } from "../../age.ts";
 import { terms } from "../../terms.ts";
+import { change, here as forThisPage } from "../visit.ts";
 
-export async function api(path: string, body?: object, method = body ? "POST" : "GET") {
+/** Finishes even if you go to another page first */
+export async function call(path: string, body?: object, method = body ? "POST" : "GET") {
+  if (method !== "GET") change();
   try {
     const res = await fetch("/api" + path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json" } });
     const data = await res.json().catch(() => ({}));
@@ -11,8 +14,11 @@ export async function api(path: string, body?: object, method = body ? "POST" : 
     return { data, code: data.code as string, error: error as string };
   } catch {
     return { data: {} as any, code: "", error: "Can't reach the site. Check your internet." };
+  } finally {
+    if (method !== "GET") change();
   }
 }
+export const api = (...about: Parameters<typeof call>) => forThisPage(call(...about));
 
 const field = (label: string, input: string) => `<label>${label} <input ${input} required></label>`;
 const email = field("Email", 'name="email" type="email" autocomplete="email"');

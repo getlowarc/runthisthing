@@ -11,6 +11,7 @@ import "../editor/editor.css";
 import { isFolder, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
 import { button, handle, link, make, person, send } from "./parts.ts";
+import { here, onLeave } from "../visit.ts";
 
 type Program = { id: string; updated: number; canSave: boolean; files: Record<string, string> };
 type Links = { suggestion: (n: number) => string; person: (name: string) => string; program: (id: string) => string; done: () => void };
@@ -45,7 +46,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   problem.role = "alert";
   const report = button(s.reported ? "Reported" : "Report", "btn-second", async () => {
     if (!document.getElementById("you")) return location.assign("/account");
-    const { askReport } = await import("../comments/parts.tsx");
+    const { askReport } = await here(import("../comments/parts.tsx"));
     askReport("suggestion", s.byNick || s.by, async (reason, details) => {
       const { error } = await api(at + "/report", { reason, details });
       problem.textContent = error;
@@ -70,11 +71,14 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
     if (!done.error) to.done();
   };
 
+  const views: EditorView[] = [];
+  onLeave(() => views.forEach(v => v.destroy()));
   const { clashes } = merge(base, now, theirs, "theirs");
   let files: Files;
   const show = (keep: "now" | "theirs") => {
     files = merge(base, now, theirs, keep).files;
-    showDiffs(diffs, now, files);
+    for (const v of views.splice(0)) v.destroy();
+    showDiffs(diffs, now, files, views);
   };
   const accept = button("Accept", "btn-main", () => answer(accept, () =>
     api(`/programs/${program.id}/files`, { base: program.updated, files: Object.fromEntries(files), suggestion: s.id, seen: s.updated }, "PUT")));
@@ -101,7 +105,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   show("theirs");
 }
 
-function showDiffs(box: HTMLElement, before: Files, after: Files) {
+function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorView[]) {
   const changed = [...new Set([...before.keys(), ...after.keys()])].filter(p => before.get(p) !== after.get(p)).sort();
   if (!changed.length) return box.replaceChildren(make("p", "quiet", "The program already has all of this."));
   box.replaceChildren(...changed.map(path => {
@@ -109,7 +113,7 @@ function showDiffs(box: HTMLElement, before: Files, after: Files) {
     const part = make("section", "diff editor"), top = make("h3", "", path);
     if (old === undefined || text === undefined) top.append(make("span", "quiet", old === undefined ? " New" : " Deleted"));
     part.append(top);
-    if (!isFolder(path)) new EditorView({
+    if (!isFolder(path)) views.push(new EditorView({
       parent: part,
       doc: text ?? "",
       extensions: [
@@ -118,7 +122,7 @@ function showDiffs(box: HTMLElement, before: Files, after: Files) {
         syntaxHighlighting(classHighlighter), languageFor(path),
         unifiedMergeView({ original: old ?? "", mergeControls: false, deletedChunkMaxLines: Infinity, collapseUnchanged: { margin: 3, minSize: 4 } }),
       ],
-    });
+    }));
     return part;
   }));
 }

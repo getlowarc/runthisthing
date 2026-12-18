@@ -1,6 +1,5 @@
 // The News page: posts and activity, mostly from people you follow
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
-import { createRoot } from "react-dom/client";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { Avatar, Card, PersonLink, Picture, type Program } from "../Card.tsx";
@@ -12,6 +11,8 @@ import * as icons from "../icons.ts";
 import { Menu, type Item as MenuItem } from "../Menu.tsx";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
+import { mount } from "../mount.ts";
+import { again } from "../visit.ts";
 
 export type Post = Item & {
   id: string;
@@ -60,7 +61,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   useEffect(() => {
     const timer = setInterval(tick, 60000);
     const look = () => {
-      if (saves && /^#(post|comment)-/.test(location.hash) && !document.getElementById(location.hash.slice(1))) return location.reload(); // it isn't loaded yet
+      if (saves && /^#(post|comment)-/.test(location.hash) && !document.getElementById(location.hash.slice(1))) return again(); // it isn't loaded yet
       setHash(location.hash);
     };
     addEventListener("hashchange", look);
@@ -290,8 +291,4 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
   );
 }
 
-export const openNews = (box: HTMLElement, props: Props) => {
-  const root = createRoot(box);
-  root.render(<News {...props} />);
-  return root;
-};
+export const openNews = (box: HTMLElement, props: Props) => mount(box, <News {...props} />);

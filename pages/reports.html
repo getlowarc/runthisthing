@@ -12,7 +12,7 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main class="program">
+  <main data-page="reports" class="program">
     <div class="page-top"><h1>Reports</h1></div>
     <div class="discussion" id="list"></div>
     <div id="usernames-box" hidden>
@@ -23,18 +23,19 @@
       <div class="page-top"><h2>Suspended</h2></div>
       <div class="discussion" id="suspended"></div>
     </div>
+    <dialog class="ask" id="sure" aria-labelledby="sure-text">
+      <p id="sure-text"></p>
+      <form method="dialog">
+        <label id="length">Suspend them <select name="suspend"><option value="">No</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>
+        <label id="copy" class="account-check"><input type="checkbox" name="copy"><span>Save a locked copy</span></label>
+        <button class="btn btn-second" formnovalidate><span>Cancel</span></button>
+        <button class="btn btn-danger" value="yes"><span id="sure-do"></span></button>
+      </form>
+    </dialog>
   </main>
   </div>
-  <dialog class="ask" id="sure" aria-labelledby="sure-text">
-    <p id="sure-text"></p>
-    <form method="dialog">
-      <label id="length">Suspend them <select name="suspend"><option value="">No</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>
-      <label id="copy" class="account-check"><input type="checkbox" name="copy"><span>Save a locked copy</span></label>
-      <button class="btn btn-second" formnovalidate><span>Cancel</span></button>
-      <button class="btn btn-danger" value="yes"><span id="sure-do"></span></button>
-    </form>
-  </dialog>
 
   <script type="module" src="../src/client/reports.ts"></script>
+  <script type="module" src="../src/client/app.ts"></script>
 </body>
 </html>

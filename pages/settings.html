@@ -12,7 +12,7 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main class="program settings" inert>
+  <main data-page="settings" class="program settings" inert>
     <div class="page-top"><h1>Settings</h1></div>
     <form class="account" id="username" hidden>
       <h2>Username</h2>
@@ -54,16 +54,17 @@
       <p class="account-error" role="alert"></p>
       <button class="btn btn-danger can-load"><span>Delete account</span></button>
     </form>
+    <dialog class="ask" id="sure" aria-labelledby="sure-text">
+      <p id="sure-text">Delete your account, with your profile, programs and posts? You can't undo this.</p>
+      <form method="dialog">
+        <button class="btn btn-second"><span>Cancel</span></button>
+        <button class="btn btn-danger" value="yes"><span>Delete</span></button>
+      </form>
+    </dialog>
   </main>
   </div>
-  <dialog class="ask" id="sure" aria-labelledby="sure-text">
-    <p id="sure-text">Delete your account, with your profile, programs and posts? You can't undo this.</p>
-    <form method="dialog">
-      <button class="btn btn-second"><span>Cancel</span></button>
-      <button class="btn btn-danger" value="yes"><span>Delete</span></button>
-    </form>
-  </dialog>
 
   <script type="module" src="../src/client/settings.ts"></script>
+  <script type="module" src="../src/client/app.ts"></script>
 </body>
 </html>

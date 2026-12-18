@@ -11,7 +11,7 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main class="program" id="team">
+  <main data-page="team" class="program" id="team">
     <header class="profile-top team-top">
       <div class="profile-who">
         <span class="avatar" id="letter" aria-hidden="true"></span>
@@ -35,16 +35,17 @@
     <div class="cards" id="programs"></div>
     <div class="page-top"><h2>Posts</h2></div>
     <div id="posts"></div>
+    <dialog class="ask" id="sure" aria-labelledby="sure-text">
+      <p id="sure-text"></p>
+      <form method="dialog">
+        <button class="btn btn-second"><span>Cancel</span></button>
+        <button class="btn btn-danger" value="yes"><span id="sure-do"></span></button>
+      </form>
+    </dialog>
   </main>
   </div>
-  <dialog class="ask" id="sure" aria-labelledby="sure-text">
-    <p id="sure-text"></p>
-    <form method="dialog">
-      <button class="btn btn-second"><span>Cancel</span></button>
-      <button class="btn btn-danger" value="yes"><span id="sure-do"></span></button>
-    </form>
-  </dialog>
 
   <script type="module" src="../src/client/team.ts"></script>
+  <script type="module" src="../src/client/app.ts"></script>
 </body>
 </html>

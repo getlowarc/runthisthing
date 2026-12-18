@@ -156,6 +156,12 @@ test("suggest changes and accept them", async () => {
   assert.equal((await call("POST", `/${id}/suggestions/${two}/close`, "", {})).status, 403);
   assert.equal((await call("POST", `/${id}/suggestions/${two}/close`, "a", {})).status, 200);
   assert.equal((await suggest("please")).status, 201);
+  // the owner blocked them, so they can't send one or change the one they sent
+  await call("PUT", "/people/mossy/block", "a", {});
+  assert.equal((await suggest("sneaky")).data.error, "You can't send suggestions here.");
+  assert.equal((await call("GET", `/${id}/suggestions`)).data[0].note, "please");
+  await call("DELETE", "/people/mossy/block", "a");
+  assert.equal((await suggest("thanks")).status, 201);
   assert.equal((await call("DELETE", "/" + fork, "b")).status, 200);
   assert.deepEqual((await call("GET", `/${id}/suggestions`)).data.map((s: any) => [s.note, s.accepted]), [["again", 0], ["Better 3", 1]]);
   close();

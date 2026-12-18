@@ -1,7 +1,8 @@
 // The Save button. Anything you haven't saved stays in your browser, even if you close the tab
 import { useEffect, useRef, useState } from "react";
-import { api } from "../account/account.ts";
+import { api, call } from "../account/account.ts";
 import { askName, fork } from "../program/manage.ts";
+import { again } from "../visit.ts";
 import { sameFiles, type Files } from "./files.ts";
 
 export type Saved = {
@@ -70,7 +71,12 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     const body = { files: Object.fromEntries(files), thumb };
     const { data, error } = !start.id ? await api("/programs", { ...body, name })
       : theirs ? await fork(start.id, { ...body, base: Object.fromEntries(saved!) })
-      : await api(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
+      : await call(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
+    if (gone.current) { // you went to another page while it saved, so the copy kept here isn't needed
+      const kept = !error && readDraft(start.id);
+      if (kept && sameFiles(new Map(Object.entries(kept.files)), files)) localStorage.removeItem(key);
+      return;
+    }
     if (error) {
       setBusy(false);
       if (data.updated) setNewer(data.updated);
@@ -90,6 +96,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     setStopSaved(stopped);
   };
 
+  const gone = useRef(false);
   const latest = useRef(save);
   latest.current = save;
   useEffect(() => {
@@ -103,7 +110,8 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     addEventListener("keydown", onKey);
     addEventListener("pagehide", keep);
     addEventListener("beforeunload", onLeave);
-    return () => { removeEventListener("keydown", onKey); removeEventListener("pagehide", keep); removeEventListener("beforeunload", onLeave); };
+    gone.current = false;
+    return () => { gone.current = true; keep(); removeEventListener("keydown", onKey); removeEventListener("pagehide", keep); removeEventListener("beforeunload", onLeave); };
   }, []);
 
   if (!start) return {};
@@ -111,7 +119,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
   const throwAway = () => {
     now.current.over = true;
     keep();
-    location.reload();
+    again();
   };
   return {
     button: (

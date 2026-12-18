@@ -37,8 +37,9 @@ export function programTop(selected: Tab | undefined, name: string, about: About
   </div>
 
   <nav class="tabs program-tabs" aria-label="Program">
-    ${about.tabs.map(tab => [tab, counts[tab]] as const).map(([tab, n]) => `<a class="btn ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${about.to(tab)}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(icons[tab])}<span class="word">${tab}<span class="quiet">${n ? " " + n : ""}</span></span></span></a>`).join("")}
+    ${about.tabs.map(tab => [tab, counts[tab]] as const).map(([tab, n]) => `<a class="btn" href="${about.to(tab)}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(icons[tab])}<span class="word">${tab}<span class="quiet">${n ? " " + n : ""}</span></span></span></a>`).join("")}
   </nav>`;
+  pickTab(selected);
   $("name").textContent = name;
   const like = $("like"), others = about.likes - about.liked;
   const setLike = (on: boolean) => {
@@ -62,5 +63,13 @@ export function programTop(selected: Tab | undefined, name: string, about: About
     b.querySelector("span span")!.textContent = "Copied";
     setTimeout(() => b.querySelector("span span")!.textContent = "Share", 2000);
   };
-  addEventListener("click", e => { if (!$("more-do").contains(e.target)) $("more-do").open = false; });
 }
+addEventListener("click", e => { const more = $("more-do"); if (more && !more.contains(e.target)) more.open = false; });
+
+export const pickTab = (tab = "") => {
+  for (const a of document.querySelectorAll<HTMLAnchorElement>(".program-tabs a")) {
+    const here = a.title.toLowerCase() === tab.toLowerCase();
+    a.classList.toggle("is-selected", here);
+    a.ariaCurrent = here ? "page" : null;
+  }
+};

@@ -1,3 +1,6 @@
 # so another site cannot put ours in a frame and trick you into clicking things
 /*
   Content-Security-Policy: frame-ancestors 'none'
+# these get a new name whenever they change, so browsers never have to ask about them again
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

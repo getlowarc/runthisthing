@@ -1,6 +1,7 @@
 // Pieces that comments and posts share
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { createRoot } from "react-dom/client";
+import { mount } from "../mount.ts";
+import { onLeave } from "../visit.ts";
 import { urgent } from "../../reasons.ts";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
@@ -49,8 +50,9 @@ export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onRep
 
 /** The report box, for pages that aren't React */
 export function askReport(thing: string, by: string, onReport: AskProps["onReport"]) {
-  const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
-  root.render(<Ask what="report" thing={thing} by={by} onReport={onReport} onClose={() => { root.unmount(); box.remove(); }} />);
+  const box = document.body.appendChild(document.createElement("div"));
+  const root = mount(box, <Ask what="report" thing={thing} by={by} onReport={onReport} onClose={() => { root.unmount(); box.remove(); }} />);
+  onLeave(() => box.remove());
 }
 
 // spoilers are plain html, so this catches clicks on any of them

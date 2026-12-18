@@ -97,7 +97,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   router.get("/:id", async (req, res) => {
     const { id } = req.params;
-    const program = await db.prepare(`
+    const person = userId(req), mine = async (sql: string) => db.prepare(sql).bind(id, await person ?? "").first();
+    const [program, files, developer, liked, reported] = await Promise.all([db.prepare(`
       SELECT p.id, p.name, p.created, p.updated, p.owner, p.is_fork AS isFork, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
         (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy, fo.nick AS fromNick,
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
@@ -107,16 +108,14 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT count(*) FROM comments WHERE program = p.id AND deleted = 0) AS comments,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from LEFT JOIN people fo ON fo.id = f.owner
-      WHERE p.id = ?`).bind(id).first<{ owner?: string }>();
-    if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
-    const person = await userId(req);
-    const [files, developer, liked, reported] = await Promise.all([
+      WHERE p.id = ?`).bind(id).first<{ owner?: string }>(),
       db.prepare("SELECT path, text FROM files WHERE program = ?").bind(id).all<{ path: string; text: string }>(),
-      canSave(id, person),
-      db.prepare("SELECT 1 FROM likes WHERE program = ? AND person = ?").bind(id, person ?? "").first(),
-      db.prepare("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND person = ?").bind(id, person ?? "").first(),
+      mine("SELECT 1 FROM developers WHERE program = ? AND person = ?"),
+      mine("SELECT 1 FROM likes WHERE program = ? AND person = ?"),
+      mine("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND person = ?"),
     ]);
-    const isOwner = program.owner === person;
+    if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
+    const isOwner = program.owner === await person;
     delete program.owner;
     res.json({ ...program, isOwner, canSave: !!developer, liked: !!liked, reported: !!reported, files: Object.fromEntries(files.results.map(f => [f.path, f.text])) });
   });
@@ -203,10 +202,12 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (sameFiles(map(from.base), map(from.files))) return void res.status(400).json({ error: "You haven't changed anything yet." });
 
     const sent = await db.prepare(`
-      INSERT INTO suggestions (program, fork, person, note, files, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+      INSERT INTO suggestions (program, fork, person, note, files, created, updated) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?6
+      WHERE NOT EXISTS (SELECT 1 FROM blocks JOIN programs p ON p.owner = blocks.person WHERE p.id = ?1 AND blocks.blocked = ?3) -- they blocked you
       ON CONFLICT (fork) WHERE closed IS NULL DO UPDATE SET person = ?3, note = ?4, files = ?5, updated = max(?6, updated + 1) RETURNING id`)
       .bind(from.program, fork, person, note, from.files, Date.now()).first<{ id: number }>();
-    res.status(201).json({ program: from.program, id: sent!.id });
+    if (!sent) return void res.status(403).json({ error: "You can't send suggestions here." });
+    res.status(201).json({ program: from.program, id: sent.id });
   });
 
   router.get("/:id/suggestions", async (req, res) => {

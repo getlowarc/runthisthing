@@ -1,6 +1,5 @@
 // The Discussion screen: comments, and one level of replies under each
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
-import { createRoot } from "react-dom/client";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { Avatar, PersonLink } from "../Card.tsx";
@@ -11,6 +10,8 @@ import { tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
 import { Ask, Text, Votes } from "./parts.tsx";
 import { score, type Scored } from "./score.ts";
+import { mount } from "../mount.ts";
+import { again } from "../visit.ts";
 
 export type Comment = Scored & {
   id: string;
@@ -55,7 +56,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "Ow
     const timer = setInterval(tick, 60000);
     const look = (e?: Event) => {
       const id = location.hash.startsWith("#comment-") ? location.hash.slice(9) : "";
-      if (e && id && saveTo?.startsWith("/programs/") && !now.current.some(c => c.id === id)) return location.reload(); // it isn't loaded yet. News does this itself
+      if (e && id && saveTo?.startsWith("/programs/") && !now.current.some(c => c.id === id)) return again(); // it isn't loaded yet. News does this itself
       setTarget(id);
     };
     look();
@@ -242,8 +243,4 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
   );
 }
 
-export const openDiscussion = (box: HTMLElement, props: Props) => {
-  const root = createRoot(box);
-  root.render(<Discussion {...props} />);
-  return root;
-};
+export const openDiscussion = (box: HTMLElement, props: Props) => mount(box, <Discussion {...props} />);

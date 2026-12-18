@@ -11,7 +11,7 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main class="program">
+  <main data-page="search" class="program">
     <form class="search phone" role="search" action="/search" id="here"></form>
     <section id="people-box" hidden>
       <div class="page-top"><h2>People</h2></div>
@@ -24,5 +24,6 @@
   </div>
 
   <script type="module" src="../src/client/search.ts"></script>
+  <script type="module" src="../src/client/app.ts"></script>
 </body>
 </html>
