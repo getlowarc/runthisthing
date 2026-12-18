@@ -61,6 +61,7 @@ export default async (swap: Swap) => {
   for (const row of document.querySelectorAll<HTMLFormElement>("form.setting")) {
     row.querySelector<HTMLElement>(".setting-open")?.addEventListener("click", () => fold(row, true));
     row.querySelector<HTMLElement>(".setting-cancel")?.addEventListener("click", () => fold(row, false));
+    if (row.querySelector("[role=alert]")!.textContent) fold(row, true); // a bad link from an email
   }
 
   form("username", async get => {
