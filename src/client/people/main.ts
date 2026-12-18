@@ -18,7 +18,7 @@ export default async (swap: Swap) => {
   openProfile($("profile"), {
     user: me.name,
     who: { ...data.who, joined: new Date(data.who.joined) },
-    programs: data.programs.map((p: any) => ({ ...p, url: "/program?" + p.id, at: new Date(p.updated) })),
+    programs: data.programs.map((p: any) => ({ ...p, url: "/program/" + p.id, at: new Date(p.updated) })),
     people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow, blocked: data.blocked, block: on => saveBlock(data.who.name, on),
     reported: data.reported, report: (reason, details) => saveReport(data.who.name, reason, details),
     save: async ({ nick, bio, img = "", banner = "" }) => {

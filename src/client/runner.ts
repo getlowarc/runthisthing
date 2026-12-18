@@ -1,4 +1,4 @@
-// The program window: play, stop, console and fullscreen. Used by the Run and Code screens
+// The program window: play, stop, console and fullscreen. Used by the Run and Code screens, and the tab fullscreen opens
 import { api } from "./account/account.ts";
 import { addressOf } from "../address.ts";
 import { build } from "./editor/build.ts";
@@ -15,6 +15,8 @@ export type Program = {
 };
 
 const signs: Record<string, string> = { error: icons.circleX, warn: icons.warning, info: icons.info };
+
+declare global { interface Window { playing?: Record<string, () => Program> } }
 
 type Options = { pane?: boolean; onStop?: (picture: string) => void };
 
@@ -108,9 +110,8 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     const on = frame && cover.hidden;
     const w = on ? parseFloat(frame!.style.width) : program.size?.[0];
     const h = on ? frame!.offsetHeight : program.size?.[1];
-    const inStage = pane || document.fullscreenElement === root;
-    const wide = inStage ? stage.clientWidth : root.parentElement!.clientWidth - 2;
-    const room = inStage ? stage.clientHeight : parseFloat(getComputedStyle(stage).maxHeight);
+    const wide = pane ? stage.clientWidth : root.parentElement!.clientWidth - 2;
+    const room = pane ? stage.clientHeight : parseFloat(getComputedStyle(stage).maxHeight);
     const scale = w && h && (pane || touch.matches) ? Math.min(1, wide / w, room / h) : 1;
     screen.style.cssText = w && h ? `width: ${w * scale}px; height: ${h * scale}px` : "";
     if (frame) frame.style.scale = `${scale}`;
@@ -264,11 +265,14 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     lines.scrollTop = lines.scrollHeight;
     fit();
   };
-  fullButton.hidden = !document.fullscreenEnabled;
-  fullButton.onclick = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+  fullButton.onclick = () => {
+    const id = location.pathname.split("/")[2]!;
+    window.playing = { [id]: () => program }; // the new tab runs this, so it has what you haven't saved
+    stop(); // or you'd hear it twice
+    window.open(`/program/${id}/full`);
+  };
   addEventListener("message", onMessage);
   addEventListener("resize", fit);
-  document.addEventListener("fullscreenchange", fit);
 
   return {
     run,
@@ -286,7 +290,6 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
       watch.disconnect();
       removeEventListener("message", onMessage);
       removeEventListener("resize", fit);
-      document.removeEventListener("fullscreenchange", fit);
       root.replaceChildren();
     },
   };

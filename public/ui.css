@@ -499,7 +499,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .discussion p a { color: inherit; }
 .comment { display: flex; gap: 10px; padding: 12px 0 8px; scroll-margin: 16px; }
 .comment + .comment { border-top: 1px solid var(--press); }
-.comment.is-target { box-shadow: inset 3px 0 var(--select); padding-left: 10px; }
+.comment.is-target { position: relative; }
+.comment.is-target::before { content: ""; position: absolute; inset: 8px auto 8px -8px; width: 3px; border-radius: 2px; background: var(--select); }
 .comment-body { flex: 1; min-width: 0; }
 .comment-body > p { margin: 6px 0; }
 .comment-top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -671,8 +672,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .is-warn { color: var(--warning); }
 .is-info { color: var(--info); }
 
-/* fills whatever it's in: fullscreen, or the side of the Code screen */
-.runner:is(:fullscreen, .is-pane) {
+/* fills whatever it's in: its own tab, or the side of the Code screen */
+.runner.is-pane {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -681,14 +682,16 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   border-radius: 0;
 }
 
-.runner:is(:fullscreen, .is-pane),
-.runner:is(:fullscreen, .is-pane):has(.console:not([hidden])) {
+.runner.is-pane,
+.runner.is-pane:has(.console:not([hidden])) {
   --fill-w: 100cqw;
   --fill-h: 100cqh;
   --room: none;
 }
 
-.runner:is(:fullscreen, .is-pane) .stage { container-type: size; flex: 1; min-height: 0; }
+.runner.is-pane .stage { container-type: size; flex: 1; min-height: 0; }
+.full { position: fixed; inset: 0; }
+.full .run-bar { display: none; }
 
 /* docs */
 .more > div { max-height: 50dvh; overflow-y: auto; }

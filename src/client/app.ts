@@ -28,11 +28,17 @@ const start = async (name: string | undefined, swap: Swap) => {
   else swap(await getMe());
 };
 
-const isPage = (path: string) => /^\/([a-z]*|profile\/[^/]+)$/.test(path);
+const isPage = (path: string) => !/^\/program\/[^/]+\/full$/.test(path) && /^\/([a-z]*|(profile|team|account)\/[^/]+|(program|course)\/.+)$/.test(path);
+/** Links from before everything had slashes, like /program?id&code */
+const fixOld = () => {
+  const { pathname, search, hash } = location;
+  const now = search === "?up" ? "/account/sign-up" : /^\/(program|team|course)$/.test(pathname) && search && (pathname + "/" + search.slice(1).replaceAll("&", "/") + hash).replace("/docs#", "/docs/");
+  if (now) history.replaceState(null, "", now);
+};
 const saved = new Map<string, Promise<string>>();
 /** A page's html, and its script so that's ready too */
 const load = (path: string) => {
-  const from = path.startsWith("/profile/") ? "/profile" : path;
+  const from = "/" + path.split("/")[1];
   let html = saved.get(from);
   if (!html) {
     saved.set(from, html = fetch(from).then(res => res.text()));
@@ -43,6 +49,7 @@ const load = (path: string) => {
 
 async function open(to: URL, reload: boolean) {
   nextTurn();
+  fixOld();
   const next = new DOMParser().parseFromString(await here(load(to.pathname)), "text/html");
   const main = next.querySelector("main")!, y = scrollY;
   let part: HTMLElement | null = null;
@@ -69,7 +76,7 @@ window.navigation?.addEventListener("navigate", e => {
   // false means there's something it couldn't keep, so let the browser ask first
   if (!reload && !back && !dispatchEvent(new Event("beforeunload", { cancelable: true }))) return;
   if ($("side").matches(":modal")) $("side").close();
-  const tab = !!to.search && to.pathname === location.pathname && to.search.split("&")[0] === location.search.split("&")[0];
+  const [, page, id] = to.pathname.split("/"), tab = !!id && location.pathname.split("/", 3).join() === `,${page},${id}`;
   e.intercept({
     scroll: back ? "after-transition" : "manual",
     focusReset: reload || tab ? "manual" : "after-transition",
@@ -83,6 +90,7 @@ if (window.navigation) addEventListener("pointerover", e => {
   if (link?.origin === location.origin && isPage(link.pathname)) load(link.pathname).catch(() => {});
 });
 
+fixOld();
 const first = document.querySelector("main")!.dataset.page;
 if (first !== "account") void getMe().then(me => show(me, first)); // the header doesn't have to wait for the rest
 void start(first, me => show(me, first));

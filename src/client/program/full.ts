@@ -1,0 +1,16 @@
+// /program/id/full is only the program, in its own tab
+import { call } from "../account/account.ts";
+import { createRunner, type Program } from "../runner.ts";
+
+const id = location.pathname.split("/")[2]!, box = document.getElementById("program")!;
+let program: Program | undefined;
+try { program = window.opener?.playing?.[id]?.(); } catch {} // the other tab could be on another site by now
+if (!program) {
+  const { data: p, error } = await call("/programs/" + id);
+  if (error) box.textContent = error;
+  else program = { name: p.name, by: p.by, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img };
+}
+if (program) {
+  document.title = program.name;
+  createRunner(box, { pane: true }).load(program);
+}

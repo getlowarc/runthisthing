@@ -7,7 +7,7 @@ import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture } from ".
 import { report } from "../things.ts";
 import { slug } from "../../address.ts";
 
-const biggest = 1_000_000, perDay = 60;
+const biggest = 1_000_000, perDay = 60, slowDown = { error: "That was too fast. Wait a second, then try again." };
 
 /** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
 export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
@@ -15,7 +15,7 @@ export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '
 export const by = "(SELECT name FROM people WHERE id = p.owner) AS by, (SELECT nick FROM people WHERE id = p.owner) AS byNick";
 /** What a program card shows, for p */
 export const card = `p.id, p.name, p.updated, ${img}, ${by},
-  (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
+  1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
   (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
 
@@ -29,7 +29,8 @@ const sorts = new Map<unknown, string>([["recent", ""], ["top", "likes DESC,"]])
 // a bad picture just gets skipped, it's not worth losing a save over
 const thumbFrom = (body: any) => typeof body?.thumb === "string" && body.thumb.length < 400_000 && /^\/9j\/[\w+/]+=*$/.test(body.thumb) ? pictureBlob(body.thumb) : undefined;
 
-export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
+/** wait is how long someone has to leave between saves, in milliseconds. Same for new programs and forks */
+export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>, wait = 1000) {
   const router = Router();
   router.use(json({ limit: "3mb" }));
 
@@ -41,6 +42,10 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   // ponytail: a burst sent all at once can slip a few past this. Make it a trigger if anyone does that
   const full = async (person: string) => (await db.prepare("SELECT count(*) AS n FROM programs WHERE owner = ? AND created > ?").bind(person, Date.now() - 86400000).first<{ n: number }>())!.n >= perDay;
+
+  // apart, so you can save and then fork right away
+  const lastMade = "SELECT max(created) AS last FROM programs WHERE owner = ?", lastSaved = "SELECT max(d.updated) AS last FROM developers d JOIN programs p ON p.id = d.program WHERE d.person = ? AND d.updated > p.created";
+  const tooSoon = async (sql: string, person: string) => Math.max(0, Date.now() - ((await db.prepare(sql).bind(person).first<{ last: number | null }>())!.last ?? 0)) < wait; // the database can be a millisecond ahead
 
   const read = (files: any): { files?: string; error?: string } => {
     if (!files || typeof files !== "object" || Array.isArray(files)) return { error: "There aren't any files." };
@@ -56,13 +61,14 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/at/:by/:slug", async (req, res) => {
     const { results } = await db.prepare("SELECT id, name FROM programs WHERE owner = (SELECT id FROM people WHERE name = ?) ORDER BY created").bind(req.params.by).all<{ id: string; name: string }>();
     const found = results.find(p => slug(p.name) === req.params.slug.normalize());
-    res.redirect(found ? "/program?" + found.id : "/");
+    res.redirect(found ? "/program/" + found.id : "/");
   });
 
   router.post("/", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
     if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
+    if (await tooSoon(lastMade, person)) return void res.status(429).json(slowDown);
     if (await full(person)) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
@@ -102,7 +108,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
         (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
-        (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
+        1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
         (SELECT count(*) FROM comments WHERE program = p.id AND deleted = 0) AS comments,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from LEFT JOIN people fo ON fo.id = f.owner
@@ -152,6 +158,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to fork." });
     if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
+    if (await tooSoon(lastMade, person)) return void res.status(429).json(slowDown);
     if (await full(person)) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const { files, error } = req.body?.files ? read(req.body.files) : {};
     const base = files && req.body.base ? read(req.body.base) : {};
@@ -315,12 +322,16 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (suggestion && !await db.prepare("SELECT 1 FROM suggestions WHERE id = ? AND program = ? AND updated = ? AND closed IS NULL").bind(suggestion, id, seen).first())
       return void res.status(409).json({ error: "This suggestion changed or got closed. Reload to see it." });
 
+    const code = codeBlob(files!, (await readCode(db, "SELECT forked_code FROM programs WHERE id = ?", id))?.root), thumb = thumbFrom(req.body);
+    // nothing to save, so nobody else with it open gets told there's a newer one
+    if (!suggestion && !thumb && await db.prepare(`SELECT 1 FROM programs WHERE id = ?1 AND code = ${blobId("?2")}`).bind(id, code.hash).first()) return void res.json({ updated: base });
+    if (await tooSoon(lastSaved, person)) return void res.status(429).json(slowDown);
+
     // checked again in here, in case two people save at once
     const now = Math.max(Date.now(), base + 1);
     const unchanged = `EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND updated = ?2)
       AND (?5 IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id = ?5 AND program = ?1 AND updated = ?6 AND closed IS NULL))`;
-    const all = [id, base, now, person, suggestion, seen], thumb = thumbFrom(req.body);
-    const code = codeBlob(files!, (await readCode(db, "SELECT forked_code FROM programs WHERE id = ?", id))?.root);
+    const all = [id, base, now, person, suggestion, seen];
     const done = await db.batch([
       ...[code, thumb].filter(b => !!b).map(b => addBlob(db, b, unchanged, ...all)),
       db.prepare(`UPDATE developers SET updated = ?3 WHERE program = ?1 AND person = ?4 AND ${unchanged}`).bind(...all),

@@ -24,7 +24,7 @@ export const Card = ({ name, by, byNick, img, url, likes, forks, developers, kin
   <article className={"card " + kind}>
     <Picture img={img} kind="card-thumb" />
     <div className="card-info">
-      <a className="card-name" href={url} title={name}>{name}</a>
+      <a className="card-name" href={url} target="_blank" title={name}>{name}</a>
       <PersonLink name={by} nick={byNick} className="card-by" />
       {likes !== undefined && (
         <div className="card-counts">

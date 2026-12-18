@@ -1,7 +1,8 @@
-// One program: ?id runs it, ?id&code, &docs, &discussion, &forks, &suggestions and &developers are its other tabs. ?new makes one
+// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions and developers are its other tabs. /program/new makes one
 import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
 import { cardGrid, sortHere, toCard } from "../cards.ts";
+import { keyFor, readDraft } from "../editor/draft.ts";
 import { $, esc, getMe, icon, personLink, show, type Me } from "../page.ts";
 import { profileOf } from "../people/bond.ts";
 import { tell } from "../tell.ts";
@@ -9,13 +10,13 @@ import { again, changed, here, leavePage, onLeave, turn } from "../visit.ts";
 import { fork, remove, rename, suggest } from "./manage.ts";
 import { pickTab, programTop, type Tab } from "./top.ts";
 
-const address = (id: string, tab: Tab) => `/program?${id}${tab === "Run" ? "" : "&" + tab.toLowerCase()}`;
+const address = (id: string, tab: Tab) => `/program/${id}${tab === "Run" ? "" : "/" + tab.toLowerCase()}`;
 // if you press Back after this, the page starts over instead of showing what was already saved
 const open = (id: string) => {
   window.onpageshow = e => { if (e.persisted) location.reload(); };
   location.href = address(id, "Code");
 };
-const links = { suggestion: (id: string) => (n: number) => address(id, "Suggestions") + "&" + n, person: profileOf, program: (id: string) => address(id, "Run"), done: again };
+const links = { suggestion: (id: string) => (n: number) => address(id, "Suggestions") + "/" + n, person: profileOf, program: (id: string) => address(id, "Run"), done: again };
 const to = (id: string) => ({ ...links, suggestion: links.suggestion(id) });
 
 // so going between tabs doesn't load the whole program again, unless it changed or it's been a minute
@@ -47,9 +48,9 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
       signedIn: !!me.name, signUp: "/account", open, updated: p.updated, canSave: p.canSave, ...(id !== "new" && { id, by: p.by, owner: p.since, thumb: p.img }),
     });
   }],
-  ["docs", async box => {
+  ["docs", async (box, id, path) => {
     const { showDocs } = await here(import("../docs.ts"));
-    return p => showDocs(box, p.files);
+    return p => showDocs(box, p.files, address(id, "Docs") + "/", path);
   }],
   ["discussion", async (box, id) => {
     const { loadComments, openDiscussion } = await here(import("../comments/Discussion.tsx"));
@@ -90,9 +91,9 @@ const starter = {
 
 let drawn = ""; // what the top was made from
 export default async (swap: Swap) => {
-  const [id = "", asked = "run", n] = location.search.slice(1).split("&"), tab = id === "new" ? "code" : screens.has(asked) ? asked : "run";
+  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), n = more.join("/"), tab = id === "new" ? "code" : screens.has(asked) ? asked : "run";
   const staying = $("top")?.dataset.id === id;
-  if (staying) pickTab(asked);
+  if (staying) pickTab(tab);
   const box = document.createElement("div");
   box.id = "screen";
   box.className = "under-tabs";
@@ -107,7 +108,7 @@ export default async (swap: Swap) => {
   else {
     document.title = p.name;
     const about = JSON.stringify({ ...p, files: Object.keys(p.files), me: me.name });
-    if (!staying || about !== drawn) drawTop(p, me, asked);
+    if (!staying || about !== drawn) drawTop(p, me, tab);
     drawn = about;
     $("top").dataset.id = id;
   }
@@ -126,13 +127,15 @@ function drawTop(p: any, me: Me, tab: string) {
   let forking = -1;
   const forkIt = async () => {
     if (forking === turn()) return; // a double click would make two
-    const changes = !p.canSave && document.querySelector<HTMLElement>(".save:enabled");
-    if (changes) return changes.click(); // takes your changes along
+    const changes = document.querySelector<HTMLElement>(".save.is-changed");
+    if (changes && !p.canSave) return changes.click(); // takes your changes along
     if (!me.name) return location.href = "/account";
     forking = turn();
-    const { data, error } = await fork(id);
-    if (tell(error)) forking = -1;
-    else open(data.id);
+    const kept = dispatchEvent(new Event("beforeunload", { cancelable: true })), draft = readDraft(id); // the newest code, even if it isn't saved
+    const { data, error } = changes && !kept ? { data: {}, error: "Your browser is out of space. Save first, then fork." } : await fork(id, draft && { files: draft.files, base: draft.from });
+    if (tell(error)) return void (forking = -1);
+    if (!p.canSave) localStorage.removeItem(keyFor(id)); // your own program keeps its unsaved changes too
+    open(data.id);
   };
   for (const b of document.querySelectorAll<HTMLElement>(".fork")) b.onclick = forkIt;
   const reported = () => document.querySelectorAll<HTMLButtonElement>("#top .report").forEach(b => {
@@ -147,9 +150,9 @@ function drawTop(p: any, me: Me, tab: string) {
     askReport("program", p.byNick || p.by, async (reason, details) => { if (!tell((await api(`/programs/${id}/report`, { reason, details })).error)) reported(); });
   };
   for (const b of document.querySelectorAll<HTMLElement>(".suggest")) b.onclick = async () => {
-    if (p.canSave && document.querySelector(".save:enabled")) return tell("Save your changes first.");
+    if (p.canSave && document.querySelector(".save.is-changed")) return tell("Save your changes first.");
     const done = await suggest(id, p.fromName, p.suggested);
-    if (done && !tell(done.error)) location.href = address(done.data.program, "Suggestions") + "&" + done.data.id;
+    if (done && !tell(done.error)) location.href = address(done.data.program, "Suggestions") + "/" + done.data.id;
   };
   if (!p.isOwner) return;
   $("rename").onclick = async () => {

@@ -3,12 +3,13 @@ import type { EditorView } from "@codemirror/view";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import * as icons from "../icons.ts";
 import { createRunner } from "../runner.ts";
+import { readDraft } from "./draft.ts";
 import { Editor, type States } from "./Editor.tsx";
 import "./editor.css";
 import { add, isFolder, isIn, mainOf, move, movePath, nameOf, remove, setMain, type Files } from "./files.ts";
 import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
-import { readDraft, useSaving, type Saved } from "./saving.tsx";
+import { useSaving, type Saved } from "./saving.tsx";
 
 type Pane = "files" | "code" | "program";
 
@@ -28,8 +29,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const [draft] = useState(() => saved && readDraft(saved.id));
   const [files, setFiles] = useState<Files>(() => draft ? new Map(Object.entries(draft.files)) : start);
   const still = useRef(saved?.thumb ?? "");
-  const [stopped, setStopped] = useState(0); // counts, so stopping again after a save can be saved too
-  const saving = useSaving(files, saved, draft, stopped, () => runner.current?.picture() ?? Promise.resolve(still.current));
+  const saving = useSaving(files, saved, draft, () => runner.current?.picture() ?? Promise.resolve(still.current));
   const [tabs, setTabs] = useState(() => [mainOf(files)].filter(f => f !== undefined));
   const [active, setActive] = useState<string | undefined>(tabs[0]);
   const [shown, setShown] = useShown("program");
@@ -46,7 +46,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   useEffect(() => {
     if (!shown) return;
-    const r = runner.current = createRunner(box.current!, { pane: true, onStop: url => { still.current = url; setStopped(n => n + 1); } });
+    const r = runner.current = createRunner(box.current!, { pane: true, onStop: url => { still.current = url; } });
     r.load({ name, by: saved?.by, owner: saved?.owner, files, thumb: still.current });
     if (runNext.current) r.run(false);
     runNext.current = false;

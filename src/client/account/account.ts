@@ -84,7 +84,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     links: [["I already have an account", signIn]],
     async send(get) {
       const to = get("email");
-      const { error } = await api("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here + "?name" });
+      const { error } = await api("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here });
       if (error) return error;
       checkEmail(to);
     },
@@ -97,7 +97,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
       button: "Send it again",
       links: [["Use a different email", signUp]],
       async send() {
-        const { error } = await api("/auth/send-verification-email", { email: to, callbackURL: here + "?name" });
+        const { error } = await api("/auth/send-verification-email", { email: to, callbackURL: here });
         return error || "Sent!";
       },
     });
@@ -110,7 +110,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     button: "Sign in",
     links: [["I forgot my password", forgot], ["Make an account", signUp]],
     async send(get) {
-      const { error, code } = await api("/auth/sign-in/email", { email: get("email"), password: get("password"), callbackURL: here + "?name" });
+      const { error, code } = await api("/auth/sign-in/email", { email: get("email"), password: get("password"), callbackURL: here });
       if (code === "EMAIL_NOT_VERIFIED") return checkEmail(get("email"));
       return error || next();
     },
@@ -122,7 +122,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     button: "Send a link",
     links: [["Back to sign in", signIn]],
     async send(get) {
-      const { error } = await api("/auth/request-password-reset", { email: get("email"), redirectTo: here + "?reset" });
+      const { error } = await api("/auth/request-password-reset", { email: get("email"), redirectTo: here + "/reset" });
       if (error) return error;
       show({ title: "Check your email", inside: "<p>If that email has an account, we sent it a link.</p>", links: [["Back to sign in", signIn]] });
     },
@@ -167,10 +167,10 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const query = new URLSearchParams(location.search);
   const token = query.get("token");
-  if (token) history.replaceState(null, "", here + "?reset"); // it's as good as a password, so don't leave it in the address
+  if (token) history.replaceState(null, "", here + "/reset"); // it's as good as a password, so don't leave it in the address
   if (query.has("error")) oldLink();
   else if (token) reset(token);
-  else if (query.has("up")) void signUp();
-  else if (query.has("reset")) forgot();
+  else if (location.pathname.endsWith("/sign-up")) void signUp();
+  else if (location.pathname.endsWith("/reset")) forgot();
   else void next();
 }

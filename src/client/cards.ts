@@ -9,7 +9,7 @@ export const count = (icon: string, n: number, word: string) => `<span title="${
 export const card = ([name, by, likes, forks, devs, img, id, nick]: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
   <div class="card-info">
-    <a class="card-name" href="/program?${id}" title="${esc(name)}">${esc(name)}</a>
+    <a class="card-name" href="/program/${id}" target="_blank" title="${esc(name)}">${esc(name)}</a>
     ${personLink(by, nick, "card-by")}
     <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
   </div>

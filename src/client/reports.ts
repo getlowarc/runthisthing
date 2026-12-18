@@ -14,12 +14,12 @@ export default async (swap: Swap) => {
   else if (!data.length) $("list").innerHTML = nothing;
 
   const what = (r: any) => (({
-    comment: () => `Comment by ${personLink(r.by ?? "", r.byNick)} on <a href="${r.onProgram ? `/program?${r.onProgram}&discussion` : "/"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
+    comment: () => `Comment by ${personLink(r.by ?? "", r.byNick)} on <a href="${r.onProgram ? `/program/${r.onProgram}/discussion` : "/"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
     post: () => `<a href="/#post-${r.target}">Post</a> by ${personLink(r.by, r.byNick)}`,
-    program: () => `<a href="/program?${r.target}">${esc(r.name)}</a> by ${personLink(r.by, r.byNick)}`,
+    program: () => `<a href="/program/${r.target}">${esc(r.name)}</a> by ${personLink(r.by, r.byNick)}`,
     person: () => `Profile of ${personLink(r.name, r.nick)}`,
-    team: () => `Team <a href="/team?${encodeURIComponent(r.name)}">${esc(r.name)}</a>${r.by ? ` led by ${personLink(r.by, r.byNick)}` : ""}`,
-    suggestion: () => `<a href="/program?${r.suggestedTo}&suggestions&${r.target}">Suggestion</a> by ${personLink(r.by, r.byNick)}`,
+    team: () => `Team <a href="/team/${encodeURIComponent(r.name)}">${esc(r.name)}</a>${r.by ? ` led by ${personLink(r.by, r.byNick)}` : ""}`,
+    suggestion: () => `<a href="/program/${r.suggestedTo}/suggestions/${r.target}">Suggestion</a> by ${personLink(r.by, r.byNick)}`,
     site: () => `Let programs load from <b>${esc(r.target)}</b>`,
   }) as Record<string, () => string>)[r.kind]!();
   const removeWord: Record<string, string> = { comment: "Delete", post: "Delete", program: "Delete", person: "Clear profile", team: "Delete", suggestion: "Delete" };

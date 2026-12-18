@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { listDocs, renderDoc } from "../src/client/docs.ts";
 
 const docs = ["README.md", "guides/setup.md", "guides/my level.md", "a#b.md"];
-const render = (text: string, path = "README.md") => renderDoc(text, path, docs);
+const render = (text: string, path = "README.md") => renderDoc(text, path, docs, "/program/x/docs/");
 
 test("README first, then top level, then folders", () => {
   assert.deepEqual(
@@ -20,10 +20,10 @@ test("nothing people write can run", () => {
 });
 
 test("links", () => {
-  assert.match(render("[a](guides/setup.md)"), /href="#guides\/setup.md"/);
-  assert.match(render("[a](../README.md)", "guides/setup.md"), /href="#README.md"/);
-  assert.match(render("[a](<my level.md>)", "guides/setup.md"), /href="#guides\/my%20level.md"/);
-  assert.match(render("[a](a%23b.md)"), /href="#a%23b.md"/);
+  assert.match(render("[a](guides/setup.md)"), /href="\/program\/x\/docs\/guides\/setup.md"/);
+  assert.match(render("[a](../README.md)", "guides/setup.md"), /href="\/program\/x\/docs\/README.md"/);
+  assert.match(render("[a](<my level.md>)", "guides/setup.md"), /href="\/program\/x\/docs\/guides\/my%20level.md"/);
+  assert.match(render("[a](a%23b.md)"), /href="\/program\/x\/docs\/a%23b.md"/);
   for (const gone of ["gone.md", "//", "//[", "#top"]) assert.match(render(`[a](${gone})`), /<a>a|\[a\]/, gone);
   assert.match(render("[a](//evil.com/README.md)"), /^((?!evil).)*$/s);
   assert.match(render("https://a.com"), /rel="nofollow ugc noopener"/);
