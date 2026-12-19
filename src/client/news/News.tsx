@@ -11,6 +11,7 @@ import * as icons from "../icons.ts";
 import { Menu, type Item as MenuItem } from "../Menu.tsx";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
+import { PostForm } from "./PostForm.tsx";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
 
@@ -58,12 +59,10 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   // only sorted when you pick one, so posts don't jump around when you follow someone
   const [all, setAll] = useState(() => plain ? start : sorted(start, sort));
   const [max, setMax] = useState(step);
-  const [picked, setPicked] = useState("");
-  const [as, setAs] = useState("");
+  const [writing, setWriting] = useState(false);
   const [asking, setAsking] = useState<{ what: "delete" | "report"; post: Post }>();
   const [hash, setHash] = useState(location.hash);
   const [, tick] = useReducer((n: number) => n + 1, 0);
-  const program = programs.find(p => p.url === picked);
 
   useEffect(() => {
     const timer = setInterval(tick, 60000);
@@ -90,12 +89,10 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     if (error) set(id, Object.fromEntries(Object.keys(to).map(k => [k, before[k as keyof Post]])));
     return error;
   };
-  const send = async (text: string) => {
-    const { data, error } = await save("", { text, program: program?.id, team: as || undefined }, "POST");
+  const send = async (text: string, program?: CardInfo, team?: string) => {
+    const { data, error } = await save("", { text, program: program?.id, team }, "POST");
     if (error) return error;
-    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, program, team: as || undefined, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
-    setPicked("");
-    setAs("");
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, program, team, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     return "";
   };
   const remove = async (p: Post) => {
@@ -120,19 +117,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   return (
     <div className="discussion feed">
       {plain ? null : user ? (
-        <CommentBox
-          label="Write a post" button="Post" side={picker} onSend={send} above={program && <Thumb {...program} />}
-          tools={<>
-            {programs.length > 0 && <select className={"btn" + (program ? " is-selected" : "")} aria-label="Add a program" value={picked} onChange={e => setPicked(e.target.value)}>
-              <option value="">{program ? "No program" : "Add a program"}</option>
-              {programs.map(p => <option key={p.url} value={p.url}>{p.name}</option>)}
-            </select>}
-            {teams.length > 0 && <select className={"btn" + (as ? " is-selected" : "")} aria-label="Post as" value={as} onChange={e => setAs(e.target.value)}>
-              <option value="">{nick || user}</option>
-              {teams.map(t => <option key={t}>{t}</option>)}
-            </select>}
-          </>}
-        />
+        <div className="box-row"><button type="button" className="write" aria-haspopup="dialog" onClick={() => setWriting(true)}>Write a post</button>{picker}</div>
       ) : <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p>{picker}</div>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
@@ -146,6 +131,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
           }} ask={what => setAsking({ what, post: p })} />)}
       {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
 
+      {writing && <PostForm user={user!} nick={nick} programs={programs} teams={teams} onSend={send} onClose={() => setWriting(false)} />}
       {asking && (
         <Ask
           what={asking.what} thing="post" by={asking.post.byNick || asking.post.by} onClose={() => setAsking(undefined)}

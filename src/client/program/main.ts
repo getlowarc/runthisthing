@@ -138,7 +138,13 @@ function drawTop(p: any, me: Me, tab: string) {
     if (!me.name) return void (location.href = "/account");
     return !tell((await call(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
   };
-  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
+  const onPost = async () => {
+    const { askPost, postTeams } = await here(import("../news/PostForm.tsx")), url = address(id, "Run");
+    const programs = (me.programs ?? []).map((o: any) => ({ ...o, url: address(o.id, "Run") }));
+    if (!programs.some((o: any) => o.id === id)) programs.unshift({ id, name: p.name, by: p.by, byNick: p.byNick, img: p.img, url });
+    askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()) }, url, () => tell("Posted."));
+  };
+  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
   let forking = -1;
   const forkIt = async () => {
     if (forking === turn()) return; // a double click would make two

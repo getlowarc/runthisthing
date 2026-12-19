@@ -5,7 +5,7 @@ const icons = { Run: "player-play", Code: "code", Docs: "book", Discussion: "mes
 export type Tab = keyof typeof icons;
 type About = {
   by: string; byNick?: string; from?: { name: string; to: string }; tabs: Tab[]; to: (tab: Tab) => string; counts: Partial<Record<Tab, number>>; likes: number; liked: number;
-  canSave: boolean; isOwner?: boolean; canSuggest?: boolean; onLike: (on: boolean) => Promise<unknown>;
+  canSave: boolean; isOwner?: boolean; canSuggest?: boolean; onLike: (on: boolean) => Promise<unknown>; onPost: () => unknown;
 };
 
 export const tabList = (tabs: Tab[], to: (tab: Tab) => string, counts: Partial<Record<Tab, number>> = {}) => `<nav class="tabs program-tabs" aria-label="Program">
@@ -14,7 +14,10 @@ export const tabList = (tabs: Tab[], to: (tab: Tab) => string, counts: Partial<R
 
 export function programTop(selected: Tab | undefined, name: string, about: About) {
   const { by, byNick, from, counts, canSave, isOwner, canSuggest } = about;
-  const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
+  const copy = (word: string, more = "") => `<button class="btn copy ${more}"><span>${icon("share")}<span>${word}</span></span></button>`;
+  const post = (more = "") => `<button class="btn post-it ${more}"><span>${icon("news")}Post</span></button>`;
+  // you can only post programs you're a developer on, so for the rest Share just copies the link
+  const share = canSave ? `<details class="more share"><summary class="btn"><span>${icon("share")}Share</span></summary><div>${copy("Copy link")}${post()}</div></details>` : copy("Share");
   const forkCount = counts.Forks || "";
   const send = `<span>${icon("git-pull-request")}Suggest changes</span>`;
   $("top").innerHTML = `
@@ -34,8 +37,8 @@ export function programTop(selected: Tab | undefined, name: string, about: About
         <div>
           <button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
           ${canSuggest ? `<button class="btn when-small suggest">${send}</button>` : ""}
-          ${share.replace("share", "when-small share")}
-          ${isOwner ? `<button class="btn" id="rename"><span>Rename</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : canSave ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}
+          ${canSave ? copy("Copy link", "when-small") + post("when-small") : copy("Share", "when-small")}
+          ${isOwner ? `<button class="btn" id="rename"><span>${icon("pencil")}Rename</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : canSave ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}
         </div>
       </details>
     </div>
@@ -61,13 +64,19 @@ export function programTop(selected: Tab | undefined, name: string, about: About
     if (!await about.onLike(on)) setLike(!on);
     waiting = false;
   };
-  for (const b of document.querySelectorAll<HTMLElement>(".share")) b.onclick = async () => {
+  for (const b of document.querySelectorAll<HTMLElement>("#top .copy")) b.onclick = async () => {
+    const label = b.querySelector("span span")!, was = label.textContent;
+    if (was === "Copied") return;
     await navigator.clipboard.writeText(location.href);
-    b.querySelector("span span")!.textContent = "Copied";
-    setTimeout(() => b.querySelector("span span")!.textContent = "Share", 2000);
+    label.textContent = "Copied";
+    setTimeout(() => label.textContent = was, 2000);
+  };
+  for (const b of document.querySelectorAll<HTMLElement>("#top .post-it")) b.onclick = () => {
+    b.closest("details")!.open = false;
+    void about.onPost();
   };
 }
-addEventListener("click", e => { const more = $("more-do"); if (more && !more.contains(e.target)) more.open = false; });
+addEventListener("click", e => { for (const more of document.querySelectorAll<HTMLDetailsElement>("#top .more[open]")) if (!more.contains(e.target as Node)) more.open = false; });
 
 /** Docs only shows up when there are some, even ones that aren't saved yet */
 export const docsTab = (paths: Iterable<string>) => {
