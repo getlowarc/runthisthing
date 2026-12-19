@@ -115,9 +115,11 @@ def start(home, main, page):
         if page.pygame: fix_pygame(page)
         with open(path, "rb") as file: code = file.read()
         exec(build(code, path), program.__dict__)
+        if page.finish: page.finish()
     except SystemExit as e:
         if e.code is not None and not isinstance(e.code, int): print(e.code, file=sys.stderr)
     except BaseException as e:
+        if type(e).__name__ == "Terminator" or "The window is closed." in str(e): return # only turtle says these
         lines = "".join(traceback.TracebackException.from_exception(e).format_exception_only()).strip().split("\n")
         text = lines[-1] if isinstance(e, SyntaxError) else lines[0] if isinstance(e, ImportError) else "\n".join(lines)
         at = [(f.filename, f.lineno) for f in traceback.extract_tb(e.__traceback__)]
@@ -150,22 +152,32 @@ const runPy = async (main, list) => {
   };
 
   if (!("Suspending" in WebAssembly)) return void (note.textContent = "Python needs a newer browser. Update yours, then try again.");
-  let py;
+  let py, turtle;
   try {
     py = await loadPyodide({ indexURL: from, stdout: say("log"), stderr: say("warn") });
     for (const [path, text] of list) {
       py.FS.mkdirTree(`${home}/${path}`.replace(/\/[^/]*$/, ""));
       py.FS.writeFile(`${home}/${path}`, text);
     }
-    for (const [path, text] of list) if (/\.py$/i.test(path)) await py.loadPackagesFromImports(text, { messageCallback() {}, errorCallback: say("warn") });
+    const { find_imports } = py.pyimport("pyodide.code"), imports = new Set();
+    for (const [path, text] of list) if (/\.py$/i.test(path)) {
+      await py.loadPackagesFromImports(text, { messageCallback() {}, errorCallback: say("warn") });
+      for (const name of find_imports(text)) imports.add(name);
+    }
+    // the one that comes with Python, unless the program has its own
+    if (imports.has("turtle") && !list.some(([path]) => /(^|\/)turtle\.py$/.test(path))) [turtle] = await Promise.all([
+      fetch("https://cdn.jsdelivr.net/gh/python/cpython@v3.14.2/Lib/turtle.py").then(r => { if (!r.ok) throw Error("turtle.py " + r.status); return r.text(); }),
+      new Promise((onload, onerror) => document.head.append(Object.assign(document.createElement("script"), { src: origin + "/turtle.js?start", onload, onerror }))),
+    ]);
   } catch (e) {
     note.textContent = "Couldn't load Python. Check your internet, then try again.";
     return void (window.loadPyodide && console.error(e));
   }
 
   const pygame = "pygame-ce" in py.loadedPackages;
+  const canvas = document.createElement("canvas");
+  if (turtle) document.body.prepend(canvas);
   if (pygame) {
-    const canvas = document.createElement("canvas");
     canvas.id = "canvas"; // pygame looks for it by this name
     canvas.width = canvas.height = 400;
     document.body.prepend(canvas);
@@ -181,8 +193,10 @@ const runPy = async (main, list) => {
   turns.port1.onmessage = () => waiting.shift()();
   addEventListener("message", e => { if (e.source === parent && e.data?.type === "answer") asked.shift()?.(String(e.data.text)); });
   let began = 0;
-  await py.runPython(before, { globals: py.toPy({}) }).callPromising(home, main, {
+  const load = code => py.runPython(code, { globals: py.toPy({}) });
+  const site = {
     pygame,
+    finish: false,
     frame: () => new Promise(requestAnimationFrame),
     turn: () => new Promise(done => { waiting.push(done); turns.port2.postMessage(0); }),
     ask: text => new Promise(done => { flush(); asked.push(done); parent.postMessage({ type: "ask", text }, "*"); }),
@@ -192,5 +206,7 @@ const runPy = async (main, list) => {
       return now - began > 5000;
     },
     fail(message, file, lineno) { flush(); dispatchEvent(new ErrorEvent("error", { message, filename: file && address(file), lineno: lineno ?? 0 })); },
-  });
+  };
+  if (turtle) site.finish = load(turtleCode)(turtle, turtleWindow(canvas), site);
+  await load(before).callPromising(home, main, site);
 };
