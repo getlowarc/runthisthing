@@ -30,6 +30,7 @@ export { default as terminal } from "@tabler/icons/outline/terminal-2.svg?raw";
 export { default as thumbDown } from "@tabler/icons/outline/thumb-down.svg?raw";
 export { default as thumbUp } from "@tabler/icons/outline/thumb-up.svg?raw";
 export { default as users } from "@tabler/icons/outline/users.svg?raw";
+export { default as photo } from "@tabler/icons/outline/photo.svg?raw";
 export { default as warning } from "@tabler/icons/outline/alert-triangle.svg?raw";
 export { default as x } from "@tabler/icons/outline/x.svg?raw";
 export { default as world } from "@tabler/icons/outline/world.svg?raw";

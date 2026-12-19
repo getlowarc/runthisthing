@@ -18,6 +18,7 @@ export type Saved = {
   canSave: boolean;
   signUp: string;
   open: (id: string) => void;
+  onFiles?: (paths: Iterable<string>) => void;
 };
 export function useSaving(files: Files, start: Saved | undefined, draft: Draft | undefined, picture: () => Promise<string>) {
   const theirs = !!start?.id && !start.canSave;

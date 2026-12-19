@@ -1,12 +1,15 @@
 // File tree, open files, editor and the running program
 import type { EditorView } from "@codemirror/view";
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import * as icons from "../icons.ts";
+import { Menu, type Item } from "../Menu.tsx";
+import { askName } from "../program/manage.ts";
+import { sure } from "../program/parts.ts";
 import { createRunner } from "../runner.ts";
 import { readDraft } from "./draft.ts";
 import { Editor, type States } from "./Editor.tsx";
 import "./editor.css";
-import { add, isFolder, isIn, mainOf, move, movePath, nameOf, remove, setMain, type Files } from "./files.ts";
+import { add, isFolder, isIn, isPage, mainOf, move, movePath, nameError, nameOf, parentOf, remove, setMain, type Files } from "./files.ts";
 import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
 import { useSaving, type Saved } from "./saving.tsx";
@@ -56,13 +59,17 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   useEffect(() => {
     const r = runner.current;
     r?.load({ name, by: saved?.by, owner: saved?.owner, files, thumb: still.current });
-    if (!r?.running) return;
+    if (!r?.running || look) return;
     const timer = setTimeout(() => r.running && r.run(false), 1000);
     return () => clearTimeout(timer);
   }, [files]);
 
+  useEffect(() => saved?.onFiles?.(files.keys()), [files]);
+
+  const look = active && /\.(md|svg)$/i.exec(active)?.[1]!.toLowerCase(); // these show up next to the editor
   const run = () => {
     setPane("program");
+    if (look) return setShown(true);
     if (runner.current) return runner.current.run(false);
     runNext.current = true;
     setShown(true);
@@ -104,6 +111,32 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
     for (const p of [...states.current.keys()]) if (gone(p)) states.current.delete(p);
   };
 
+  const [menu, setMenu] = useState<{ path: string; x: number; y: number }>();
+  const menuFor = (path: string): Item[] => [
+    ["Close", () => closeTab(path)],
+    ...(tabs.length > 1 ? [["Close others", () => { setTabs([path]); setActive(path); }]] satisfies Item[] : []),
+    ...(isPage(path) && path !== mainOf(files) ? [["Set as main file", () => setFiles(old => setMain(old, path))]] satisfies Item[] : []),
+    ["Rename", async () => {
+      const folder = parentOf(path), name = await askName("Rename " + nameOf(path), nameOf(path), name => nameError(files, folder, name, path));
+      if (name && folder + name !== path) onMove(path, folder + name);
+    }],
+    ["Delete", async () => await sure(`Delete ${nameOf(path)}? You can't undo this.`, "Delete") && onDelete([path])],
+  ];
+  // iPhones don't have a right click, so holding a finger down does it. The browser cancels it if you scroll
+  const held = useRef(false), timer = useRef(0);
+  const letGo = () => clearTimeout(timer.current);
+  const hold = (path: string, x: number, y: number) => {
+    letGo();
+    held.current = false;
+    timer.current = window.setTimeout(() => { held.current = true; setMenu({ path, x, y }); }, 500);
+  };
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => { // keeps the open one in view, also when there's less room
+    const watch = new ResizeObserver(() => list.current?.querySelector(".is-active")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    watch.observe(list.current!);
+    return () => watch.disconnect();
+  }, [active, tabs.length]);
+
   return (
     <div className="code-screen" data-pane={pane} data-files={filesShown} style={{ "--files": sizes.files + "px", "--program": sizes.program + "px" }}>
       <FileTree files={files} active={active} onOpen={openFile} onAdd={onAdd} onMove={onMove} onDelete={onDelete} onMain={path => setFiles(old => setMain(old, path))} />
@@ -112,14 +145,26 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
       <div className="work">
         <div className="open-files">
           <Toggle what="files" svg={icons.files} shown={phone ? pane === "files" : filesShown} onClick={toggleFiles} />
-          <div className="open-list">
+          <div className="open-list" ref={list}>
             {tabs.map(path => (
-              <div key={path} className={"open-file" + (path === active ? " is-active" : "")} title={path} onAuxClick={e => e.button === 1 && closeTab(path)}>
-                <button aria-current={path === active || undefined} onClick={() => openFile(path)}><FileIcon path={path} />{nameOf(path)}</button>
+              <div
+                key={path} className={"open-file" + (path === active ? " is-active" : "")} title={path} onAuxClick={e => e.button === 1 && closeTab(path)}
+                onContextMenu={e => {
+                  e.preventDefault();
+                  const at = e.currentTarget.getBoundingClientRect(); // the keyboard's menu key has no mouse position
+                  setMenu({ path, x: e.button === 2 ? e.clientX : at.left, y: e.button === 2 ? e.clientY : at.bottom });
+                }}
+                onPointerDown={e => e.pointerType === "touch" && hold(path, e.clientX, e.clientY)} onPointerUp={letGo} onPointerCancel={letGo}
+                onClickCapture={e => { if (held.current) e.stopPropagation(); held.current = false; }}
+              >
+                <button aria-label={nameOf(path)} aria-current={path === active || undefined} onClick={() => openFile(path)}>
+                  <FileIcon path={path} /><span className="tab-name"><span>{nameOf(path).slice(0, nameOf(path).length - extOf(path).length)}</span><span>{extOf(path)}</span></span>
+                </button>
                 <button aria-label={"Close " + nameOf(path)} onClick={() => closeTab(path)}><Icon svg={icons.x} /></button>
               </div>
             ))}
           </div>
+          {menu && <Menu x={menu.x} y={menu.y} items={menuFor(menu.path)} onClose={() => setMenu(undefined)} />}
           {saving.button}
           <Toggle what="program" svg={icons.program} shown={phone ? pane === "program" : shown} onClick={toggleProgram} />
         </div>
@@ -130,10 +175,36 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
       </div>
 
       {shown && <Split label="Resize program" size={sizes.program} flip onSize={program => setSizes(s => ({ ...s, program }))} />}
-      {shown && <section ref={box} />}
+      {shown && <section ref={box} hidden={!!look} />}
+      {shown && look === "md" && <Doc files={files} path={active!} onOpen={openFile} />}
+      {shown && look === "svg" && <Picture key={active} name={nameOf(active!)} text={files.get(active!) ?? ""} />}
     </div>
   );
 }
+
+/** What an .md file looks like, next to the editor */
+function Doc({ files, path, onOpen }: { files: Files; path: string; onOpen: (path: string) => void }) {
+  const [docs, setDocs] = useState<typeof import("../docs.ts")>();
+  useEffect(() => void import("../docs.ts").then(setDocs), []);
+  const text = useDeferredValue(files.get(path) ?? "");
+  const html = useMemo(() => docs?.renderDoc(text, path, docs.listDocs(files.keys()), "#") ?? "", [docs, text, path]);
+  const onClick = (e: MouseEvent) => {
+    const to = (e.target as Element).closest("a")?.getAttribute("href");
+    if (!to?.startsWith("#")) return;
+    e.preventDefault();
+    onOpen(decodeURIComponent(to.slice(1)));
+  };
+  return <article className="doc preview" tabIndex={0} aria-label={nameOf(path)} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** As a picture it can't run code or load anything */
+function Picture({ name, text }: { name: string; text: string }) {
+  const src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(useDeferredValue(text));
+  const [bad, setBad] = useState("");
+  return <div className="preview picture">{bad === src ? <p>This picture has a mistake in it.</p> : <img src={src} alt={name} onError={() => setBad(src)} />}</div>;
+}
+
+const extOf = (path: string) => /.(\.[^.]+)$/.exec(nameOf(path))?.[1] ?? "";
 
 const Toggle = ({ what, svg, shown, onClick }: { what: string; svg: string; shown: boolean; onClick: () => void }) => (
   <button className={"btn btn-icon toggle" + (shown ? " is-selected" : "")} aria-pressed={shown} aria-label={"Show " + what} title={(shown ? "Hide " : "Show ") + what} onClick={onClick}>
