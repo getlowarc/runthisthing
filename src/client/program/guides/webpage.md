@@ -253,4 +253,4 @@ Programs can't load things from most other sites. The console tells you when som
 
 ## Finding problems
 
-`console.log` shows things in the console, under your program. Errors go there too, with the file and the line.
+`console.log` shows things in the console, under your program. Errors go there too, with the file and the line. A loop that never ends won't freeze the page: press Stop to end it. In Safari and on phones, it stops after about 5 seconds.

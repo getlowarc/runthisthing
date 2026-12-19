@@ -5,22 +5,41 @@ const spy = () => {
   delete window.RTCPeerConnection;
   delete window.webkitRTCPeerConnection;
   const send = data => parent.postMessage(data, "*");
+  const { setTimeout: later } = window, clock = performance;
+  /* only the newest lines stay in the console, so a loop that prints nonstop skips the ones nobody would see */
+  let said = 0, rest = [];
+  const sendRest = () => { rest.forEach(send); rest = []; };
   const text = a => {
     try { return typeof a === "string" ? a : a instanceof Error ? String(a) : JSON.stringify(a) ?? String(a); }
     catch { return String(a); }
   };
-  const say = (type, ...a) => send({ type, text: a.map(text).join(" ") });
+  const say = (type, ...a) => {
+    if (!said++) later(() => { sendRest(); said = 0; });
+    const line = { type, text: a.map(text).join(" ") };
+    if (said < 1000) return send(line);
+    rest.push(line);
+    if (rest.length > 200) rest.shift();
+  };
   for (const type of ["log", "info", "warn", "error"]) {
     const old = console[type];
     console[type] = (...a) => { old(...a); say(type, ...a); };
   }
+  /* index.html makes loops ask this in browsers where one that never ends would freeze all of RunThisThing */
+  let count = 0, began = 0;
+  window.$slow = () => {
+    if (++count < 1000) return;
+    const now = clock.now();
+    if (!began) { began = now; later(() => began = 0); }
+    if (now - began > 5000) return true; /* count stays, so catching the error doesn't keep it going */
+    count = 0;
+  };
   const blocked = new Set();
   addEventListener("securitypolicyviolation", e => {
     if (!blocked.has(e.blockedURI)) send({ type: "blocked", text: e.blockedURI });
     blocked.add(e.blockedURI);
   });
   addEventListener("error", ({ target: t, message, filename, lineno, error }) => t === window
-    ? (([file, line]) => send({ type: "error", text: message, file, line }))(window.lineOf?.(filename, lineno, error) ?? [filename, lineno])
+    ? (([file, line]) => (sendRest(), send({ type: "error", text: message, file, line })))(window.lineOf?.(filename, lineno, error) ?? [filename, lineno])
     : setTimeout(() => {
       const from = t.getAttribute("src") ?? t.getAttribute("href");
       if (from ? !blocked.has(t.src || t.href) : !blocked.size) say("error", "Couldn't load " + (from ?? "an import"));

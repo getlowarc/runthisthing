@@ -30,6 +30,11 @@
     }
   };
 
+  // Safari and phones run programs in the same process as RunThisThing, so a loop that never ends freezes both
+  const freezes = /^Apple/.test(navigator.vendor) || /Android/.test(navigator.userAgent), hasLoop = /\b(for|while|do)\b/;
+  const load = src => new Promise((done, no) => document.head.append(Object.assign(document.createElement("script"), { src, onload: done, onerror: no })));
+  const checkPage = html => html.replace(/(<script\b(?![^>]*\ssrc\s*=)[^>]*>)([^]*?)(?=<\/script)/gi, (_, tag, code) => tag + (/\stype\s*=/i.test(tag) && !/javascript|module/i.test(tag) ? code : checkLoops(code, jsParser)));
+
   const start = async () => {
     let plain = false; // some browsers and settings don't allow service workers here
     try {
@@ -42,10 +47,14 @@
     addEventListener("message", async e => {
       if (e.source !== parent || !isSite(e.origin)) return; // or any site could run code as this person
       const main = e.data.main ?? "index.html", page = pageFor(main, e.data.files);
+      const texts = e.data.files.filter(([path]) => /\.(html|m?js|ts)$/i.test(path)).map(([, text]) => text);
+      // without them it still runs, it just can't stop a loop
+      const check = !page && freezes && texts.some(text => hasLoop.test(text)) && await Promise.all([load("/pjs-lib.js?start"), load("/pjs.js?start")]).then(() => true, () => false);
       if (plain) {
         const ts = /data:text\/typescript;charset=utf-8,([^"']*)/g, html = page ?? e.data.html;
         const js = await Promise.all([...html.matchAll(ts)].map(([, code]) => toJs(decodeURIComponent(code))));
         e.data.html = html.replace(ts, () => "data:text/javascript;charset=utf-8," + encodeURIComponent(js.shift() ?? "").replaceAll("'", "%27"));
+        if (check) e.data.html = checkPage(e.data.html).replace(/(data:text\/javascript;charset=utf-8,)([^"']*)/g, (_, type, code) => type + encodeURIComponent(checkLoops(decodeURIComponent(code), jsParser)).replaceAll("'", "%27"));
       }
       if (plain) return location.replace(URL.createObjectURL(new Blob([withSpy(e.data.html)], { type: "text/html; charset=utf-8" })));
       if (e.data.owner) await newOwner(String(e.data.owner));
@@ -64,6 +73,10 @@
           aliases.add(other);
         }
       }));
+      if (check) for (const [path, text] of files) {
+        if (/\.html$/i.test(path)) files.set(path, checkPage(text));
+        else if (/\.(m?js|ts)$/i.test(path)) files.set(path, checkLoops(text, jsParser));
+      }
       const old = (await cache.keys()).filter(r => !files.has(new URL(r.url).pathname) && new URL(r.url).pathname.startsWith(base));
       await Promise.all([
         ...old.map(r => cache.delete(r)),
