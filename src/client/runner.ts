@@ -169,7 +169,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     next?.remove();
     next = document.createElement("iframe");
     next.className = "is-next";
-    next.setAttribute("sandbox", "allow-scripts allow-same-origin"); // the same as itself, not us. Saving things needs it
+    next.setAttribute("sandbox", "allow-scripts allow-same-origin allow-pointer-lock"); // the same as itself, not us. Saving things needs it
     next.title = program.name;
     next.src = addressOf(program.name, program.by, domain) + "?start";
     const now = waiting = next;

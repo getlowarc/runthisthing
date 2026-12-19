@@ -837,7 +837,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .account-error { font-weight: 600; }
 .account-error:empty { display: none; }
 /* settings: groups of rows. Each row says what it is and what it's set to, and its form opens under it */
-.settings-group { max-width: 640px; margin: 0 0 28px; border: 1px solid var(--press); border-radius: 8px; }
+.settings > .page-top { max-width: 642px; margin-inline: auto; }
+.settings-group { max-width: 640px; margin: 0 auto 28px; border: 1px solid var(--press); border-radius: 8px; }
 .settings-group[hidden] { display: none; }
 .settings-group > h2 { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--press); font-size: 16px; }
 .settings-group.is-danger { border-color: var(--danger-fill); }
