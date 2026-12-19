@@ -86,6 +86,25 @@ while True:
 - Every game uses pygame's own font, even if you ask for another one like Arial.
 - For pictures, add an `.svg` file and load it with `pygame.image.load("player.svg")`. Files like `.png` and `.mp3` don't work yet.
 
+## Drawing with turtle
+
+Turtle works too. It's an easy way to start drawing:
+
+```python
+import turtle
+
+turtle.speed(5)
+turtle.color("green", "gold")
+turtle.begin_fill()
+for i in range(5):
+    turtle.forward(150)
+    turtle.right(144)
+turtle.end_fill()
+turtle.done()
+```
+
+The window is 600 by 600. Change it with `turtle.setup(800, 500)`. Picture files like `.gif` don't work in it yet.
+
 ## What comes with it
 
 Almost everything that normally comes with Python works, like `random`, `math`, `time`, `datetime`, `json`, `re`, `collections`, `itertools`, `dataclasses` and `sqlite3`.
@@ -98,6 +117,6 @@ Errors go in the console, with the file and the line. A loop that never ends won
 
 ## What doesn't work yet
 
-- `turtle` and `tkinter`. Use `pygame` to draw.
+- `tkinter`. Use `pygame` or `turtle` to draw.
 - `threading`, `subprocess` and anything else that starts another program.
 - Packages that need to open other websites, like `requests`.
