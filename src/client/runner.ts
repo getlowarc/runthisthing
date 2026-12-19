@@ -171,7 +171,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     note.hidden = true;
     if (!mainOf(program.files)) {
       stop();
-      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML, PJS or Python file's menu." : "");
+      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML, PJS, Python or SQL file's menu." : "");
       note.hidden = false;
       return;
     }

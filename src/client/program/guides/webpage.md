@@ -224,6 +224,23 @@ fetch("data.json")
 
 Use `file.text()` for anything that isn't JSON.
 
+## Using SQL
+
+SQLite is a small database that can run on your page. You can keep your SQL in its own file:
+
+```js
+import start from "https://cdn.jsdelivr.net/npm/@sqlite.org/sqlite-wasm@3.55.0-build1/dist/index.mjs";
+
+const sqlite = await start();
+const db = new sqlite.oo1.DB();
+db.exec(await (await fetch("pets.sql")).text());
+
+const pets = db.selectObjects("SELECT name, age FROM pets WHERE age > ?", [3]);
+console.log(pets);
+```
+
+The script needs `type="module"`. The database starts empty every time.
+
 ## Libraries
 
 You can use code from jsDelivr, unpkg, cdnjs and a few other sites like them:
