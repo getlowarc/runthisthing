@@ -115,5 +115,9 @@ const pjsPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></
 const isPy = path => /\.py$/i.test(path);
 const pyPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script><script src="${origin}/py.js?start"></script><body><script>document.currentScript.remove(); runPy(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
+// and for a .sql file
+const isSql = path => /\.sql$/i.test(path);
+const sqlPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>body { font: 16px system-ui, sans-serif; margin: 16px; } table { border-collapse: collapse; margin: 0 0 16px; } th, td { border: 1px solid #bbb; padding: 4px 10px; text-align: left; white-space: pre-wrap; } th { background: #eee; } .number { text-align: right; } .none { color: #666; }</style><script src="${origin}/sql.js?start"></script><body><script>document.currentScript.remove(); runSql(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+
 /** The page around a main file that isn't one */
-const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : undefined;
+const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : undefined;

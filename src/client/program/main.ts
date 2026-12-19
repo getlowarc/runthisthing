@@ -89,6 +89,7 @@ const kinds: Record<string, { name: string; kind?: string; files: Record<string,
   webpage: { name: "Webpage", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
   pjs: { name: "PJS", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
   python: { name: "Python", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
+  sql: { name: "SQL", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
 };
 screens.set("new", async box => () => {
   box.className = "cards";

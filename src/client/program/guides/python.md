@@ -105,6 +105,22 @@ turtle.done()
 
 The window is 600 by 600. Change it with `turtle.setup(800, 500)`. Picture files like `.gif` don't work in it.
 
+## Using SQL
+
+Python comes with SQLite, a small database. You can keep your SQL in its own file:
+
+```python
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript(open("pets.sql").read())
+
+for name, age in db.execute("SELECT name, age FROM pets WHERE age > ?", [3]):
+    print(name, age)
+```
+
+The database starts empty every time.
+
 ## What comes with it
 
 Almost everything that normally comes with Python works, like `random`, `math`, `time`, `datetime`, `json`, `re`, `collections`, `itertools`, `dataclasses` and `sqlite3`.

@@ -4,6 +4,7 @@ export { default as circleX } from "@tabler/icons/outline/circle-x.svg?raw";
 export { default as collapse } from "@tabler/icons/outline/copy-minus.svg?raw";
 export { default as comment } from "@tabler/icons/outline/message-circle.svg?raw";
 export { default as css } from "@tabler/icons/outline/file-type-css.svg?raw";
+export { default as database } from "@tabler/icons/outline/database.svg?raw";
 export { default as dots } from "@tabler/icons/outline/dots.svg?raw";
 export { default as eye } from "@tabler/icons/outline/eye.svg?raw";
 export { default as file } from "@tabler/icons/outline/file.svg?raw";

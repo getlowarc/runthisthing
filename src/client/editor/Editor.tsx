@@ -6,6 +6,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
+import { sql, SQLite } from "@codemirror/lang-sql";
 import { indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -23,7 +24,7 @@ type Props = {
   onRun: () => void;
 };
 
-const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["ts", () => javascript({ typescript: true })], ["pjs", javascript], ["py", () => [python(), indentUnit.of("    ")]], ["json", json], ["md", markdown]]);
+const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["ts", () => javascript({ typescript: true })], ["pjs", javascript], ["py", () => [python(), indentUnit.of("    ")]], ["sql", () => sql({ dialect: SQLite })], ["json", json], ["md", markdown]]);
 export const languageFor = (path: string) => languages.get(path.split(".").pop()!.toLowerCase())?.() ?? [];
 const language = new Compartment();
 

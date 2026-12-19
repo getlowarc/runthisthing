@@ -19,7 +19,7 @@ const programs: Plugin = {
   name: "programs",
   configureServer: server => void server.middlewares.use((req, res, next) => {
     if (!/\.localhost(:\d+)?$/.test(req.headers.host ?? "")) return next();
-    const file = /^\/(sw|spy|pjs|pjs-lib|py|turtle)\.js(?=$|\?)/.exec(req.url ?? "")?.[0] ?? "/index.html";
+    const file = /^\/(sw|spy|pjs|pjs-lib|py|turtle|sql)\.js(?=$|\?)/.exec(req.url ?? "")?.[0] ?? "/index.html";
     for (const [, name, value] of readFileSync("sandbox/_headers", "utf8").matchAll(/^  ([\w-]+): (.+)$/gm)) res.setHeader(name!, value!);
     res.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : "text/html");
     res.end(readFileSync("sandbox" + file));
