@@ -6,8 +6,29 @@
 <script>
   const local = location.hostname.endsWith(".localhost");
   const isSite = origin => origin === "https://runthisthing.com" || local && /^http:\/\/localhost:\d+$/.test(origin);
-  const types = { html: "text/html", css: "text/css", js: "text/javascript", mjs: "text/javascript", json: "application/json", svg: "image/svg+xml" };
+  const types = { html: "text/html", css: "text/css", js: "text/javascript", ts: "text/javascript", mjs: "text/javascript", json: "application/json", svg: "image/svg+xml" };
   const base = location.pathname.replace(/\/?$/, "/");
+
+  const error = (text, file, line) => parent.postMessage({ type: "error", text, file, line }, "*");
+  let sucrase;
+  /** Takes the types out of TypeScript, and every line stays where it was. Nothing if it can't */
+  const toJs = async (code, file) => {
+    try { sucrase ??= await import("https://esm.sh/sucrase@3.35.1/es2022/sucrase.bundle.mjs"); }
+    catch {
+      if (sucrase !== null) error("Couldn't load TypeScript. Check your internet, then press Restart.");
+      return void (sucrase = null);
+    }
+    if (!sucrase) return;
+    try {
+      const js = sucrase.transform(code, { transforms: ["typescript"], disableESTransforms: true }).code, after = js.split("\n");
+      // it deletes these without saying so. Ones in comments are still there after
+      const lost = code.split("\n").findIndex((line, i) => /^\s*(export\s+)?(namespace|module)\s+[\w.]+\s*(\{|$)/.test(line) && !/\b(namespace|module)\b/.test(after[i]));
+      if (lost < 0) return js;
+      error("namespace doesn't work here. Put that code in its own file and import it.", file, lost + 1);
+    } catch (e) {
+      error("SyntaxError: " + e.message.replace(/ \(\d+:\d+\)$/, ""), file, e.loc?.line);
+    }
+  };
 
   const start = async () => {
     let plain = false; // some browsers and settings don't allow service workers here
@@ -21,16 +42,32 @@
     addEventListener("message", async e => {
       if (e.source !== parent || !isSite(e.origin)) return; // or any site could run code as this person
       const main = e.data.main ?? "index.html", page = pageFor(main, e.data.files);
-      if (plain) return location.replace(URL.createObjectURL(new Blob([withSpy(page ?? e.data.html)], { type: "text/html; charset=utf-8" })));
+      if (plain) {
+        const ts = /data:text\/typescript;charset=utf-8,([^"']*)/g, html = page ?? e.data.html;
+        const js = await Promise.all([...html.matchAll(ts)].map(([, code]) => toJs(decodeURIComponent(code))));
+        e.data.html = html.replace(ts, () => "data:text/javascript;charset=utf-8," + encodeURIComponent(js.shift() ?? "").replaceAll("'", "%27"));
+      }
+      if (plain) return location.replace(URL.createObjectURL(new Blob([withSpy(e.data.html)], { type: "text/html; charset=utf-8" })));
       if (e.data.owner) await newOwner(String(e.data.owner));
       // ponytail: the same program open in two tabs shares these, so the last one to start wins
       const cache = await caches.open("files");
       const at = path => base + path.split("/").map(encodeURIComponent).join("/");
-      const files = new Map(e.data.files.map(([path, text]) => [at(path), text])), made = page && at(main);
+      const aliases = new Set(), files = new Map(e.data.files.map(([path, text]) => [at(path), text])), made = page && at(main);
+      if (!page) await Promise.all(e.data.files.filter(([path]) => /\.ts$/i.test(path)).map(async ([path, text]) => {
+        const js = await toJs(text, location.origin + at(path)), name = at(path.slice(0, -3));
+        if (js === undefined) return files.delete(at(path));
+        files.set(at(path), js);
+        // "./cat" and "./cat.js" both mean cat.ts too. These pass it along, so it still only runs once
+        for (const other of [name, name + ".js"]) if (!files.has(other)) {
+          const from = JSON.stringify(location.origin + at(path));
+          files.set(other, `export * from ${from};` + (/^\s*export\s+default\b|\bas\s+default\b/m.test(js) ? `export { default } from ${from};` : ""));
+          aliases.add(other);
+        }
+      }));
       const old = (await cache.keys()).filter(r => !files.has(new URL(r.url).pathname) && new URL(r.url).pathname.startsWith(base));
       await Promise.all([
         ...old.map(r => cache.delete(r)),
-        ...[...files].map(([path, text]) => cache.put(path, new Response(path === made ? page : text, { headers: { "content-type": (types[path === made ? "html" : path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
+        ...[...files].map(([path, text]) => cache.put(path, new Response(path === made ? page : text, { headers: { "content-type": (types[path === made ? "html" : aliases.has(path) ? "js" : path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
       ]);
       location.replace(base + (main === "index.html" ? "" : main.split("/").map(encodeURIComponent).join("/")));
     }, { once: true });
