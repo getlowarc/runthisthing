@@ -2,7 +2,7 @@
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, Card, PersonLink, Picture, type CardInfo } from "../Card.tsx";
+import { Avatar, PersonLink, Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
 import { Ask, Text, Votes } from "../comments/parts.tsx";
@@ -118,10 +118,10 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   );
 
   return (
-    <div className="discussion">
+    <div className="discussion feed">
       {plain ? null : user ? (
         <CommentBox
-          label="Write a post" button="Post" side={picker} onSend={send} above={program && <Card {...program} kind="post-card" />}
+          label="Write a post" button="Post" side={picker} onSend={send} above={program && <Thumb {...program} />}
           tools={<>
             {programs.length > 0 && <select className={"btn" + (program ? " is-selected" : "")} aria-label="Add a program" value={picked} onChange={e => setPicked(e.target.value)}>
               <option value="">{program ? "No program" : "Add a program"}</option>
@@ -157,6 +157,11 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
 }
 
 const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || hash !== "" && p.linked === hash || !!p.comments?.some(c => hash === "#comment-" + c.id);
+
+/** The whole thumbnail, whatever shape it is. It opens the program */
+const Thumb = ({ name, by, byNick, img, type, url }: CardInfo) => (
+  <a className="post-pic" href={url} target="_blank" title={`${name} by ${byNick || by}`} aria-label={name}><Picture img={img} type={type} kind="post-thumb" /></a>
+);
 
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
 
@@ -265,7 +270,7 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
 
   const known = p.from || mine || !user ? "" : status(bond);
   return (
-    <article ref={box} id={"post-" + p.id} className={"comment" + (target ? " is-target" : "")} aria-label={"Post by " + shown}>
+    <article ref={box} id={"post-" + p.id} className={"comment post" + (target ? " is-target" : "")} aria-label={"Post by " + shown}>
       <Avatar name={shown} img={p.img} who={p.by} />
       <div className="comment-body">
         <div className="comment-top">
@@ -280,7 +285,7 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
           {p.from && <span className="badge">official</span>}
           <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
         </div>
-        {p.program && <Card {...p.program} kind="post-card" />}
+        {p.program && <Thumb {...p.program} />}
         {editing
           ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={() => setEditing(false)} onSend={async text => {
               const problem = text === p.text ? "" : await change({ text, edited: new Date() });

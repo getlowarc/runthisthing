@@ -560,9 +560,19 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
 /* news */
-.post-card { width: min(260px, 100%); margin: 6px 0 8px; }
-.post-card.card { border-radius: 4px 4px 12px 12px; }
-.post-card .card-thumb { border-radius: 4px 4px 0 0; }
+.feed, .page-top:has(+ #feed) { max-width: 600px; margin-inline: auto; }
+.discussion.feed > :is(.comment, .comment-box, .box-row) { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--press); border-radius: 8px; }
+.feed > .is-target { border-color: var(--select); }
+.feed > .is-target::before { content: none; }
+.post { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.discussion.feed > .post { padding-bottom: 6px; }
+.post > .comment-body { display: contents; }
+.post > .comment-body > :not(.comment-top) { grid-column: 1 / -1; }
+.post-pic { display: block; margin: 0 -16px; background: var(--card); }
+.post-thumb { display: block; width: 100%; max-height: 640px; aspect-ratio: auto 1; object-fit: contain; } /* square until it loads */
+.post-thumb.card-empty { display: grid; height: 160px; aspect-ratio: auto; }
+.post-pic:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
+.comment-box .post-pic { width: min(260px, 100%); margin: 0 0 8px; }
 .card-empty .icon-box svg { width: 40%; height: 40%; }
 .activity { padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
 .activity .avatar { width: 24px; height: 24px; margin: 0 6px; font-size: 12px; }
@@ -737,6 +747,10 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .doc-tabs .more > div .btn { max-width: none; }
 .doc { max-width: 760px; line-height: 1.6; overflow-wrap: anywhere; }
 .doc > :first-child { margin-top: 0; }
+/* only code that needs more room than the words gets it */
+.with-parts > .doc { max-width: none; min-width: 0; }
+.with-parts > .doc > * { max-width: 760px; }
+.with-parts > .doc > pre { box-sizing: border-box; width: fit-content; min-width: min(760px, 100%); max-width: 100%; }
 .doc :is(h2, h3, h4, h5, h6) { margin: 1.5em 0 .5em; line-height: 1.3; }
 .doc h2 { font-size: 24px; }
 .doc h3 { font-size: 20px; }
@@ -865,7 +879,6 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .profile-top { padding: 12px; }
   .profile-who .avatar { width: 64px; height: 64px; font-size: 28px; }
   .profile-bio, .profile-stats { margin-top: 8px; }
-  .post-card { width: min(180px, 100%); }
 }
 
 /* notifications */
@@ -911,29 +924,35 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .legal #parents li { margin: 0; padding: 14px 16px; border: 1px solid var(--press); border-radius: 8px; line-height: 1.55; }
 .legal #parents li b { display: block; margin-bottom: 2px; }
 
-.legal-parts summary { margin: 0 0 8px; color: var(--quiet); font-size: 13px; font-weight: 600; }
-.legal-parts ol { margin: 0; padding: 0; list-style: none; }
-.legal-parts a { display: block; padding: 5px 10px; border-left: 2px solid var(--press); color: var(--quiet); font-size: 14px; line-height: 1.4; text-decoration: none; transition: color .15s ease-out, border-color .15s ease-out; }
-.legal-parts a:hover { color: inherit; }
-.legal-parts a[aria-current] { border-color: var(--select); color: inherit; font-weight: 600; }
+/* the list of headings on long pages */
+.parts summary { margin: 0 0 8px; color: var(--quiet); font-size: 13px; font-weight: 600; }
+.parts ol { margin: 0; padding: 0; list-style: none; }
+.parts a { display: block; padding: 5px 10px; border-left: 2px solid var(--press); color: var(--quiet); font-size: 14px; line-height: 1.4; text-decoration: none; transition: color .15s ease-out, border-color .15s ease-out; }
+.parts a:hover { color: inherit; }
+.parts a[aria-current] { border-color: var(--select); color: inherit; font-weight: 600; }
+.parts a.is-under { padding-left: 24px; font-size: 13px; }
 
 /* side by side when there's room, and the list stays put while you scroll */
-.legal-body { display: grid; gap: 0 48px; }
+.with-parts { display: grid; gap: 0 48px; }
 @media (min-width: 1100px) {
-  .legal-body { grid-template-columns: minmax(0, 720px) 220px; }
-  .legal-parts { position: sticky; top: 71px; /* under the header */ grid-column: 2; grid-row: 1; align-self: start; margin-top: 36px; }
-  .legal-parts summary { list-style: none; pointer-events: none; }
-  .legal-parts summary::-webkit-details-marker { display: none; }
+  .with-parts { grid-template-columns: minmax(0, 720px) 220px; }
+  .with-parts:has(> .doc) { grid-template-columns: fit-content(960px) 220px; }
+  .with-parts:has(> .parts[hidden]) { grid-template-columns: minmax(0, 960px); }
+  .parts { position: sticky; top: 71px; /* under the header */ grid-column: 2; grid-row: 1; align-self: start; overflow-y: auto; max-height: calc(100dvh - 87px); margin-top: 36px; scrollbar-width: thin; }
+  .parts:has(+ .doc) { margin-top: 0; }
+  .parts summary { list-style: none; pointer-events: none; }
+  .parts summary::-webkit-details-marker { display: none; }
 }
 /* on smaller screens it's a short list above the text */
 @media (max-width: 1099px) {
-  .legal-parts { margin: 16px 0 0; padding: 0 8px; border: 1px solid var(--press); border-radius: 8px; }
-  .legal-parts summary { margin: 0; padding: 12px 10px; cursor: pointer; }
-  .legal-parts ol { padding-bottom: 8px; }
-  .legal-parts a { padding: 6px 10px; border: 0; }
-  .legal-parts a[aria-current] { font-weight: inherit; }
+  .parts { margin: 16px 0 0; padding: 0 8px; border: 1px solid var(--press); border-radius: 8px; }
+  .parts summary { margin: 0; padding: 12px 10px; cursor: pointer; }
+  .parts ol { padding-bottom: 8px; }
+  .parts a { padding: 6px 10px; border: 0; }
+  .parts:has(+ .doc) { margin: 0 0 16px; }
+  .parts a[aria-current] { font-weight: inherit; }
 }
-@media (prefers-reduced-motion: reduce) { .legal-parts a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .parts a { transition: none; } }
 .side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 16px; font-size: 13px; }
 .side-legal a { color: inherit; }
 
@@ -986,6 +1005,6 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 /* printing the terms gives all of them, without the tabs or the list */
 @media print {
   .legal section[hidden] { display: block !important; content-visibility: visible; margin-bottom: 56px; }
-  .legal-tabs, .legal-parts { display: none !important; }
-  .legal-body { display: block; }
+  .legal-tabs, .parts { display: none !important; }
+  .with-parts { display: block; }
 }
