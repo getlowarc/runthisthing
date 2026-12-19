@@ -87,18 +87,27 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     badge.textContent = n > 99 ? "99+" : `${n}`;
     badge.ariaLabel = `${n} errors`;
   };
+  let coming: HTMLElement[] = [], drawing = 0; // console lines that show up in the next frame
   const sites = new Set<string | undefined>(); // ones with a Request button
-  const clear = () => { lines.replaceChildren(askForm); sites.clear(); setErrors(0); };
+  const clear = () => { coming = []; lines.replaceChildren(askForm); sites.clear(); setErrors(0); };
 
-  const addLine = (kind: string, text: string) => {
+  // all at once, because finding out where it's scrolled to is slow
+  const drawLines = () => {
+    drawing = 0;
     const atEnd = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 10;
+    askForm.before(...coming);
+    coming = [];
+    while (lines.children.length > 201) lines.firstChild!.remove();
+    if (atEnd) lines.scrollTop = lines.scrollHeight;
+  };
+  const addLine = (kind: string, text: string) => {
     const p = document.createElement("p");
     p.className = `is-${kind}`;
     p.innerHTML = signs[kind] ?? "";
     p.append(text);
-    askForm.before(p);
-    if (lines.children.length > 201) lines.firstChild!.remove();
-    if (atEnd) lines.scrollTop = lines.scrollHeight;
+    coming.push(p);
+    if (coming.length > 200) coming.shift();
+    drawing ||= requestAnimationFrame(drawLines);
     if (kind === "error") setErrors(errors + 1);
     return p;
   };

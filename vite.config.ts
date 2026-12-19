@@ -26,10 +26,17 @@ const programs: Plugin = {
   }),
 };
 
+// app.ts opens each page's script through a tiny file. This gets it along with the rest, instead of after them
+const early: Plugin = {
+  name: "early",
+  transformIndexHtml: { order: "post", handler: (_html, { bundle, filename }) => [...readFileSync(filename, "utf8").matchAll(/src="\.\.(\/src\/[^"]+)"/g)].flatMap(([, script]) =>
+    Object.values(bundle ?? {}).filter(c => c.type === "chunk" && c.isDynamicEntry && c.facadeModuleId?.endsWith(script!)).map(c => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: "/" + c.fileName }, injectTo: "head" as const }))) },
+};
+
 export default defineConfig(({ command }) => command === "build" ? {
   root: "pages",
   publicDir: "../public",
-  plugins: [react()],
+  plugins: [react(), early],
   build: { outDir: "../dist", emptyOutDir: true, cssTarget: false, // otherwise it rewrites light-dark(), and the code colors go away
     rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
 } : {

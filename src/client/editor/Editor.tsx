@@ -3,10 +3,6 @@ import { indentWithTab } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { markdown } from "@codemirror/lang-markdown";
-import { python } from "@codemirror/lang-python";
-import { sql, SQLite } from "@codemirror/lang-sql";
 import { indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
@@ -24,8 +20,22 @@ type Props = {
   onRun: () => void;
 };
 
-const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["ts", () => javascript({ typescript: true })], ["pjs", javascript], ["py", () => [python(), indentUnit.of("    ")]], ["sql", () => sql({ dialect: SQLite })], ["json", json], ["md", markdown]]);
-export const languageFor = (path: string) => languages.get(path.split(".").pop()!.toLowerCase())?.() ?? [];
+const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["ts", () => javascript({ typescript: true })], ["pjs", javascript]]);
+// these only download once you open one
+const later = new Map<string, () => Promise<() => Extension>>([
+  ["py", async () => { const { python } = await import("@codemirror/lang-python"); return () => [python(), indentUnit.of("    ")]; }],
+  ["sql", async () => { const { sql, SQLite } = await import("@codemirror/lang-sql"); return () => sql({ dialect: SQLite }); }],
+  ["json", async () => (await import("@codemirror/lang-json")).json],
+  ["md", async () => (await import("@codemirror/lang-markdown")).markdown],
+]);
+const kindOf = (path: string) => path.split(".").pop()!.toLowerCase();
+/** languageFor only has the language once this is done. Without internet the code just has no colors */
+export const loadLanguage = async (path: string) => {
+  const kind = kindOf(path);
+  if (languages.has(kind) || !later.has(kind)) return;
+  try { languages.set(kind, await later.get(kind)!()); } catch {}
+};
+export const languageFor = (path: string) => languages.get(kindOf(path))?.() ?? [];
 const language = new Compartment();
 
 export function Editor(props: Props) {
@@ -61,6 +71,7 @@ export function Editor(props: Props) {
     view.current!.dispatch({
       effects: [language.reconfigure(languageFor(path)), EditorView.scrollIntoView(state.selection.main, { y: "center" })],
     });
+    if (!languages.has(kindOf(path))) void loadLanguage(path).then(() => { if (now.current.path === path) view.current?.dispatch({ effects: language.reconfigure(languageFor(path)) }); });
   }, [path]);
 
   return <div className="editor" ref={box} />;

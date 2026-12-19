@@ -24,7 +24,8 @@ export function pages(db: D1Database, site: string, asset: (path: string) => Pro
   <meta name="description" content="${esc(about)}">
   <link rel="canonical" href="${esc(url)}">
   ${tags.map(([name, value]) => `<meta property="${name}" content="${esc(value!)}">`).join("\n  ")}
-  <meta name="twitter:card" content="summary_large_image">`;
+  <meta name="twitter:card" content="summary_large_image">${req.path.startsWith("/full/") ? "" : `
+  <link rel="preload" href="/api/programs/${p.id}" as="fetch" crossorigin>`}`;
     res.send(html.replace(/<title>.*?<\/title>/, () => head)); // a function, or a $ in a name would mean something
   });
 

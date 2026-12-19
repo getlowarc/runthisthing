@@ -5,6 +5,9 @@ import { saveFollow } from "../people/bond.ts";
 import { loadPosts, openNews } from "./News.tsx";
 import { postTeams } from "./PostForm.tsx";
 
+// index.html asks for this early, but a link to a post doesn't use it. This uses it up, or News would show it later when it's old
+if (/^#(post|comment)-/.test(location.hash)) void fetch("/api/posts?team=&by=&sort=").catch(() => {});
+
 export default async (swap: Swap) => {
   const [me, { posts, error }, { data: invites }, teams] = await Promise.all([getMe(), loadPosts(), api("/programs/invites"), postTeams()]);
   if (Array.isArray(invites)) for (const i of invites) posts.push({

@@ -10,7 +10,9 @@ aren't open yet while we finish testing it.
 
 ## What's there
 
-- **An editor** for HTML, CSS and JavaScript, with files, folders and your program running next to the code.
+- **Four kinds of programs.** Webpages (HTML, CSS, JavaScript and TypeScript), PJS for drawing and
+  animation, Python, and SQL. Python comes with pygame and turtle. Nothing to install.
+- **An editor** with files, folders and your program running next to the code.
 - **Forks and suggestions.** Fork a program, change it, and send your changes back to the original.
 - **Building together.** Add other developers to a program, or make a team.
 - **The community.** Post in News, comment on programs, and follow people.
@@ -22,7 +24,6 @@ Programs run on their own domain, runthisthing.dev, away from the main site and 
 
 - A section for learning to code
 - Comments that show up live
-- Pictures and other files in programs
 - Importing from other people's programs
 
 ## Get involved

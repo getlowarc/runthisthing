@@ -6,7 +6,7 @@ import { unifiedMergeView } from "@codemirror/merge";
 import { classHighlighter } from "@lezer/highlight";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { languageFor } from "../editor/Editor.tsx";
+import { languageFor, loadLanguage } from "../editor/Editor.tsx";
 import "../editor/editor.css";
 import { isFolder, mainKey, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
@@ -36,6 +36,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   const at = `/programs/${program.id}/suggestions/${encodeURIComponent(n)}`;
   const { data: s, error } = await api(at);
   if (error) return box.replaceChildren(make("p", "quiet", error));
+  if (!s.closed) await here(Promise.all(Object.keys({ ...s.files, ...s.base, ...program.files }).map(loadLanguage)));
 
   const by = make("p", "quiet");
   by.append("By ", person(s.by, s.byNick, to.person(s.by)));
