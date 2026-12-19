@@ -2,10 +2,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
+import { isPjs } from "../client/editor/files.ts";
 
 /** A whole piece of code that others can be stored as changes to */
 type Root = { id: number; text: string };
-type Blob = { hash: string; packed: number; data: Buffer; base: number | null; file?: string };
+type Blob = { hash: string; packed: number; data: Buffer; base: number | null; file?: string; type?: string };
 
 // Anything this big goes in R2, the rest is quicker to get from the database
 const big = 10_000;
@@ -42,8 +43,14 @@ export function apply(from: string, parts: ReturnType<typeof changes>) {
   return parts.map(p => typeof p === "string" ? p : a.slice(p[0], p[0] + p[1]).join(end)).join(end);
 }
 
+// quotes inside files have a \ before them, so this only finds the real one. Reading all of it as JSON is slow on big ones
+const typeOf = (code: string) => {
+  const main = /"\.main":("(?:[^"\\]|\\.)*")/.exec(code)?.[1];
+  return main && isPjs(JSON.parse(main)) && code.includes(main + ":") ? "pjs" : undefined;
+};
+
 export function codeBlob(text: string, root?: Root): Blob {
-  const whole = { hash: hash(text), packed: 1, data: pack(text), base: null };
+  const whole = { hash: hash(text), packed: 1, data: pack(text), base: null, type: typeOf(text) };
   if (!root || text.split(end, 300_001).length > 300_000) return whole; // comparing that many lines takes too much memory
   const parts = changes(root.text, text), data = pack(JSON.stringify(parts));
   return data.length < whole.data.length && apply(root.text, parts) === text ? { ...whole, data, base: root.id } : whole;
@@ -72,9 +79,9 @@ export async function emptyTrash(db: D1Database, now = Date.now()) {
 }
 
 /** Has to be in the same batch as whatever uses it. where can use the values after it */
-export const addBlob = (db: D1Database, { hash, packed, data, base, file }: Blob, where = "1", ...values: unknown[]) => {
+export const addBlob = (db: D1Database, { hash, packed, data, base, file, type }: Blob, where = "1", ...values: unknown[]) => {
   const n = values.length;
-  return db.prepare(`INSERT INTO blobs (hash, packed, data, base, file) SELECT ?${n + 1}, ?${n + 2}, ?${n + 3}, ?${n + 4}, ?${n + 5} WHERE ${where} ON CONFLICT DO NOTHING`).bind(...values, hash, packed, file ? Buffer.alloc(0) : data, base, file ?? null);
+  return db.prepare(`INSERT INTO blobs (hash, packed, data, base, file, type) SELECT ?${n + 1}, ?${n + 2}, ?${n + 3}, ?${n + 4}, ?${n + 5}, ?${n + 6} WHERE ${where} ON CONFLICT DO NOTHING`).bind(...values, hash, packed, file ? Buffer.alloc(0) : data, base, file ?? null, type ?? null);
 };
 export const blobId = (hash: string) => `(SELECT id FROM blobs WHERE hash = ${hash})`;
 

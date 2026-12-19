@@ -110,7 +110,7 @@ function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorV
   if (!changed.length) return box.replaceChildren(make("p", "quiet", "The program already has all of this."));
   box.replaceChildren(...changed.map(path => {
     const old = before.get(path), text = after.get(path);
-    const part = make("section", "diff editor"), top = make("h3", "", path === mainKey ? "Main page" : path);
+    const part = make("section", "diff editor"), top = make("h3", "", path === mainKey ? "Main file" : path);
     if (old === undefined || text === undefined) top.append(make("span", "quiet", old === undefined ? " New" : " Deleted"));
     part.append(top);
     if (!isFolder(path)) views.push(new EditorView({

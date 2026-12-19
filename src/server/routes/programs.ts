@@ -12,10 +12,12 @@ const biggest = 5_000_000, perDay = 60, slowDown = { error: "That was too fast. 
 
 /** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
 export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
+/** What kind of program p is, like pjs. Nothing on webpages */
+export const type = "(SELECT type FROM blobs WHERE id = p.code) AS type";
 /** Who made p: their username, and the nickname people see */
 export const by = "(SELECT name FROM people WHERE id = p.owner) AS by, (SELECT nick FROM people WHERE id = p.owner) AS byNick";
-/** What a program card shows, for p */
-export const card = `p.id, p.name, p.updated, ${img}, ${by},
+/** What p's card shows */
+export const card = `p.id, p.name, p.updated, ${img}, ${type}, ${by},
   1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
   (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
@@ -96,7 +98,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.get("/invites", async (req, res) => {
-    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, o.name AS by, o.nick AS byNick, EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = i.person) AS owning FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
+    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, ${type}, o.name AS by, o.nick AS byNick, EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = i.person) AS owning FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
       .bind(await userId(req) ?? "").all();
     res.json(results);
   });

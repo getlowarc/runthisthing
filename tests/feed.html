@@ -33,7 +33,7 @@
     // fake posts, delete later
     const at = hours => new Date(Date.now() - hours * 3600000);
     const program = (name, by, img) => ({ name, by, img, url: "/run?" + encodeURIComponent(name) });
-    const dodge = program("Space Dodge", "orbitkid", programs[0][5]), hills = program("Hills", "pixelfern", programs[1][5]);
+    const dodge = program("Space Dodge", "orbitkid", programs[0].img), hills = program("Hills", "pixelfern", programs[1].img);
     const post = (id, by, hours, text, up, more) => ({ id, by, at: at(hours), text, up, down: 0, comments: [], ...more });
     const posts = [
       post("1", "RunThisThing", 30, "**Comments are here!** Every program has a Discussion screen now. Tell us what's broken.", 212, { from: "site", comments: [

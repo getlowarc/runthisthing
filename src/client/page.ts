@@ -7,6 +7,8 @@ import { tell } from "./tell.ts";
 import { changed, here } from "./visit.ts";
 
 document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><svg style="display: none">
+  <symbol id="world" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
+  <symbol id="palette" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25"/><path d="M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></symbol>
   <symbol id="player-play" viewBox="0 0 24 24"><path d="M7 4v16l13 -8l-13 -8"/></symbol>
   <symbol id="git-pull-request" viewBox="0 0 24 24"><path d="M4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M6 8l0 8"/><path d="M11 6h5a2 2 0 0 1 2 2v8"/><path d="M14 9l-3 -3l3 -3"/></symbol>
   <symbol id="git-fork" viewBox="0 0 24 24"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/></symbol>
@@ -50,6 +52,9 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
 export const $ = (id: string): any => document.getElementById(id);
 export const icon = (name: string) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 
+/** What to show for a program without a thumbnail */
+export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : "world";
+
 /** Someone's avatar. Usually their nickname's first letter. With who, their username, pointing at it shows more about them */
 export const avatar = (name: string, img?: string, who = "") => {
   const about = `class="avatar"${who && ` data-who="${who}"`}`;
@@ -60,7 +65,7 @@ export const handle = (name: string, nick?: string) => nick && nick !== name ? `
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
 export const personLink = (name: string, nick?: string, kind = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${esc(nick || name)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string }[] };
+export type Me = { name?: string; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
@@ -202,8 +207,8 @@ const draw = (me: Me) => {
   const list = () => {
     const find = $("find")?.value.trim().toLowerCase() ?? "";
     const found = programs.filter(({ name }) => name.toLowerCase().includes(find));
-    $("mine").innerHTML = found.slice(0, max).map(({ id, name, img }) => `<li><a class="btn" href="/program/${id}" title="${esc(name)}"><span>
-      ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#player-play"/></svg>`}<span class="cut">${esc(name)}</span></span></a></li>`).join("");
+    $("mine").innerHTML = found.slice(0, max).map(({ id, name, img, type }) => `<li><a class="btn" href="/program/${id}" title="${esc(name)}"><span>
+      ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#${typeIcon(type)}"/></svg>`}<span class="cut">${esc(name)}</span></span></a></li>`).join("");
     $("more").hidden = found.length <= max;
     $("none").hidden = found.length > 0;
     $("none").textContent = programs.length ? "Nothing found." : "No programs yet.";

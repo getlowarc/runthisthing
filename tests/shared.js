@@ -9,7 +9,7 @@ const programs = [
   ["Hills (wide, gets cropped)", "pixelfern", 128400, 1520, 12, art(400, 200, '<path fill="#9fd8ff" d="M0 0h400v200H0z"/><circle cx="200" cy="60" r="26" fill="#ffd84d"/><path fill="#5aa552" d="M0 200q100-120 200-40t200-30v70z"/>')],
   ["A really long program name that won't fit", "someone-with-a-long-username", 7, 0, 1, art(200, 200, '<path fill="#fff" d="M0 0h200v200H0z"/><g fill="none" stroke="#222" stroke-width="4"><circle cx="100" cy="100" r="70"/><circle cx="100" cy="100" r="45"/><circle cx="100" cy="100" r="20"/></g>')],
   ["No thumbnail yet", "newperson", 0, 0, 1, ""],
-];
+].map(([name, by, likes, forks, developers, img]) => cards.toCard({ name, by, likes, forks, developers, img }));
 // more fake programs, delete later
 const square = hue => art(24, 24, `<path fill="hsl(${hue} 60% 45%)" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="6" fill="#fff"/>`);
 const mine = ["Space Dodge", "Hills", "Circles", "Snake but worse", "A really long program name that won't fit", "Untitled", "Clock", "Maze", "Paint", "Pong", "Fireworks", "Calculator", "Rain", "Tic tac toe"]

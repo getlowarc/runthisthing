@@ -1,9 +1,9 @@
-// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions and developers are its other tabs. /program/new makes one
+// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions and developers are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it
 import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
-import { cardGrid, sortHere, toCard } from "../cards.ts";
+import { card, cardGrid, sortHere, toCard } from "../cards.ts";
 import { keyFor, readDraft } from "../editor/draft.ts";
-import { $, esc, getMe, icon, personLink, show, type Me } from "../page.ts";
+import { $, esc, getMe, icon, personLink, show, typeIcon, type Me } from "../page.ts";
 import { profileOf } from "../people/bond.ts";
 import { tell } from "../tell.ts";
 import { again, changed, here, leavePage, onLeave, turn } from "../visit.ts";
@@ -45,7 +45,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
-      signedIn: !!me.name, signUp: "/account", open, updated: p.updated, canSave: p.canSave, ...(id !== "new" && { id, by: p.by, owner: p.since, thumb: p.img }),
+      signedIn: !!me.name, signUp: "/account", open, updated: p.updated, canSave: p.canSave, ...(id === "new" ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
     });
   }],
   ["docs", async (box, id, path) => {
@@ -70,7 +70,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
       box.innerHTML = `
         ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by ${personLink(p.fromBy, p.fromNick)}</p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
         ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="quiet">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
-      if (forks.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere(forks.map(toCard), { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12));
+      if (forks.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere((forks as any[]).map(toCard), { Top: (a, b) => b.likes - a.likes, Recent: () => 0 }, 12));
       else $("first-fork").onclick = () => document.querySelector<HTMLElement>(".fork")!.click();
     };
   }],
@@ -84,20 +84,25 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
   }],
 ]);
 
-const starter = {
-  name: "New program", updated: 0, canSave: true,
-  files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" },
+const kinds: Record<string, { name: string; kind?: string; files: Record<string, string> }> = {
+  webpage: { name: "Webpage", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
+  pjs: { name: "PJS", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
 };
+screens.set("new", async box => () => {
+  box.className = "cards";
+  box.innerHTML = Object.entries(kinds).map(([type, { name }]) => card({ name, url: "/program/new/" + type, icon: typeIcon(type) })).join("");
+});
 
 let drawn = ""; // what the top was made from
 export default async (swap: Swap) => {
-  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), n = more.join("/"), tab = id === "new" ? "code" : screens.has(asked) ? asked : "run";
+  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), n = more.join("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked] : undefined;
+  const tab = id === "new" ? starter ? "code" : "new" : asked !== "new" && screens.has(asked) ? asked : "run";
   const staying = $("top")?.dataset.id === id;
   if (staying) pickTab(tab);
   const box = document.createElement("div");
   box.id = "screen";
   box.className = "under-tabs";
-  const [me, { data: p, error }, draw] = await Promise.all([getMe(), id === "new" ? { data: starter, error: "" } : getProgram(id), screens.get(tab)!(box, id, n)]);
+  const [me, { data: p, error }, draw] = await Promise.all([getMe(), id === "new" ? { data: { updated: 0, canSave: true, ...starter, name: "New program" }, error: "" } : getProgram(id), screens.get(tab)!(box, id, n)]);
   if (error) {
     swap(me);
     return void ($("screen").textContent = error);

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, 
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, Card, compact, PersonLink, type Program } from "../Card.tsx";
+import { Avatar, Card, compact, PersonLink, type CardInfo } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
 import { Ask, showModal, Text } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
@@ -20,7 +20,7 @@ type Props = {
   nick?: string;
   img?: string;
   who: Person & { joined: Date; posts: number; comments: number };
-  programs: (Program & { likes: number; at: Date; fork: boolean })[];
+  programs: (CardInfo & { likes: number; at: Date; fork: boolean })[];
   people: Person[];
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>;
@@ -249,7 +249,7 @@ function Comments({ by, sort }: { by: string; sort: string }) {
   </>;
 }
 
-type EditProps = { who: Person; programs: Program[]; onClose: () => void; onSave: (to: Person) => Promise<string | undefined> };
+type EditProps = { who: Person; programs: CardInfo[]; onClose: () => void; onSave: (to: Person) => Promise<string | undefined> };
 
 // pictures come from your programs' thumbnails, so nobody can upload anything
 function Edit({ who, programs, onClose, onSave }: EditProps) {

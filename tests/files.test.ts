@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { runInThisContext } from "node:vm";
+import { javascriptLanguage } from "@codemirror/lang-javascript";
 import { add, list, move, movePath, nameError, nameOf, parentOf, remove } from "../src/client/editor/files.ts";
 
 const files = new Map([["index.html", "hi"], ["js/game.js", "1"], ["js/lib/b10.js", ""], ["js/lib/b2.js", ""], ["jsx.txt", ""]]);
@@ -38,4 +41,28 @@ test("names", () => {
   assert.equal(nameError(files, "", "Index.html", "index.html"), undefined);
   for (const bad of ["", " ", "..", "../x", "a//b", "a:b", "INDEX.html", "js", "index.html/x"]) assert.ok(nameError(files, "", bad), bad);
   assert.ok(nameError(add(files, "empty/"), "", "empty"));
+});
+
+test(".pjs programs: endless loops and imports", () => {
+  const joinFiles = runInThisContext(readFileSync("sandbox/pjs.js", "utf8") + ";joinFiles");
+  const join = (files: Record<string, string>, main = "main.pjs") => joinFiles(new Map(Object.entries(files)), main, javascriptLanguage.parser);
+  const add = (code: string) => join({ "main.pjs": code });
+  const ends = (code: string) => {
+    let n = 0;
+    try { new Function("$slow", "$Error", add(code).code)(() => ++n > 500, Error); return true; } catch (e: any) { return !/too long/.test(e.message); }
+  };
+  for (const code of ["while (true);", "for (;;);", "for (;;) {}", "do ; while (true)", "do { } while (1);", "while (1) while (1) ;", "a: while (1) { continue a; }", "var f = () => { for (;;) 1; }; f()", "if (1) while (1) if (0) 1; else 2; else 3"]) assert.equal(ends(code), false, code);
+  for (const code of ["for (var i = 0; i < 9; i++) i;", "for (const v of [1, 2]) { v; }", "for (var k in { a: 1 }) if (k) break; else continue;", "var a = `while (1) ;`; // while (1) ;", "for (let i = 0; i < 3; i++)\n  for (let j = 0; j < 3; j++)\n    i + j"]) assert.equal(ends(code), true, code);
+  assert.equal(add("a;\nwhile (1)\n  b()\nc").code.split("\n").length, 4);
+  assert.deepEqual(add("a;\nvar b = ;").wrong, { file: "main.pjs", line: 2 });
+
+  const files = { "main.pjs": `var a = 1;\nimport "lib/b.pjs"; a += b;\nimport "./lib/b.pjs";\nout(a);`, "lib/b.pjs": `import '../c.js';\nvar b = c * 10;`, "c.js": `import "main.pjs";\nlet c = 2;` };
+  let got = 0;
+  const { code, where } = join(files);
+  new Function("out", code)((n: number) => got = n);
+  assert.equal(got, 21);
+  const lineOf = (text: string) => where(code.slice(0, code.indexOf(text)).split("\n").length);
+  assert.deepEqual([lineOf("var a"), lineOf("a += b"), lineOf("var b"), lineOf("let c"), lineOf("out(a)")], [["main.pjs", 1], ["main.pjs", 2], ["lib/b.pjs", 2], ["c.js", 2], ["main.pjs", 4]].map(([file, line]) => ({ file, line })));
+  assert.throws(() => join({ "main.pjs": `a;\nimport "gone.pjs";` }), { file: "main.pjs", line: 2, message: "There's no file called gone.pjs." });
+  assert.deepEqual([add("size(400, 400, P3D);").is3D, add("// size(1, 1, P3D)\nsize(400, 400);").is3D], [true, false]);
 });

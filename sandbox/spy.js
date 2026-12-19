@@ -19,8 +19,8 @@ const spy = () => {
     if (!blocked.has(e.blockedURI)) send({ type: "blocked", text: e.blockedURI });
     blocked.add(e.blockedURI);
   });
-  addEventListener("error", ({ target: t, message, filename, lineno }) => t === window
-    ? send({ type: "error", text: message, file: filename, line: lineno })
+  addEventListener("error", ({ target: t, message, filename, lineno, error }) => t === window
+    ? (([file, line]) => send({ type: "error", text: message, file, line }))(window.lineOf?.(filename, lineno, error) ?? [filename, lineno])
     : setTimeout(() => {
       const from = t.getAttribute("src") ?? t.getAttribute("href");
       if (from ? !blocked.has(t.src || t.href) : !blocked.size) say("error", "Couldn't load " + (from ?? "an import"));
@@ -105,3 +105,7 @@ const spy = () => {
 // one line so line numbers in errors stay right, and after the doctype so it still counts
 const tag = `<script>(${String(spy).replace(/\r?\n\s*/g, " ")})()</script>`;
 const withSpy = html => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found + tag);
+
+// a .pjs file is only code, so this is the page around it. It has the other files too, so they can be imported
+const isPjs = path => /\.pjs$/i.test(path);
+const pjsPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><body><canvas width="400" height="400"></canvas><script src="${origin}/pjs-lib.js?start"></script><script src="${origin}/pjs.js?start"></script><script>runPjs(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;

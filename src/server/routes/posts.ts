@@ -3,7 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { report } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
-import { img } from "./programs.ts";
+import { img, type } from "./programs.ts";
 
 export function posts(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
@@ -14,7 +14,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     const { results } = await db.prepare(`
       SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
-        p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, (SELECT name FROM people WHERE id = p.owner) AS programBy, (SELECT nick FROM people WHERE id = p.owner) AS programNick,
+        p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, ${type.replace("AS type", "AS programType")}, (SELECT name FROM people WHERE id = p.owner) AS programBy, (SELECT nick FROM people WHERE id = p.owner) AS programNick,
         (SELECT count(*) FROM comments WHERE post = w.id AND deleted = 0) AS count,
         (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = 1 AND person <> ?1) AS up,
         (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = -1 AND person <> ?1) AS down,
