@@ -3,11 +3,12 @@ import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type Request } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
-import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture } from "../blobs.ts";
+import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { report } from "../things.ts";
 import { slug } from "../../address.ts";
 
-const biggest = 1_000_000, perDay = 60, slowDown = { error: "That was too fast. Wait a second, then try again." };
+// biggest is for everyone, the server runs out of memory not far past it
+const biggest = 5_000_000, perDay = 60, slowDown = { error: "That was too fast. Wait a second, then try again." };
 
 /** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
 export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
@@ -32,7 +33,7 @@ const thumbFrom = (body: any) => typeof body?.thumb === "string" && body.thumb.l
 /** wait is how long someone has to leave between saves, in milliseconds. Same for new programs and forks */
 export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>, wait = 1000) {
   const router = Router();
-  router.use(json({ limit: "3mb" }));
+  router.use(json({ limit: "11mb" }));
 
   const nameFrom = (body: any) => {
     const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -52,7 +53,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const error = filesError(Object.entries(files));
     if (error) return { error };
     const text = JSON.stringify(Object.fromEntries(Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1))); // the same files always look the same
-    return Buffer.byteLength(text) > biggest ? { error: "That's too big. All the files together can be about 1 MB." } : { files: text };
+    return Buffer.byteLength(text) > biggest ? { error: "That's too big. All the files together can be about 5 MB." } : { files: text };
   };
 
   const canSave = (program: string, person?: string) => person && db.prepare("SELECT 1 FROM developers WHERE program = ? AND person = ?").bind(program, person).first();
@@ -76,6 +77,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (error) return void res.status(400).json({ error });
 
     const id = randomBytes(6).toString("hex"), now = Date.now(), code = codeBlob(files!), thumb = thumbFrom(req.body);
+    await upload(db, code, thumb);
     await db.batch([
       addBlob(db, code),
       ...thumb ? [addBlob(db, thumb)] : [],
@@ -167,6 +169,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const id = randomBytes(6).toString("hex"), now = Date.now(), thumb = thumbFrom(req.body);
     const root = files ? (await readCode(db, "SELECT code FROM programs WHERE id = ?", from))?.root : undefined;
     const code = files ? codeBlob(files, root) : undefined, was = base.files ? codeBlob(base.files, root) : undefined;
+    await upload(db, code, was, thumb);
     // a fork of a fork keeps the name, so they don't stack up
     // without files, it's the same code as the original, so there's nothing to store
     const made = (await db.batch([
@@ -346,6 +349,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (!suggestion && !thumb && await db.prepare(`SELECT 1 FROM programs WHERE id = ?1 AND code = ${blobId("?2")}`).bind(id, code.hash).first()) return void res.json({ updated: base });
     if (await tooSoon(lastSaved, person)) return void res.status(429).json(slowDown);
 
+    await upload(db, code, thumb);
     // checked again in here, in case two people save at once
     const now = Math.max(Date.now(), base + 1);
     const unchanged = `EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND updated = ?2)

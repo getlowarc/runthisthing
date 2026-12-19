@@ -28,21 +28,26 @@ export async function keepCopy(db: D1Database, kind: string, target: string, rea
   for (const part of [copy, what]) try {
     const found = await db.prepare(`SELECT ${part} AS content ${from}`).bind(target).first<{ content: string | null }>();
     if (!found) return;
-    let { content } = found;
+    let { content } = found, code: number | null = null;
     if (blobs && part === copy) {
       const all = Object.entries(blobs).map(async ([key, id]) => [key, key === "files" ? JSON.parse((await readCode(db, `SELECT ${id} ${from}`, target))?.text ?? "null")
         : (await readPicture(db, `SELECT ${id} ${from}`, target))?.toString("base64") ?? null]);
-      content = JSON.stringify({ ...JSON.parse(content!), ...Object.fromEntries(await Promise.all(all)) });
+      const copied = { ...JSON.parse(content!), ...Object.fromEntries(await Promise.all(all)) };
+      content = JSON.stringify(copied);
+      if (blobs.files && Buffer.byteLength(content) > 1_500_000) { // too big to copy, so it holds on to the code itself
+        code = (await db.prepare(`SELECT ${blobs.files} AS id ${from}`).bind(target).first<{ id: number }>())?.id ?? null;
+        content = JSON.stringify({ ...copied, files: `blob ${code}` });
+      }
     }
     return await db.prepare(`
-      INSERT INTO evidence (kind, target, person, name, email, sign_ins, content, reason, created)
+      INSERT INTO evidence (kind, target, person, name, email, sign_ins, content, reason, created, code)
       SELECT ?2, ?1, w.who, (SELECT name FROM people WHERE id = w.who), (SELECT email FROM "user" WHERE id = w.who),
         (SELECT json_group_array(json_object('ip', ipAddress, 'browser', userAgent, 'at', createdAt)) FROM session WHERE userId = w.who), ?4,
         coalesce(?3, (SELECT reason FROM reports WHERE kind = ?2 AND target = ?1 AND closed IS NULL GROUP BY reason ORDER BY count(*) DESC LIMIT 1)),
-        CAST(unixepoch('subsec') * 1000 AS INTEGER)
+        CAST(unixepoch('subsec') * 1000 AS INTEGER), ?5
       FROM (SELECT ${who} AS who ${from}) w
       WHERE EXISTS (SELECT 1 FROM reports WHERE kind = ?2 AND target = ?1 AND closed IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM evidence WHERE kind = ?2 AND target = ?1 AND content IS ?4)`).bind(target, kind, reason, content).run();
+        AND NOT EXISTS (SELECT 1 FROM evidence WHERE kind = ?2 AND target = ?1 AND content IS ?4)`).bind(target, kind, reason, content, code).run();
   } catch (error) { console.error(error); }
 }
 
