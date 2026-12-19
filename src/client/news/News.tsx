@@ -1,5 +1,6 @@
 // The News page: posts and activity, mostly from people you follow
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { Avatar, PersonLink, Picture, type CardInfo } from "../Card.tsx";
@@ -116,9 +117,11 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
 
   return (
     <div className="discussion feed">
-      {plain ? null : user ? (
-        <div className="box-row"><button type="button" className="write" aria-haspopup="dialog" onClick={() => setWriting(true)}>Write a post</button>{picker}</div>
-      ) : <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p>{picker}</div>}
+      {!plain && createPortal(<div className="feed-do">
+        {picker}
+        {user && <button className="btn btn-main" aria-haspopup="dialog" onClick={() => setWriting(true)}><span><Icon svg={icons.plus} />New post</span></button>}
+      </div>, document.querySelector(".page-top")!)}
+      {!plain && !user && <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p></div>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
