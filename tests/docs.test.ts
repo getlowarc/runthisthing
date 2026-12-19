@@ -29,4 +29,12 @@ test("links", () => {
   assert.match(render("https://a.com"), /rel="nofollow ugc noopener"/);
 });
 
-test("headings go down one", () => assert.match(render("# Hi"), /<h2>Hi<\/h2>/));
+test("headings go down one", () => assert.match(render("# Hi"), /<h2 id="doc-hi">Hi<\/h2>/));
+
+test("headings have addresses", () => {
+  const html = render("# `size()` & **co**\n## Café\n## Café\n[a](#café-1) [b](#gone) [c](README.md#size--co) [d](guides/setup.md#First%20part)");
+  for (const id of ["doc-size--co", "doc-café", "doc-café-1"]) assert.ok(html.includes(`id="${id}"`), id + html);
+  assert.ok(html.includes('href="#doc-café-1"') && html.includes("<a>b</a>") && html.includes('href="#doc-size--co"'), html);
+  assert.ok(html.includes('href="/program/x/docs/guides/setup.md#doc-first-part"'), html);
+  assert.doesNotMatch(render('# "><img src=x>'), /<img/);
+});

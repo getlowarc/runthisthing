@@ -22,8 +22,8 @@ export const PersonLink = ({ name, nick, className }: { name: string; nick?: str
   {nick && nick !== name && className !== "card-by" && <>{" "}<span className="handle quiet">@{name}</span></>}
 </>;
 
-export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers, kind = "" }: CardInfo & { kind?: string }) => (
-  <article className={"card " + kind}>
+export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers }: CardInfo) => (
+  <article className="card">
     <Picture img={img} type={type} kind="card-thumb" />
     <div className="card-info">
       <a className="card-name" href={url} target="_blank" title={name}>{name}</a>

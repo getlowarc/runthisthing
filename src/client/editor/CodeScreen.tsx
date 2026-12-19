@@ -192,7 +192,9 @@ function Doc({ files, path, onOpen }: { files: Files; path: string; onOpen: (pat
     const to = (e.target as Element).closest("a")?.getAttribute("href");
     if (!to?.startsWith("#")) return;
     e.preventDefault();
-    onOpen(decodeURIComponent(to.slice(1)));
+    const part = document.getElementById(to.slice(1));
+    if (part) part.scrollIntoView();
+    else onOpen(decodeURIComponent(to.slice(1)));
   };
   return <article className="doc preview" tabIndex={0} aria-label={nameOf(path)} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
