@@ -3,7 +3,7 @@ import { isFolder } from "./files.ts";
 
 export const Icon = ({ svg }: { svg: string }) => <i className="icon-box" aria-hidden dangerouslySetInnerHTML={{ __html: svg }} />;
 
-const kinds = new Map([["html", icons.html], ["css", icons.css], ["js", icons.js], ["mjs", icons.js], ["pjs", icons.palette], ["json", icons.json], ["md", icons.markdown], ["svg", icons.photo]]);
+const kinds = new Map([["html", icons.html], ["css", icons.css], ["js", icons.js], ["mjs", icons.js], ["pjs", icons.palette], ["py", icons.python], ["json", icons.json], ["md", icons.markdown], ["svg", icons.photo]]);
 
 export function FileIcon({ path, open }: { path: string; open?: boolean }) {
   if (isFolder(path)) return <Icon svg={open ? icons.folderOpen : icons.folder} />;

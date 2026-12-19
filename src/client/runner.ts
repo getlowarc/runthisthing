@@ -62,13 +62,13 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     </div>
     <div class="console" hidden>
       <div class="console-top"><span>Console</span><button class="btn"><span>Clear</span></button></div>
-      <div class="console-lines" role="log" tabindex="0" aria-label="Console messages"></div>
+      <div class="console-lines" role="log" tabindex="0" aria-label="Console messages"><form class="console-ask" hidden><label><span></span><input autocomplete="off" autocapitalize="off" spellcheck="false"></label></form></div>
     </div>`;
 
   const get = <T extends HTMLElement>(css: string) => root.querySelector<T>(css)!;
   const stage = get(".stage"), screen = get(".screen"), cover = get(".cover"), badge = get(".badge"), note = get(".cover p");
   const panel = get(".console"), lines = get(".console-lines"), thumb = get<HTMLImageElement>("img");
-  const play = get<HTMLButtonElement>(".cover .btn"), clearButton = get(".console-top .btn");
+  const play = get<HTMLButtonElement>(".cover .btn"), clearButton = get(".console-top .btn"), askForm = get<HTMLFormElement>(".console-ask"), answer = get<HTMLInputElement>(".console-ask input");
   type B = HTMLButtonElement;
   const [stopButton, restartButton, consoleButton, fullButton] = [...root.querySelectorAll<B>(".run-bar .btn")] as [B, B, B, B];
 
@@ -88,7 +88,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     badge.ariaLabel = `${n} errors`;
   };
   const sites = new Set<string | undefined>(); // ones with a Request button
-  const clear = () => { lines.replaceChildren(); sites.clear(); setErrors(0); };
+  const clear = () => { lines.replaceChildren(askForm); sites.clear(); setErrors(0); };
 
   const addLine = (kind: string, text: string) => {
     const atEnd = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 10;
@@ -96,8 +96,8 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     p.className = `is-${kind}`;
     p.innerHTML = signs[kind] ?? "";
     p.append(text);
-    lines.append(p);
-    if (lines.children.length > 200) lines.firstChild!.remove();
+    askForm.before(p);
+    if (lines.children.length > 201) lines.firstChild!.remove();
     if (atEnd) lines.scrollTop = lines.scrollHeight;
     if (kind === "error") setErrors(errors + 1);
     return p;
@@ -134,8 +134,17 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     if (program.thumb) thumb.src = program.thumb;
   };
 
+  const openConsole = (on: boolean) => {
+    panel.hidden = !on;
+    consoleButton.ariaExpanded = `${on}`;
+    lines.scrollTop = lines.scrollHeight;
+    fit();
+  };
+  const quiet = () => { askForm.hidden = true; root.classList.remove("is-text"); };
+
   const stop = () => {
     clearTimeout(stuck);
+    quiet();
     play.disabled = false;
     play.classList.remove("is-loading");
     frame?.remove();
@@ -162,7 +171,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     note.hidden = true;
     if (!mainOf(program.files)) {
       stop();
-      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML or PJS file's menu." : "");
+      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML, PJS or Python file's menu." : "");
       note.hidden = false;
       return;
     }
@@ -195,6 +204,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   // no size means it's a normal page, so it fills the room. So does a canvas that's already exactly that big
   const resize = (w: unknown, h: unknown) => {
     if (next) {
+      quiet();
       frame?.remove();
       frame = next;
       next = undefined;
@@ -213,7 +223,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   };
 
   const onMessage = (e: MessageEvent) => {
-    const { type, text, file, line, w, h, url, card = url, plain } = e.data ?? {};
+    const { type, text, file, line, w, h, url, card = url, plain, on } = e.data ?? {};
     if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.([url, card].every(u => /^data:image\/jpeg;base64,[\w+/]+=*$/.test(u)) ? { url, card } : { url: "", card: "" });
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
     if (type === "ready") {
@@ -226,6 +236,21 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
       return next.contentWindow!.postMessage({ html, main: mainOf(program.files), owner: program.owner, files: [...program.files].filter(([path]) => !isFolder(path) && path !== mainKey) }, new URL(base).origin);
     }
     if (type === "size") return resize(w, h);
+    if (type === "text") {
+      root.classList.toggle("is-text", !!on);
+      if (on) openConsole(true);
+      return;
+    }
+    if (type === "ask") {
+      askForm.querySelector("span")!.textContent = String(text).slice(0, 5000);
+      answer.ariaLabel = String(text).trim().slice(0, 200) || "Answer";
+      answer.value = "";
+      askForm.hidden = false;
+      openConsole(true);
+      const at = document.activeElement; // not while you're typing in the editor
+      if (at === document.body || at === frame || root.contains(at)) answer.focus();
+      return;
+    }
     if (!["log", "info", "warn", "error", "blocked"].includes(type)) return;
     const blocked = type === "blocked";
     const where = line ? ` (${[names.get(file), `line ${+line}`].filter(Boolean).join(", ")})` : "";
@@ -261,11 +286,12 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     play.focus();
   };
   clearButton.onclick = clear;
-  consoleButton.onclick = () => {
-    panel.hidden = !panel.hidden;
-    consoleButton.ariaExpanded = `${!panel.hidden}`;
-    lines.scrollTop = lines.scrollHeight;
-    fit();
+  consoleButton.onclick = () => openConsole(!!panel.hidden);
+  askForm.onsubmit = e => {
+    e.preventDefault();
+    addLine("log", askForm.querySelector("span")!.textContent + answer.value);
+    askForm.hidden = true;
+    frame?.contentWindow!.postMessage({ type: "answer", text: answer.value }, "*");
   };
   fullButton.onclick = () => {
     const id = location.pathname.split("/")[2]!;

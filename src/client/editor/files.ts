@@ -11,7 +11,8 @@ export const movePath = (path: string, from: string, to: string) => isIn(path, f
 // Which page runs first, if it isn't index.html. It's kept with the files so saves, forks and suggestions all have it too
 export const mainKey = ".main";
 export const isPjs = (path: string) => /\.pjs$/i.test(path);
-export const isPage = (path: string) => /\.html$/i.test(path) || isPjs(path);
+export const isPy = (path: string) => /\.py$/i.test(path);
+export const isPage = (path: string) => /\.html$/i.test(path) || isPjs(path) || isPy(path);
 export const mainOf = (files: Files) => [files.get(mainKey), "index.html"].find(path => path && isPage(path) && files.has(path));
 export function setMain(files: Files, path = "") {
   const after = new Map(files);

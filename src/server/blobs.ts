@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
-import { isPjs } from "../client/editor/files.ts";
+import { isPjs, isPy } from "../client/editor/files.ts";
 
 /** A whole piece of code that others can be stored as changes to */
 type Root = { id: number; text: string };
@@ -46,7 +46,9 @@ export function apply(from: string, parts: ReturnType<typeof changes>) {
 // quotes inside files have a \ before them, so this only finds the real one. Reading all of it as JSON is slow on big ones
 const typeOf = (code: string) => {
   const main = /"\.main":("(?:[^"\\]|\\.)*")/.exec(code)?.[1];
-  return main && isPjs(JSON.parse(main)) && code.includes(main + ":") ? "pjs" : undefined;
+  if (!main || !code.includes(main + ":")) return;
+  const path = JSON.parse(main);
+  return isPjs(path) ? "pjs" : isPy(path) ? "python" : undefined;
 };
 
 export function codeBlob(text: string, root?: Root): Blob {

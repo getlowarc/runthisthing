@@ -719,6 +719,14 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .console-lines p { display: flex; gap: 8px; margin: 0; padding: 4px 12px; border-top: 1px solid var(--card); white-space: pre-wrap; overflow-wrap: anywhere; }
 .console-lines svg { flex: none; }
 .console-lines .btn { flex: none; align-self: start; margin-left: auto; min-height: 0; height: 28px; font-size: 13px; }
+.console-lines p:empty { min-height: 1.5em; }
+.console-ask label { display: flex; align-items: baseline; gap: 8px; padding: 4px 12px; border-top: 1px solid var(--select); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+.console-ask span { min-width: 0; max-width: 70%; overflow-wrap: anywhere; }
+.console-ask span:empty { display: none; }
+.console-ask input { flex: 1; min-width: 60px; min-height: 28px; padding: 0; border: 0; outline: none; background: none; color: inherit; font: inherit; }
+/* programs that only have text get the console instead of the window */
+.runner.is-text:has(.console:not([hidden])) .stage { flex: none; height: 0; }
+.runner.is-text .console-lines { height: calc(var(--fill-h) + 160px); }
 .is-error { color: var(--danger); }
 .is-warn { color: var(--warning); }
 .is-info { color: var(--info); }
@@ -741,6 +749,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 }
 
 .runner.is-pane .stage { container-type: size; flex: 1; min-height: 0; }
+.runner.is-pane.is-text .console:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.runner.is-pane.is-text .console-lines { flex: 1; height: auto; min-height: 0; }
 .full { position: fixed; inset: 0; }
 .full .run-bar { display: none; }
 
