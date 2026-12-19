@@ -5,6 +5,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
+import { emptyTrash, useFiles } from "./blobs.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
 import { people } from "./routes/people.ts";
@@ -39,6 +40,7 @@ const userId = (req: Request) => {
   return id;
 };
 
+useFiles(env.FILES);
 const app = express();
 app.disable("x-powered-by");
 
@@ -86,5 +88,5 @@ export default {
     }
     return (node as { fetch: Function }).fetch(req, ...rest);
   },
-  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB)]) : alertModerators(env.DB, env.SITE!, send),
+  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB), emptyTrash(env.DB)]) : alertModerators(env.DB, env.SITE!, send),
 };

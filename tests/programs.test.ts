@@ -12,7 +12,8 @@ import { comments } from "../src/server/routes/comments.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
-import { apply, changes } from "../src/server/blobs.ts";
+import { randomBytes } from "node:crypto";
+import { apply, changes, emptyTrash, readCode, useFiles } from "../src/server/blobs.ts";
 import { progress } from "../src/server/routes/progress.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
@@ -20,6 +21,9 @@ import { teams } from "../src/server/routes/teams.ts";
 import { usernames } from "../src/server/routes/usernames.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
+
+const inR2 = new Map<string, Buffer>();
+useFiles({ put: async (k: string, v: Buffer) => { inR2.set(k, Buffer.from(v)); }, get: async (k: string) => inR2.has(k) ? { arrayBuffer: async () => new Uint8Array(inR2.get(k)!).buffer } : null, delete: async (all: string[]) => all.forEach(k => inR2.delete(k)) } as any);
 
 // just enough of D1 to run the real queries
 // D1 is stricter than node:sqlite in places, so this checks those too
@@ -47,7 +51,7 @@ async function start(wait = 0) {
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -62,7 +66,7 @@ test("make, open and save a program", async () => {
   assert.equal((await call("POST", "/", "nameless", { name: "x", files })).status, 403);
   assert.equal((await call("POST", "/", "a", { name: "  ", files })).status, 400);
   assert.equal((await call("POST", "/", "a", { name: "x", files: { "../x": "" } })).status, 400);
-  assert.equal((await call("POST", "/", "a", { name: "x", files: { a: "x".repeat(1_000_001) } })).status, 400);
+  assert.equal((await call("POST", "/", "a", { name: "x", files: { a: "x".repeat(5_000_001) } })).status, 400);
 
   const made = (await call("POST", "/", "a", { name: " Space Dodge ", files })).data;
   const open = (who?: string) => call("GET", "/" + made.id, who);
@@ -1154,4 +1158,51 @@ test("the main page", () => {
   assert.equal(page(same), same); // not ours
   for (const name of ["my file.js", "100%.js", "é.js"]) assert.match(page(`<script src="${name}"></script>`, { [name]: "1" }), /src="data:/, name);
   for (const src of ["a.js", "./a.js", "/a.js"]) assert.match(build(new Map([["index.html", `<script src="${src}"></script>`], ["a.js", "1"]])).html, /src="data:text\/javascript/);
+});
+
+test("big code and pictures go in R2, and get deleted a week after nothing uses them", async () => {
+  const { call, db, close } = await start();
+  inR2.clear();
+  const junk = (mb: number) => ({ "a.txt": randomBytes(mb * 740_000).toString("base64").replace(/.{1000}/g, "$&\n") });
+  const count = (table: string) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!.n, week = 7 * 86400000;
+  const big = junk(4.8), thumb = "/9j/" + randomBytes(30_000).toString("base64");
+  assert.equal((await call("POST", "/", "a", { name: "x", files: junk(5.2) })).status, 400);
+  const { id, updated } = (await call("POST", "/", "a", { name: "x", files: big, thumb })).data;
+  assert.deepEqual((await call("GET", "/" + id)).data.files, big);
+  assert.deepEqual([inR2.size, count("trash"), db.prepare("SELECT sum(length(data)) AS n FROM blobs").get()!.n], [2, 0, 0]);
+
+  // small changes stay in the database
+  const mine = { ...big, "b.js": "mine" }, fork = (await call("POST", `/${id}/fork`, "b", { base: big, files: mine })).data.id;
+  assert.deepEqual([(await call("GET", "/" + fork)).data.files, inR2.size], [mine, 2]);
+
+  // a save that doesn't go through leaves its file in the trash, and so does replacing one
+  db.exec("CREATE TRIGGER nope BEFORE UPDATE OF code ON programs BEGIN SELECT RAISE(ABORT, 'no'); END");
+  const error = console.error; console.error = () => {};
+  assert.equal((await call("PUT", `/${id}/files`, "a", { base: updated, files: junk(1) }).catch(() => ({ status: 500 }))).status, 500);
+  console.error = error;
+  db.exec("DROP TRIGGER nope");
+  assert.deepEqual([inR2.size, count("trash")], [3, 1]);
+  assert.equal((await call("PUT", `/${id}/files`, "a", { base: updated, files: { a: "1" } })).status, 200);
+  assert.equal(count("trash"), 1); // the fork still needs the first one
+  await call("DELETE", "/" + id, "a");
+  assert.deepEqual((await call("GET", "/" + fork)).data.files, mine);
+  await call("DELETE", "/" + fork, "b");
+  assert.deepEqual([count("blobs"), count("trash")], [0, 3]);
+  await emptyTrash(fakeD1(db), Date.now() + week - 60000);
+  assert.equal(inR2.size, 3);
+  await emptyTrash(fakeD1(db), Date.now() + week + 60000);
+  assert.deepEqual([inR2.size, count("trash")], [0, 0]);
+  close();
+});
+
+test("urgent reports on a program that's too big to copy keep its code", async () => {
+  const { call, db, close } = await start();
+  const big = { "a.txt": randomBytes(3_000_000).toString("base64") }, { id } = (await call("POST", "/", "a", { name: "x", files: big })).data;
+  await call("POST", `/${id}/report`, "b", { reason: "Threats or violence" });
+  await call("DELETE", "/" + id, "a");
+  const { code } = db.prepare("SELECT code FROM evidence").get() as { code: number };
+  assert.deepEqual(JSON.parse((await readCode(fakeD1(db), "?", code))!.text), big);
+  db.exec("DELETE FROM evidence");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM blobs").get()!.n, 0);
+  close();
 });

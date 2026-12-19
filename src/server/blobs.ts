@@ -1,11 +1,16 @@
 // Stores code and pictures. The same thing is only stored once, code is compressed, and forks only store what they changed
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 
 /** A whole piece of code that others can be stored as changes to */
 type Root = { id: number; text: string };
-type Blob = { hash: string; packed: number; data: Buffer; base: number | null };
+type Blob = { hash: string; packed: number; data: Buffer; base: number | null; file?: string };
+
+// Anything this big goes in R2, the rest is quicker to get from the database
+const big = 10_000;
+let files: R2Bucket;
+export const useFiles = (bucket: R2Bucket) => { files = bucket; };
 
 const hash = (data: string | Buffer) => createHash("sha256").update(data).digest("base64");
 const pack = (text: string) => brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(text) } });
@@ -39,7 +44,7 @@ export function apply(from: string, parts: ReturnType<typeof changes>) {
 
 export function codeBlob(text: string, root?: Root): Blob {
   const whole = { hash: hash(text), packed: 1, data: pack(text), base: null };
-  if (!root) return whole;
+  if (!root || text.split(end, 300_001).length > 300_000) return whole; // comparing that many lines takes too much memory
   const parts = changes(root.text, text), data = pack(JSON.stringify(parts));
   return data.length < whole.data.length && apply(root.text, parts) === text ? { ...whole, data, base: root.id } : whole;
 }
@@ -48,24 +53,50 @@ export const pictureBlob = (base64: string): Blob => {
   return { hash: hash(data), packed: 0, data, base: null };
 };
 
+/** Puts the big ones in R2. Has to be right before the batch. They start out in the trash, in case the batch doesn't work */
+export const upload = (db: D1Database, ...blobs: (Blob | undefined)[]) => Promise.all(blobs.map(async b => {
+  if (!b || b.data.length < big) return;
+  const file = randomUUID();
+  await db.prepare("INSERT INTO trash VALUES (?, ?)").bind(file, Date.now()).run();
+  await files.put(file, b.data);
+  b.file = file;
+}));
+/** Waits a week, so going back to a backup of the database still finds them */
+export async function emptyTrash(db: D1Database, now = Date.now()) {
+  for (;;) {
+    const names = (await db.prepare("SELECT file FROM trash WHERE added < ? LIMIT 1000").bind(now - 7 * 86400000).all<{ file: string }>()).results.map(r => r.file);
+    if (!names.length) return;
+    await files.delete(names);
+    await db.prepare("DELETE FROM trash WHERE file IN (SELECT value FROM json_each(?))").bind(JSON.stringify(names)).run();
+  }
+}
+
 /** Has to be in the same batch as whatever uses it. where can use the values after it */
-export const addBlob = (db: D1Database, { hash, packed, data, base }: Blob, where = "1", ...values: unknown[]) => {
+export const addBlob = (db: D1Database, { hash, packed, data, base, file }: Blob, where = "1", ...values: unknown[]) => {
   const n = values.length;
-  return db.prepare(`INSERT INTO blobs (hash, packed, data, base) SELECT ?${n + 1}, ?${n + 2}, ?${n + 3}, ?${n + 4} WHERE ${where} ON CONFLICT DO NOTHING`).bind(...values, hash, packed, data, base);
+  return db.prepare(`INSERT INTO blobs (hash, packed, data, base, file) SELECT ?${n + 1}, ?${n + 2}, ?${n + 3}, ?${n + 4}, ?${n + 5} WHERE ${where} ON CONFLICT DO NOTHING`).bind(...values, hash, packed, file ? Buffer.alloc(0) : data, base, file ?? null);
 };
 export const blobId = (hash: string) => `(SELECT id FROM blobs WHERE hash = ${hash})`;
 
+const bytes = async (data: Uint8Array, file: string | null) => {
+  if (!file) return Buffer.from(data);
+  const found = await files.get(file);
+  if (!found) throw new Error("Missing from R2: " + file);
+  return Buffer.from(await found.arrayBuffer());
+};
+
 /** which is SQL that finds the blob's id */
 export async function readCode(db: D1Database, which: string, ...values: unknown[]): Promise<{ text: string; root: Root } | undefined> {
-  const b = await db.prepare(`SELECT b.id, b.packed, b.data, r.id AS rootId, r.packed AS rootPacked, r.data AS rootData FROM blobs b LEFT JOIN blobs r ON r.id = b.base WHERE b.id = (${which})`)
-    .bind(...values).first<{ id: number; packed: number; data: Uint8Array; rootId: number | null; rootPacked: number; rootData: Uint8Array }>();
+  const b = await db.prepare(`SELECT b.id, b.packed, b.data, b.file, r.id AS rootId, r.packed AS rootPacked, r.data AS rootData, r.file AS rootFile FROM blobs b LEFT JOIN blobs r ON r.id = b.base WHERE b.id = (${which})`)
+    .bind(...values).first<{ id: number; packed: number; data: Uint8Array; file: string | null; rootId: number | null; rootPacked: number; rootData: Uint8Array; rootFile: string | null }>();
   if (!b) return;
-  const text = unpack(b.packed, b.data);
+  const [data, rootData] = await Promise.all([bytes(b.data, b.file), b.rootId === null ? undefined : bytes(b.rootData, b.rootFile)]);
+  const text = unpack(b.packed, data);
   if (b.rootId === null) return { text, root: { id: b.id, text } };
-  const root = { id: b.rootId, text: unpack(b.rootPacked, b.rootData) };
+  const root = { id: b.rootId, text: unpack(b.rootPacked, rootData!) };
   return { text: apply(root.text, JSON.parse(text)), root };
 }
 export async function readPicture(db: D1Database, which: string, ...values: unknown[]) {
-  const b = await db.prepare(`SELECT data FROM blobs WHERE id = (${which})`).bind(...values).first<{ data: Uint8Array }>();
-  return b && Buffer.from(b.data);
+  const b = await db.prepare(`SELECT data, file FROM blobs WHERE id = (${which})`).bind(...values).first<{ data: Uint8Array; file: string | null }>();
+  return b && bytes(b.data, b.file);
 }
