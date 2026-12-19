@@ -27,10 +27,11 @@ Programs run on their own domain, runthisthing.dev, away from the main site and 
 
 ## Get involved
 
-The community helps shape this project, and anyone can contribute.
+Ideas, bug reports and testing all help shape this project.
 
-Share ideas in [Discussions](https://github.com/getlowarc/runthisthing/discussions), and see the
-[contributing guide](.github/CONTRIBUTING.md) for running the site on your computer and sending in code.
+Share ideas in [Discussions](https://github.com/getlowarc/runthisthing/discussions) and report bugs in
+[Issues](https://github.com/getlowarc/runthisthing/issues/new/choose). We aren't taking code from outside the team right
+now. See [how to help](.github/CONTRIBUTING.md), which also covers running the site on your computer.
 
 ## License
 
