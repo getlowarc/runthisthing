@@ -572,7 +572,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .post-thumb { display: block; width: 100%; max-height: 640px; aspect-ratio: auto 1; object-fit: contain; } /* square until it loads */
 .post-thumb.card-empty { display: grid; height: 160px; aspect-ratio: auto; }
 .post-pic:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
-.comment-box .post-pic { width: min(260px, 100%); margin: 0 0 8px; }
+.write { min-height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 4px; background: none; color: var(--quiet); font: inherit; text-align: left; cursor: pointer; }
+.write:hover { background: var(--hover); }
 .card-empty .icon-box svg { width: 40%; height: 40%; }
 .activity { padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
 .activity .avatar { width: 24px; height: 24px; margin: 0 6px; font-size: 12px; }
@@ -624,7 +625,16 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 #sure label { margin-bottom: 12px; }
 .ask form > :not(.btn) { flex: 1 0 100%; box-sizing: border-box; }
 .ask-name { margin-bottom: 8px; }
+.ask.post-form { box-sizing: border-box; width: min(560px, calc(100vw - 16px)); max-width: none; }
+.post-form h2 { margin: 0 0 12px; font-size: 20px; }
+.post-picks { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.post-picks label { flex: 1 1 180px; min-width: 0; font-size: 14px; }
+.post-picks select { display: block; box-sizing: border-box; width: 100%; height: 36px; margin-top: 4px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: inherit; font: inherit; }
+.post-form .post-pic { margin: 0 0 12px; }
+.post-form .post-thumb { max-height: 35dvh; }
+.post-form .comment-box { margin: 0; }
 :is(.ask, .account, .talk) textarea { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }
+.post-form .comment-box textarea { min-height: 96px; max-height: 35dvh; margin: 0; padding: 9px 12px; border: 0; }
 
 /* only icons when the words don't fit */
 .program-tabs { container: tabs / inline-size; }
