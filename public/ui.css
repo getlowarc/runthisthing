@@ -252,6 +252,7 @@ img.avatar { object-fit: cover; }
 
 /* stays at the top, unless the screen is too short to spare the room, like a phone on its side */
 @media (min-height: 480px) {
+  #header:empty { height: 55px; } /* so the page doesn't jump once it's there */
   #header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
   html { scroll-padding-top: 64px; }
   .sidebar:not(:modal) { top: 55px; max-height: calc(100vh - 55px); } /* under the header */

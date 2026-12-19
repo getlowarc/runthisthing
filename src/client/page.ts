@@ -140,16 +140,17 @@ const side = $("side");
 const small = matchMedia("(max-width: 768px), (max-height: 479px)");
 const sync = () => $("menu") && ($("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open);
 
-let known: Me | undefined, asOf = -1, asking: Promise<Me> | undefined;
+let known: Me | undefined, asOf = -1, askedAt = 0, asking: Promise<Me> | undefined;
 const askMe = (): Promise<Me> => asking ??= (async () => {
   const at = changed(), { data, error } = await call("/me");
   asking = undefined;
   if (at !== changed()) return askMe(); // something changed while it was loading
-  if (!error) { known = data; asOf = at; }
+  if (!error) { known = data; asOf = at; askedAt = performance.now(); }
   return data;
 })();
 /** You. If it already knows, it uses that and checks for anything new in the background */
 export const getMe = async () => {
+  if (known && asOf === changed() && performance.now() - askedAt < 2000) return known; // the header and the page both ask
   if (!known?.name || asOf !== changed()) return here(askMe());
   const was = known;
   void askMe().then(me => { if (me.name && shown === JSON.stringify(was)) show(me); });
