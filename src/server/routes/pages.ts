@@ -18,7 +18,7 @@ export function pages(db: D1Database, site: string, asset: (path: string) => Pro
     for (const [name, value] of page.headers) if (!/^(etag|content-(length|encoding))$/i.test(name)) res.set(name, value);
     const html = await page.text();
     if (!p) return void res.status(404).send(html); // the page says it's gone
-    const about = `${p.type === "pjs" ? "A PJS program" : "A webpage"} by ${p.by} on RunThisThing.`, url = `${site}/program/${p.id}`;
+    const about = `${p.type === "pjs" ? "A PJS program" : p.type === "python" ? "A Python program" : "A webpage"} by ${p.by} on RunThisThing.`, url = `${site}/program/${p.id}`;
     const tags = [["og:site_name", "RunThisThing"], ["og:type", "website"], ["og:title", p.name], ["og:description", about], ["og:url", url], ["og:image", site + (p.img || "/share.png")]];
     const head = `<title>${esc(p.name)}</title>
   <meta name="description" content="${esc(about)}">

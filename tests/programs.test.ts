@@ -1222,6 +1222,8 @@ test("lists say what kind of program each one is", async () => {
   const fork = (await call("POST", `/${page.id}/fork`, "b", {})).data;
   assert.equal(await type(fork.id), "pjs");
   assert.equal((await call("GET", "/me", "a")).data.programs[0].type, "pjs");
+  const py = await make({ ".main": "main.py", "main.py": "print(1)" });
+  assert.equal(await type(py.id), "python");
   for (const files of [tricky, { ".main": "gone.pjs", "index.html": "" }]) {
     const { data } = await save(files, (await call("GET", "/" + page.id)).data.updated);
     assert.ok(data.updated);

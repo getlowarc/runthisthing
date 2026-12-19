@@ -88,6 +88,7 @@ const guides = import.meta.glob<string>("./guides/*.md", { query: "?raw", import
 const kinds: Record<string, { name: string; kind?: string; files: Record<string, string> }> = {
   webpage: { name: "Webpage", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
   pjs: { name: "PJS", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
+  python: { name: "Python", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
 };
 screens.set("new", async box => () => {
   box.className = "cards";

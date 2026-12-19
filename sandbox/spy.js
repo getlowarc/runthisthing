@@ -79,6 +79,7 @@ const spy = () => {
   };
   const picture = async () => {
     let url = "", card;
+    if (window.onlyText) return send({ type: "picture", url });
     try {
       /* has to be in the same frame as the drawing, or WebGL comes out blank. Hidden programs don't get frames */
       await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 100); });
@@ -109,3 +110,10 @@ const withSpy = html => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found +
 // a .pjs file is only code, so this is the page around it. It has the other files too, so they can be imported
 const isPjs = path => /\.pjs$/i.test(path);
 const pjsPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><body><canvas width="400" height="400"></canvas><script src="${origin}/pjs-lib.js?start"></script><script src="${origin}/pjs.js?start"></script><script>runPjs(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+
+// the same for a .py file
+const isPy = path => /\.py$/i.test(path);
+const pyPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script><script src="${origin}/py.js?start"></script><body><script>document.currentScript.remove(); runPy(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+
+/** The page around a main file that isn't one */
+const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : undefined;
