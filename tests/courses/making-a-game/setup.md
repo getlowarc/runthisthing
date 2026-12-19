@@ -1,4 +1,4 @@
-Every game here starts with three files. Make a [new program](/program/new) and you get all of them.
+Every game here starts with three files. Make a [new webpage](/program/new/webpage) and you get all of them.
 
 ## The canvas
 

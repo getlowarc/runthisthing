@@ -1206,3 +1206,25 @@ test("urgent reports on a program that's too big to copy keep its code", async (
   assert.equal(db.prepare("SELECT count(*) AS n FROM blobs").get()!.n, 0);
   close();
 });
+
+test("lists say what kind of program each one is", async () => {
+  const { call, close } = await start();
+  const make = async (files: object) => (await call("POST", "/", "a", { name: "x", files })).data;
+  const type = async (id: string) => (await call("GET", "/?sort=recent")).data.programs.find((p: any) => p.id === id).type;
+  const pjs = { ".main": 'a "b".pjs', 'a "b".pjs': "1", "index.html": "" };
+  const tricky = { "index.html": JSON.stringify(pjs) }; // only looks like it has a main file
+  const page = await make({ "index.html": "hi", "a.pjs": "" });
+  assert.equal(await type(page.id), null);
+  const save = (files: object, base: number) => call("PUT", `/${page.id}/files`, "a", { base, files });
+  assert.equal((await save({ ".main": "a.pjs", "a.pjs": "1" }, page.updated)).status, 200);
+  assert.equal(await type(page.id), "pjs");
+  const fork = (await call("POST", `/${page.id}/fork`, "b", {})).data;
+  assert.equal(await type(fork.id), "pjs");
+  assert.equal((await call("GET", "/me", "a")).data.programs[0].type, "pjs");
+  for (const files of [tricky, { ".main": "gone.pjs", "index.html": "" }]) {
+    const { data } = await save(files, (await call("GET", "/" + page.id)).data.updated);
+    assert.ok(data.updated);
+    assert.equal(await type(page.id), null);
+  }
+  close();
+});

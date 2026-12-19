@@ -1,4 +1,4 @@
-import { mainOf, type Files } from "./files.ts";
+import { isPjs, mainOf, type Files } from "./files.ts";
 
 const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["css", "text/css"], ["json", "application/json"], ["html", "text/html"], ["svg", "image/svg+xml"]]);
 
@@ -13,6 +13,7 @@ function linked(to: string, page: string) {
 export function build(files: Files) {
   const names = new Map<string, string>();
   const main = mainOf(files) ?? "";
+  if (isPjs(main)) return { html: "", names: new Map([...files.keys()].map(path => [path, path])) }; // pjs.js puts those together
   const html = (files.get(main) ?? "")
     .replace(/\b(src|href)=(["'])([^"']+)\2/g, (all, attribute, quote, to) => {
       const path = linked(to, main);

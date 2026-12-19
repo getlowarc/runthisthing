@@ -8,6 +8,7 @@ import { sameFiles, type Files } from "./files.ts";
 
 export type Saved = {
   id?: string;
+  kind?: string; // for a new one, so each kind keeps its own unsaved code
   by?: string;
   owner?: number;
   updated: number;
@@ -26,7 +27,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
   const [error, setError] = useState("");
   const [newer, setNewer] = useState(draft && start && !theirs && draft.base !== start.updated ? start.updated : 0);
   const [restored, setRestored] = useState(!!draft);
-  const key = keyFor(start?.id);
+  const key = keyFor(start?.id ?? start?.kind);
   const changed = !!saved && !sameFiles(files, saved);
   const [cooling, setCooling] = useState(false);
   const wanted = useRef(false); // you pressed save again too soon, so it saves once it can
@@ -63,7 +64,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
       : theirs ? await fork(start.id, { ...body, base: Object.fromEntries(saved!) })
       : await call(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
     if (gone.current) { // you went to another page while it saved, so the copy kept here isn't needed
-      const kept = !error && readDraft(start.id);
+      const kept = !error && readDraft(start.id ?? start.kind);
       if (kept && sameFiles(new Map(Object.entries(kept.files)), files)) localStorage.removeItem(key);
       return;
     }

@@ -22,7 +22,7 @@ type Props = {
   onRun: () => void;
 };
 
-const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["json", json], ["md", markdown]]);
+const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["pjs", javascript], ["json", json], ["md", markdown]]);
 export const languageFor = (path: string) => languages.get(path.split(".").pop()!.toLowerCase())?.() ?? [];
 const language = new Compartment();
 

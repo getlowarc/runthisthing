@@ -162,7 +162,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     note.hidden = true;
     if (!mainOf(program.files)) {
       stop();
-      note.textContent = "There's no main page." + (pane ? " You can set one from an HTML file's menu." : "");
+      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML or PJS file's menu." : "");
       note.hidden = false;
       return;
     }

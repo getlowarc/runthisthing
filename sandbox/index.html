@@ -20,17 +20,18 @@
 
     addEventListener("message", async e => {
       if (e.source !== parent || !isSite(e.origin)) return; // or any site could run code as this person
-      if (plain) return location.replace(URL.createObjectURL(new Blob([withSpy(e.data.html)], { type: "text/html; charset=utf-8" })));
+      const main = e.data.main ?? "index.html";
+      if (plain) return location.replace(URL.createObjectURL(new Blob([withSpy(isPjs(main) ? pjsPage(main, e.data.files) : e.data.html)], { type: "text/html; charset=utf-8" })));
       if (e.data.owner) await newOwner(String(e.data.owner));
       // ponytail: the same program open in two tabs shares these, so the last one to start wins
       const cache = await caches.open("files");
-      const files = new Map(e.data.files.map(([path, text]) => [base + path.split("/").map(encodeURIComponent).join("/"), text]));
+      const at = path => base + path.split("/").map(encodeURIComponent).join("/");
+      const files = new Map(e.data.files.map(([path, text]) => [at(path), text])), pjs = isPjs(main) && at(main);
       const old = (await cache.keys()).filter(r => !files.has(new URL(r.url).pathname) && new URL(r.url).pathname.startsWith(base));
       await Promise.all([
         ...old.map(r => cache.delete(r)),
-        ...[...files].map(([path, text]) => cache.put(path, new Response(text, { headers: { "content-type": (types[path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
+        ...[...files].map(([path, text]) => cache.put(path, new Response(path === pjs ? pjsPage(main, e.data.files) : text, { headers: { "content-type": (types[path === pjs ? "html" : path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
       ]);
-      const main = e.data.main ?? "index.html";
       location.replace(base + (main === "index.html" ? "" : main.split("/").map(encodeURIComponent).join("/")));
     }, { once: true });
     parent.postMessage({ type: "ready", plain }, "*");

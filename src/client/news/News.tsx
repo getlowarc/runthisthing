@@ -2,7 +2,7 @@
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, Card, PersonLink, Picture, type Program } from "../Card.tsx";
+import { Avatar, Card, PersonLink, Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
 import { Ask, Text, Votes } from "../comments/parts.tsx";
@@ -19,7 +19,7 @@ export type Post = Item & {
   text: string;
   team?: string;
   img?: string;
-  program?: Program;
+  program?: CardInfo;
   comments?: Comment[]; // real ones load when you open them
   count?: number;
   bond?: Bond;
@@ -30,7 +30,7 @@ export type Post = Item & {
   answer?: (yes: boolean) => Promise<string>;
   owning?: boolean; // the invite is to be the owner
 };
-type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; teams?: string[]; plain?: boolean; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
+type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: CardInfo[]; start: Post[]; teams?: string[]; plain?: boolean; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
 type Change = (id: string, to: Partial<Post>) => Promise<string>;
 
 const step = 15;
@@ -42,7 +42,7 @@ export async function loadPosts({ team = "", by = "", sort = "" } = {}): Promise
   return { error, posts: error ? [] : data.map((p: any) => ({
     id: String(p.id), by: p.by, byNick: p.byNick, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined, toYou: !!p.yourTeam,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
-    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, url: "/program/" + p.program } : undefined,
+    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, type: p.programType, url: "/program/" + p.program } : undefined,
   })) };
 }
 
@@ -164,7 +164,7 @@ const Activity = ({ by, byNick, did, program, where, text, at, answer, owning, g
   <div className="comment activity">
     <Avatar name={byNick || by} who={by} />
     <div className="comment-body">
-      <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
+      <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} type={program.type} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
       {answer && <Answer answer={answer} owning={owning} gone={gone} />}
     </div>

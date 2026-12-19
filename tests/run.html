@@ -96,7 +96,7 @@
       const { name, w, h } = games[i].dataset;
       $("name").textContent = name;
       runner.stop();
-      runner.load({ name, files: new Map([["index.html", games[i].innerHTML]]), size: w && [+w, +h], thumb: i ? "" : programs[0].at(-1) });
+      runner.load({ name, files: new Map([["index.html", games[i].innerHTML]]), size: w && [+w, +h], thumb: i ? "" : programs[0].img });
     };
     $("try").innerHTML = games.map((g, i) => `<button class="btn ${i ? "" : "is-selected"}" value="${i}"><span>${g.dataset.name}</span></button>`).join("");
     pick($("try"), b => open(+b.value));

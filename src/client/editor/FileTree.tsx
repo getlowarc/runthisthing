@@ -241,7 +241,7 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
               {Array.from({ length: row.depth }, (_, i) => <span key={i} className="guide" style={{ left: 16 + i * 12 }} />)}
               <span className={"arrow" + (isOpen ? " is-open" : "")}>{folder && <Icon svg={icons.chevron} />}</span>
               <span className="file-name" {...drag}><FileIcon path={path} open={isOpen} /><span className="cut">{nameOf(path)}</span></span>
-              {path === main && <span className="file-main" role="img" aria-label="Main page" title="Main page"><Icon svg={icons.home} /></span>}
+              {path === main && <span className="file-main" role="img" aria-label="Main file" title="Main file"><Icon svg={icons.home} /></span>}
               <button className="file-dots" tabIndex={-1} aria-label={"Options for " + nameOf(path)} onClick={e => showMenu(e, path)}><Icon svg={icons.dots} /></button>
             </div>
           );
@@ -254,7 +254,7 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
         <Menu x={menu.x} y={menu.y} onClose={() => { setMenu(undefined); focus(); }} items={chosen.length > 1 && isChosen(menu.path) ? [["Delete", () => setDeleting(withIt(menu.path))]] : [
           ["New file", () => create("file", menu.path)],
           ["New folder", () => create("folder", menu.path)],
-          ...(isPage(menu.path) && menu.path !== main ? [["Set as main page", () => onMain(menu.path)]] satisfies Item[] : []),
+          ...(isPage(menu.path) && menu.path !== main ? [["Set as main file", () => onMain(menu.path)]] satisfies Item[] : []),
           ...(menu.path ? [["Rename", () => rename(menu.path)], ["Delete", () => setDeleting([menu.path])]] satisfies Item[] : []),
         ]} />
       )}

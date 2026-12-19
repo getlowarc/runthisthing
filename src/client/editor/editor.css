@@ -129,7 +129,7 @@
 
 .kind-html { color: light-dark(#b8400f, #f08050); }
 .kind-css, .kind-md { color: light-dark(#1759b8, #82b4ff); }
-.kind-js, .kind-mjs, .kind-json { color: light-dark(#7a5200, #f2c14e); }
+.kind-js, .kind-mjs, .kind-pjs, .kind-json { color: light-dark(#7a5200, #f2c14e); }
 
 @media (min-width: 769px) and (min-height: 480px) {
   .code-screen[data-files="false"] :is(.files, .files + .split) { display: none; }

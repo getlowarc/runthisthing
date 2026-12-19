@@ -1,25 +1,26 @@
-// Grids of program cards, for the pages that aren't React
+// Cards and grids of them, for the pages that aren't React
 import { api } from "./account/account.ts";
-import { $, esc, personLink, pick, short } from "./page.ts";
+import { $, esc, icon, personLink, pick, short, typeIcon } from "./page.ts";
 
-export type Card = [name: string, by: string, likes: number, forks: number, developers: number, img?: string, id?: string, nick?: string];
-type Got = { programs: Card[]; more: boolean };
+/** icon is for when there's no picture. counts go at the bottom */
+export type Card = { name: string; url: string; icon: string; img?: string; by?: string; byNick?: string; counts?: string; newTab?: boolean };
+type Got<C> = { cards: C[]; more: boolean };
 
 export const count = (icon: string, n: number, word: string) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
-export const card = ([name, by, likes, forks, devs, img, id, nick]: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
-  ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
+export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
+  ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty">${icon(i)}</div>`}
   <div class="card-info">
-    <a class="card-name" href="/program/${id}" target="_blank" title="${esc(name)}">${esc(name)}</a>
-    ${personLink(by, nick, "card-by")}
-    <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
+    <a class="card-name" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>
+    ${by ? personLink(by, byNick, "card-by") : ""}
+    ${counts ? `<div class="card-counts">${counts}</div>` : ""}
   </div>
 </article>`;
 
-// load(sort, page) gives back { programs, more }, or nothing if it didn't work
-export const cardGrid = (row: HTMLElement, box: HTMLElement, sorts: string[], load: (sort: string, page: number) => Got | undefined | Promise<Got | undefined>) => {
+// load(sort, page) gives back { cards, more }, or nothing if it didn't work
+export const cardGrid = <C extends Card>(row: HTMLElement, box: HTMLElement, sorts: string[], load: (sort: string, page: number) => Got<C> | undefined | Promise<Got<C> | undefined>) => {
   box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more can-load" hidden><span>Show more</span></button>`;
-  const [cards, more] = box.children as unknown as [HTMLElement, HTMLButtonElement];
-  let sort: string, page = 0, seen = new Set<string | undefined>(), latest: object;
+  const [grid, more] = box.children as unknown as [HTMLElement, HTMLButtonElement];
+  let sort: string, page = 0, seen = new Set<string>(), latest: object;
   const next = async () => {
     const mine = latest = {};
     more.classList.add("is-loading");
@@ -28,13 +29,13 @@ export const cardGrid = (row: HTMLElement, box: HTMLElement, sorts: string[], lo
     more.classList.remove("is-loading");
     if (!got) return;
     more.hidden = !got.more;
-    if (!page) { cards.replaceChildren(); seen = new Set(); }
+    if (!page) { grid.replaceChildren(); seen = new Set(); }
     // the list can move while you read it, so skip ones you already have
-    const fresh = got.programs.filter(p => !p[6] || !seen.has(p[6]));
-    for (const p of fresh) seen.add(p[6]);
-    const from = cards.children.length;
-    cards.insertAdjacentHTML("beforeend", fresh.map(p => card(p)).join(""));
-    if (page++) cards.children[from]?.querySelector("a")!.focus({ preventScroll: true }); // keyboards carry on from the new ones
+    const fresh = got.cards.filter(c => !seen.has(c.url));
+    for (const c of fresh) seen.add(c.url);
+    const from = grid.children.length;
+    grid.insertAdjacentHTML("beforeend", fresh.map(c => card(c)).join(""));
+    if (page++) grid.children[from]?.querySelector("a")!.focus({ preventScroll: true }); // keyboards carry on from the new ones
   };
   const start = (by: string) => { sort = by; page = 0; return next(); };
   row.innerHTML = sorts.map((by, i) => `<button class="btn${i ? "" : " is-selected"}" value="${by}" aria-pressed="${!i}"><span>${by}</span></button>`).join("");
@@ -45,8 +46,12 @@ export const cardGrid = (row: HTMLElement, box: HTMLElement, sorts: string[], lo
   more.onclick = next;
   return start(sorts[0]!);
 };
-export const sortHere = (all: Card[], sorts: Record<string, (a: Card, b: Card) => number>, step: number) => (by: string, page: number) => ({ programs: all.toSorted(sorts[by]).slice(page * step, (page + 1) * step), more: all.length > (page + 1) * step });
-export const toCard = (p: any): Card => [p.name, p.by, p.likes, p.forks, p.developers, p.img, p.id, p.byNick];
+export const sortHere = <C extends Card>(all: C[], sorts: Record<string, (a: C, b: C) => number>, step: number) => (by: string, page: number) => ({ cards: all.toSorted(sorts[by]).slice(page * step, (page + 1) * step), more: all.length > (page + 1) * step });
+/** A program's card */
+export const toCard = (p: any): Card & { likes: number } => ({
+  name: p.name, url: "/program/" + p.id, icon: typeIcon(p.type), img: p.img, by: p.by, byNick: p.byNick, likes: p.likes, newTab: true,
+  counts: count("thumb-up", p.likes, "likes") + count("git-fork", p.forks, "forks") + count("users", p.developers, "developers"),
+});
 
 export const findPrograms = (sort: string, page = 0, q = "") => api(`/programs?sort=${sort.toLowerCase()}&page=${page}&q=${encodeURIComponent(q)}`);
 /** The grid on Community and Search. first is its first page, already loaded */
@@ -57,6 +62,6 @@ export const programGrid = (sorts: string[], first: Awaited<ReturnType<typeof fi
     const { data, error } = ready ?? await findPrograms(sort, page, q);
     ready = undefined;
     problem.textContent = error;
-    return error ? undefined : { programs: data.programs.map(toCard), more: data.more };
+    return error ? undefined : { cards: data.programs.map(toCard), more: data.more };
   });
 };

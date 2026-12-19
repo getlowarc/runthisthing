@@ -5,7 +5,7 @@ import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
 import { things, report } from "../things.ts";
 import { unread } from "./notifications.ts";
-import { by, card, img, likeFrom } from "./programs.ts";
+import { by, card, img, likeFrom, type } from "./programs.ts";
 import { nameRule } from "../../address.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
@@ -35,7 +35,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     const [person, { results: programs }, news] = await Promise.all([db.prepare(`SELECT name, nick, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
       iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
         + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?`).bind(id).first(),
-      db.prepare(`SELECT p.id, p.name, ${img}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
+      db.prepare(`SELECT p.id, p.name, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
       unread(db, id),
       db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND (coalesce(active, 0) < ?2 - 86400000 OR active < (SELECT max(approved) FROM username_requests WHERE owner = ?1 AND closed IS NULL))`).bind(id, Date.now()).run()]);
     res.json(person ? { signedIn: true, ...person, programs, unread: news } : { signedIn: true });

@@ -26,7 +26,7 @@ function useShown(what: string) {
 }
 
 export function CodeScreen({ name, start, saved }: { name: string; start: Files; saved?: Saved }) {
-  const [draft] = useState(() => saved && readDraft(saved.id));
+  const [draft] = useState(() => saved && readDraft(saved.id ?? saved.kind));
   const [files, setFiles] = useState<Files>(() => draft ? new Map(Object.entries(draft.files)) : start);
   const still = useRef(saved?.thumb ?? "");
   const saving = useSaving(files, saved, draft, () => runner.current?.picture() ?? Promise.resolve(still.current));
