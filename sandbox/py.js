@@ -2,7 +2,7 @@
 
 // What runs before the program. It puts a check in every loop so the page never freezes
 const before = String.raw`
-import ast, builtins, os, sys, traceback, types
+import ast, asyncio, builtins, os, sys, time, traceback, types, warnings
 from importlib.machinery import FileFinder, SourceFileLoader
 from time import perf_counter
 from pyodide.ffi import can_run_sync, run_sync
@@ -21,6 +21,59 @@ def build(code, path):
 class Loader(SourceFileLoader):
     def source_to_code(self, code, path, *, _optimize=-1):
         return build(code, path)
+
+# pygame's own ways of waiting freeze the page, so these wait for the browser
+def fix_pygame(page):
+    os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    warnings.filterwarnings("ignore", "The system font")
+    import pygame
+    RealClock, real_mode, timers = pygame.time.Clock, pygame.display.set_mode, {}
+
+    class Clock:
+        def __init__(self): self.real, self.due = RealClock(), 0
+        def __getattr__(self, name): return getattr(self.real, name)
+        def tick(self, framerate=0):
+            if framerate > 0 and can_run_sync():
+                now = perf_counter()
+                # a late turn gets made up, but not after a long break
+                self.due = self.due + 1 / framerate if now - self.due < .1 else now
+                while perf_counter() < self.due - .002: run_sync(page.frame())
+                framerate = 0
+            return self.real.tick(framerate)
+        tick_busy_loop = tick
+
+    # the site has its own fullscreen button, and pygame's would change the size of the game
+    def set_mode(size=(0, 0), flags=0, *rest, **more): return real_mode(size, flags & ~pygame.FULLSCREEN, *rest, **more)
+
+    def wait(milliseconds):
+        began = perf_counter()
+        time.sleep(max(milliseconds, 0) / 1000)
+        return round((perf_counter() - began) * 1000)
+
+    def wait_event(timeout=0):
+        began = perf_counter()
+        while True:
+            event = pygame.event.poll()
+            if event.type != pygame.NOEVENT or timeout > 0 and perf_counter() - began >= timeout / 1000: return event
+            if not can_run_sync(): raise RuntimeError("pygame.event.wait() doesn't work here.")
+            run_sync(page.frame())
+
+    def set_timer(event, millis, loops=0):
+        if isinstance(event, int): event = pygame.event.Event(event)
+        if event.type in timers: timers.pop(event.type).cancel()
+        if millis <= 0: return
+        def ring(left):
+            if left == 1: del timers[event.type]
+            else: again(left - 1)
+            try: pygame.event.post(event)
+            except pygame.error: pass
+        def again(left): timers[event.type] = asyncio.get_event_loop().call_later(millis / 1000, ring, left)
+        again(loops)
+
+    pygame.time.Clock, pygame.display.set_mode = Clock, set_mode
+    pygame.display.toggle_fullscreen = lambda: 1
+    pygame.time.wait = pygame.time.delay = wait
+    pygame.time.set_timer, pygame.event.wait = set_timer, wait_event
 
 def start(home, main, page):
     count, every = 0, 1
@@ -59,6 +112,7 @@ def start(home, main, page):
     program = sys.modules["__main__"] = types.ModuleType("__main__")
     program.__file__ = path
     try:
+        if page.pygame: fix_pygame(page)
         with open(path, "rb") as file: code = file.read()
         exec(build(code, path), program.__dict__)
     except SystemExit as e:
@@ -109,6 +163,15 @@ const runPy = async (main, list) => {
     return void (window.loadPyodide && console.error(e));
   }
 
+  const pygame = "pygame-ce" in py.loadedPackages;
+  if (pygame) {
+    const canvas = document.createElement("canvas");
+    canvas.id = "canvas"; // pygame looks for it by this name
+    canvas.width = canvas.height = 400;
+    document.body.prepend(canvas);
+    py.canvas.setCanvas2D(canvas);
+  }
+
   // a program that doesn't draw anything gets the console instead of an empty window
   const look = () => parent.postMessage({ type: "text", on: window.onlyText = !document.body.childElementCount }, "*");
   new MutationObserver(look).observe(document.body, { childList: true });
@@ -119,6 +182,8 @@ const runPy = async (main, list) => {
   addEventListener("message", e => { if (e.source === parent && e.data?.type === "answer") asked.shift()?.(String(e.data.text)); });
   let began = 0;
   await py.runPython(before, { globals: py.toPy({}) }).callPromising(home, main, {
+    pygame,
+    frame: () => new Promise(requestAnimationFrame),
     turn: () => new Promise(done => { waiting.push(done); turns.port2.postMessage(0); }),
     ask: text => new Promise(done => { flush(); asked.push(done); parent.postMessage({ type: "ask", text }, "*"); }),
     stuck() {

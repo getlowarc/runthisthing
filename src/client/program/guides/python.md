@@ -53,6 +53,39 @@ with open("level.txt") as file:
 
 Your program can write files too, but they go away when it stops.
 
+## Making games
+
+Pygame works here. Import it and your game shows up in the program window:
+
+```python
+import pygame
+
+pygame.init()
+screen = pygame.display.set_mode((400, 400))
+clock = pygame.time.Clock()
+x = 200
+
+while True:
+    for event in pygame.event.get():
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            x = event.pos[0]
+
+    keys = pygame.key.get_pressed()
+    if keys[pygame.K_RIGHT]:
+        x += 4
+    if keys[pygame.K_LEFT]:
+        x -= 4
+
+    screen.fill("navy")
+    pygame.draw.circle(screen, "gold", (x, 200), 40)
+    pygame.display.flip()
+    clock.tick(60)
+```
+
+- Click the game first if the keys don't do anything.
+- Every game uses pygame's own font, even if you ask for another one like Arial.
+- For pictures, add an `.svg` file and load it with `pygame.image.load("player.svg")`. Files like `.png` and `.mp3` don't work yet.
+
 ## What comes with it
 
 Almost everything that normally comes with Python works, like `random`, `math`, `time`, `datetime`, `json`, `re`, `collections`, `itertools`, `dataclasses` and `sqlite3`.
@@ -65,6 +98,6 @@ Errors go in the console, with the file and the line. A loop that never ends won
 
 ## What doesn't work yet
 
-- `turtle`, `pygame` and `tkinter`, so there's no drawing.
+- `turtle` and `tkinter`. Use `pygame` to draw.
 - `threading`, `subprocess` and anything else that starts another program.
 - Packages that need to open other websites, like `requests`.
