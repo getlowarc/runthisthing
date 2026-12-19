@@ -8,6 +8,10 @@ type About = {
   canSave: boolean; isOwner?: boolean; canSuggest?: boolean; onLike: (on: boolean) => Promise<unknown>;
 };
 
+export const tabList = (tabs: Tab[], to: (tab: Tab) => string, counts: Partial<Record<Tab, number>> = {}) => `<nav class="tabs program-tabs" aria-label="Program">
+    ${tabs.map(tab => [tab, counts[tab]] as const).map(([tab, n]) => `<a class="btn" href="${to(tab)}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(icons[tab])}<span class="word">${tab}<span class="quiet">${n ? " " + n : ""}</span></span></span></a>`).join("")}
+  </nav>`;
+
 export function programTop(selected: Tab | undefined, name: string, about: About) {
   const { by, byNick, from, counts, canSave, isOwner, canSuggest } = about;
   const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
@@ -37,9 +41,7 @@ export function programTop(selected: Tab | undefined, name: string, about: About
     </div>
   </div>
 
-  <nav class="tabs program-tabs" aria-label="Program">
-    ${about.tabs.map(tab => [tab, counts[tab]] as const).map(([tab, n]) => `<a class="btn" href="${about.to(tab)}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(icons[tab])}<span class="word">${tab}<span class="quiet">${n ? " " + n : ""}</span></span></span></a>`).join("")}
-  </nav>`;
+  ${tabList(about.tabs, about.to, counts)}`;
   pickTab(selected);
   $("name").textContent = name;
   const like = $("like"), others = about.likes - about.liked;
@@ -66,6 +68,12 @@ export function programTop(selected: Tab | undefined, name: string, about: About
   };
 }
 addEventListener("click", e => { const more = $("more-do"); if (more && !more.contains(e.target)) more.open = false; });
+
+/** Docs only shows up when there are some, even ones that aren't saved yet */
+export const docsTab = (paths: Iterable<string>) => {
+  const tab = document.querySelector<HTMLElement>('.program-tabs [title="Docs"]');
+  if (tab) tab.hidden = ![...paths].some(p => /\.md$/i.test(p));
+};
 
 export const pickTab = (tab = "") => {
   for (const a of document.querySelectorAll<HTMLAnchorElement>(".program-tabs a")) {

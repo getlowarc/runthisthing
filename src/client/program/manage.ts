@@ -2,11 +2,18 @@
 import { api } from "../account/account.ts";
 import { ask, buttons, sure } from "./parts.ts";
 
-export async function askName(label: string, start = "") {
-  const box = await ask(`<label class="ask-name">${label} <input name="name" required maxlength="100" pattern=".*\\S.*" title="Type a name" autocomplete="off"></label>${buttons("Save", "btn-main")}`, box => {
-    box.querySelector("input")!.value = start;
+/** problem says what's wrong with a name, if anything */
+export async function askName(label: string, start = "", problem?: (name: string) => string | undefined) {
+  const box = await ask(`<label class="ask-name"><span></span> <input name="name" required maxlength="100" pattern=".*\\S.*" title="Type a name" autocomplete="off"></label>${buttons("Save", "btn-main")}`, box => {
+    const input = box.querySelector("input")!;
+    box.querySelector("label span")!.textContent = label;
+    input.value = start;
+    if (problem) {
+      input.setSelectionRange(0, start.lastIndexOf(".") > 0 ? start.lastIndexOf(".") : start.length);
+      input.oninput = () => input.setCustomValidity(problem(input.value.trim()) ?? "");
+    }
     // Enter would press Cancel, since it's first
-    box.querySelector("input")!.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); box.querySelector<HTMLElement>("[value=yes]")!.click(); } };
+    input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); box.querySelector<HTMLElement>("[value=yes]")!.click(); } };
   });
   return box?.querySelector("input")!.value.trim();
 }

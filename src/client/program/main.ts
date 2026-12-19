@@ -1,4 +1,4 @@
-// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions and developers are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it
+// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions and developers are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
 import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
 import { card, cardGrid, sortHere, toCard } from "../cards.ts";
@@ -8,7 +8,7 @@ import { profileOf } from "../people/bond.ts";
 import { tell } from "../tell.ts";
 import { again, changed, here, leavePage, onLeave, turn } from "../visit.ts";
 import { fork, remove, rename, suggest } from "./manage.ts";
-import { pickTab, programTop, type Tab } from "./top.ts";
+import { docsTab, pickTab, programTop, tabList, type Tab } from "./top.ts";
 
 const address = (id: string, tab: Tab) => `/program/${id}${tab === "Run" ? "" : "/" + tab.toLowerCase()}`;
 // if you press Back after this, the page starts over instead of showing what was already saved
@@ -45,12 +45,12 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
-      signedIn: !!me.name, signUp: "/account", open, updated: p.updated, canSave: p.canSave, ...(id === "new" ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
+      signedIn: !!me.name, signUp: "/account", open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
     });
   }],
   ["docs", async (box, id, path) => {
     const { showDocs } = await here(import("../docs.ts"));
-    return p => showDocs(box, p.files, address(id, "Docs") + "/", path);
+    return p => showDocs(box, p.now, address(id, "Docs") + "/", path);
   }],
   ["discussion", async (box, id) => {
     const { loadComments, openDiscussion } = await here(import("../comments/Discussion.tsx"));
@@ -84,6 +84,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
   }],
 ]);
 
+const guides = import.meta.glob<string>("./guides/*.md", { query: "?raw", import: "default" });
 const kinds: Record<string, { name: string; kind?: string; files: Record<string, string> }> = {
   webpage: { name: "Webpage", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
   pjs: { name: "PJS", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
@@ -93,23 +94,30 @@ screens.set("new", async box => () => {
   box.innerHTML = Object.entries(kinds).map(([type, { name }]) => card({ name, url: "/program/new/" + type, icon: typeIcon(type) })).join("");
 });
 
+const startNew = async (kind: string, starter?: typeof kinds[string]) => ({
+  data: { updated: 0, canSave: true, ...starter, name: "New program", files: { ...starter?.files, ...starter && { "GUIDE.md": await guides[`./guides/${kind}.md`]!() } } }, error: "",
+});
+
 let drawn = ""; // what the top was made from
 export default async (swap: Swap) => {
-  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), n = more.join("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked] : undefined;
-  const tab = id === "new" ? starter ? "code" : "new" : asked !== "new" && screens.has(asked) ? asked : "run";
+  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked] : undefined;
+  const tab = id === "new" ? starter ? more[0] === "docs" ? "docs" : "code" : "new" : asked !== "new" && screens.has(asked) ? asked : "run";
   const staying = $("top")?.dataset.id === id;
   if (staying) pickTab(tab);
   const box = document.createElement("div");
   box.id = "screen";
   box.className = "under-tabs";
-  const [me, { data: p, error }, draw] = await Promise.all([getMe(), id === "new" ? { data: { updated: 0, canSave: true, ...starter, name: "New program" }, error: "" } : getProgram(id), screens.get(tab)!(box, id, n)]);
+  const [me, { data: p, error }, draw] = await Promise.all([getMe(), id === "new" ? startNew(asked, starter) : getProgram(id), screens.get(tab)!(box, starter ? "new/" + asked : id, (starter ? more.slice(1) : more).join("/"))]);
   if (error) {
     swap(me);
     return void ($("screen").textContent = error);
   }
   if (staying) { leavePage(); show(me); }
   else swap(me);
-  if (id === "new") $("top").innerHTML = `<h1 style="margin-bottom: 12px">New program</h1>`;
+  if (id === "new") {
+    $("top").innerHTML = `<h1 style="margin-bottom: 12px">New program</h1>${starter ? tabList(["Code", "Docs"], t => `/program/new/${asked}${t === "Docs" ? "/docs" : ""}`) : ""}`;
+    pickTab(tab);
+  }
   else {
     document.title = p.name;
     const about = JSON.stringify({ ...p, files: Object.keys(p.files), me: me.name });
@@ -117,13 +125,15 @@ export default async (swap: Swap) => {
     drawn = about;
     $("top").dataset.id = id;
   }
+  const files = readDraft(id === "new" ? p.kind : id)?.files ?? p.files; // with what you haven't saved
+  docsTab(Object.keys(files));
   $("screen").replaceWith(box);
-  await draw?.(p, me);
+  await draw?.({ ...p, now: files }, me);
 };
 
 function drawTop(p: any, me: Me, tab: string) {
   const id: string = p.id;
-  const tabs: Tab[] = ["Run", "Code", ...(Object.keys(p.files).some(f => /\.md$/i.test(f)) ? ["Docs" as const] : []), "Discussion", "Forks", ...(p.everSuggested ? ["Suggestions" as const] : []), "Developers"];
+  const tabs: Tab[] = ["Run", "Code", "Docs", "Discussion", "Forks", ...(p.everSuggested ? ["Suggestions" as const] : []), "Developers"];
   const onLike = async (on: boolean) => {
     if (!me.name) return void (location.href = "/account");
     return !tell((await call(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
