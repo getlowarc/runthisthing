@@ -9,6 +9,27 @@ const findFile = (files, to, from) => {
   return files.has(path) ? path : undefined;
 };
 
+// Puts a check at the start of a loop
+const inLoop = ({ type, node }, check) => {
+  if (!/^(For|While|Do)Statement$/.test(type.name)) return [];
+  const body = type.name === "DoStatement" ? node.firstChild.nextSibling : node.lastChild;
+  return body.name === "Block" ? [{ from: body.from + 1, text: check }] : [{ from: body.from, text: "{" + check }, { from: body.to, text: "}" }];
+};
+
+// The same for a webpage's JavaScript, see index.html. $slow is in spy.js, but workers don't have it
+const checkLoops = (code, parser) => {
+  if (!/\b(for|while|do)\b/.test(code)) return code;
+  const edits = [];
+  let broken = false, out = "", at = 0;
+  parser.parse(code).iterate({ enter: found => {
+    broken ||= found.type.isError;
+    edits.push(...inLoop(found, 'if(globalThis.$slow?.())throw new globalThis.Error("This loop ran for too long.");'));
+  } });
+  if (broken) return code; // the browser says what's wrong with it
+  for (const e of edits.sort((a, b) => a.from - b.from)) { out += code.slice(at, e.from) + e.text; at = e.from; }
+  return out + code.slice(at);
+};
+
 // Makes one program out of the main file and what it imports, like import "player.pjs". They share everything.
 // It also puts a check in every loop, so one that never ends stops instead of freezing
 const joinFiles = (files, main, parser) => {
@@ -18,16 +39,13 @@ const joinFiles = (files, main, parser) => {
     done.add(file);
     const code = files.get(file), edits = [];
     let broken;
-    parser.parse(code).iterate({ enter: ({ type, from, to, node }) => {
+    parser.parse(code).iterate({ enter: found => {
+      const { type, from, to, node } = found;
       if (type.isError) broken ??= from;
       if (type.name === "CallExpression" && /^size\s*\([^]*\b(P3D|OPENGL|WEBGL)\b/.test(code.slice(from, to))) is3D = true;
       const name = type.name === "ImportDeclaration" && !node.getChild("from") && node.getChild("String");
       if (name) edits.push({ from, to, file: code.slice(name.from + 1, name.to - 1) });
-      if (!/^(For|While|Do)Statement$/.test(type.name)) return;
-      const body = type.name === "DoStatement" ? node.firstChild.nextSibling : node.lastChild;
-      const check = `if($slow())throw new $Error("This loop ran for too long.");`;
-      if (body.name === "Block") edits.push({ from: body.from + 1, text: check });
-      else edits.push({ from: body.from, text: "{" + check }, { from: body.to, text: "}" });
+      edits.push(...inLoop(found, `if($slow())throw new $Error("This loop ran for too long.");`));
     } });
     const lineOf = at => code.slice(0, at).split("\n").length;
     if (broken !== undefined) wrong ??= { file, line: lineOf(broken) };
@@ -83,11 +101,10 @@ const runPjs = (main, list) => {
   let count = 0, began = 0, longest = 5000;
   const slow = () => {
     if (++count < 1000) return;
-    count = 0;
     const now = performance.now();
     if (!began) { began = now; setTimeout(() => began = 0); }
-    if (now - began < longest) return;
-    p.noLoop();
+    if (now - began < longest) return void (count = 0);
+    p.noLoop(); // count stays, so catching the error doesn't keep it going
     return true;
   };
 

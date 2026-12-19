@@ -43,6 +43,21 @@ test("names", () => {
   assert.ok(nameError(add(files, "empty/"), "", "empty"));
 });
 
+test("webpages: endless loops", () => {
+  const checkLoops = runInThisContext("(() => {" + readFileSync("sandbox/pjs.js", "utf8") + ";return checkLoops})()");
+  const check = (code: string): string => checkLoops(code, javascriptLanguage.parser);
+  let n = 0;
+  (globalThis as any).$slow = () => ++n > 500;
+  for (const code of ["while (true);", "for (;;) {}", "do ; while (true)", "while (1) while (1) ;", "while (1) { try { while (1); } catch {} }"]) {
+    n = 0;
+    assert.throws(() => new Function(check(code))(), /too long/, code);
+  }
+  delete (globalThis as any).$slow; // like in a worker
+  assert.equal(new Function(check("let a = 0;\nfor (let i = 0; i < 9; i++) a += i\nreturn a"))(), 36);
+  assert.equal(check("a;\nwhile (1)\n  b()\nc").split("\n").length, 4);
+  for (const same of ["let a = 1;", "while (1 {", '{"for": 1}']) assert.equal(check(same), same);
+});
+
 test(".pjs programs: endless loops and imports", () => {
   const joinFiles = runInThisContext(readFileSync("sandbox/pjs.js", "utf8") + ";joinFiles");
   const join = (files: Record<string, string>, main = "main.pjs") => joinFiles(new Map(Object.entries(files)), main, javascriptLanguage.parser);
