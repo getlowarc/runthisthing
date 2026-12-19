@@ -8,6 +8,7 @@ import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
+import { pages } from "./routes/pages.ts";
 import { people } from "./routes/people.ts";
 import { posts } from "./routes/posts.ts";
 import { programs } from "./routes/programs.ts";
@@ -65,6 +66,7 @@ app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
 app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), progress(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
+app.use(pages(env.DB, env.SITE!, path => env.ASSETS.fetch(new URL(path, env.SITE))));
 app.use(async (_req, res) => { res.status(404).type("html").send(await (await env.ASSETS.fetch(new URL("/404", env.SITE))).text()); });
 
 const onError: ErrorRequestHandler = (error, _req, res, next) => {

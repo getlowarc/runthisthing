@@ -9,6 +9,7 @@ import { filesError, list, mainOf, move, nameError, remove, sameFiles, setMain }
 import { merge } from "../src/client/program/merge.ts";
 import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
 import { comments } from "../src/server/routes/comments.ts";
+import { pages } from "../src/server/routes/pages.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
@@ -1226,5 +1227,31 @@ test("lists say what kind of program each one is", async () => {
     assert.ok(data.updated);
     assert.equal(await type(page.id), null);
   }
+  close();
+});
+
+test("search engines get a title, a description and a sitemap", async () => {
+  const { call, db, close } = await start();
+  const { id } = (await call("POST", "/", "a", { name: `</title><script>$& "hi"`, files })).data;
+  const asset = async (path: string) => new Response(`<title>RunThisThing</title>${path}`, { headers: { etag: "x", "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } });
+  const server = express().use(pages(fakeD1(db), "https://x", asset)).listen(0);
+  const get = async (path: string) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`); return { res, text: await res.text() }; };
+
+  for (const path of [`/program/${id}`, `/program/${id}/docs/a/b.md`, `/full/${id}`]) {
+    const { res, text } = await get(path);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-security-policy"), "frame-ancestors 'none'");
+    assert.notEqual(res.headers.get("etag"), "x");
+    assert.ok(text.startsWith("<title>&#60;/title&#62;&#60;script&#62;$&#38; &#34;hi&#34;</title>"), text);
+    assert.ok(text.includes("A webpage by orbitkid on RunThisThing.") && text.includes(`rel="canonical" href="https://x/program/${id}"`));
+    assert.ok(text.endsWith(path.startsWith("/full") ? "/full" : "/program"));
+  }
+  const gone = await get("/program/nope");
+  assert.deepEqual([gone.res.status, gone.text], [404, "<title>RunThisThing</title>/program"]);
+
+  const map = await get("/sitemap.xml");
+  assert.match(map.res.headers.get("content-type")!, /xml/);
+  assert.match(map.text, new RegExp(`<loc>https://x/program/${id}</loc><lastmod>\\d{4}-`));
+  server.close();
   close();
 });
