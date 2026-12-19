@@ -18,6 +18,7 @@ export { default as js } from "@tabler/icons/outline/file-type-js.svg?raw";
 export { default as json } from "@tabler/icons/outline/json.svg?raw";
 export { default as markdown } from "@tabler/icons/outline/markdown.svg?raw";
 export { default as maximize } from "@tabler/icons/outline/maximize.svg?raw";
+export { default as plus } from "@tabler/icons/outline/plus.svg?raw";
 export { default as newFile } from "@tabler/icons/outline/file-plus.svg?raw";
 export { default as newFolder } from "@tabler/icons/outline/folder-plus.svg?raw";
 export { default as palette } from "@tabler/icons/outline/palette.svg?raw";
