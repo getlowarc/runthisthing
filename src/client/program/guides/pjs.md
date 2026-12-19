@@ -38,7 +38,7 @@ All of normal JavaScript works too, like `let`, arrow functions and classes.
 
 - To pick which file runs, open a `.pjs` file's menu and choose "Set as main file".
 - To put a file in a folder, make the folder first or name the file something like `enemies/bat.pjs`.
-- You can't add `.png`, `.jpg` or sound files yet.
+- You can't add `.png`, `.jpg` or sound files.
 
 ## Importing
 

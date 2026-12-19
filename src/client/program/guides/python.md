@@ -84,7 +84,7 @@ while True:
 
 - Click the game first if the keys don't do anything.
 - Every game uses pygame's own font, even if you ask for another one like Arial.
-- For pictures, add an `.svg` file and load it with `pygame.image.load("player.svg")`. Files like `.png` and `.mp3` don't work yet.
+- For pictures, add an `.svg` file and load it with `pygame.image.load("player.svg")`. Files like `.png` and `.mp3` don't work.
 
 ## Drawing with turtle
 
@@ -103,7 +103,7 @@ turtle.end_fill()
 turtle.done()
 ```
 
-The window is 600 by 600. Change it with `turtle.setup(800, 500)`. Picture files like `.gif` don't work in it yet.
+The window is 600 by 600. Change it with `turtle.setup(800, 500)`. Picture files like `.gif` don't work in it.
 
 ## What comes with it
 

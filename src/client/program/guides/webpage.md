@@ -11,13 +11,14 @@ This file is only here to help. Change it or delete it whenever you want.
 | `.html` | A page. `index.html` is the one that runs, unless you pick another |
 | `.css` | Colors, sizes and where things go |
 | `.js` | Code |
+| `.ts` | Code with types. See TypeScript below |
 | `.json`, `.txt` | Data your code can read |
 | `.svg` | A picture |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
 - To pick which page runs, open an `.html` file's menu and choose "Set as main file".
 - To put a file in a folder, make the folder first or name the file something like `pages/about.html`.
-- You can't add `.png`, `.jpg` or sound files yet.
+- You can't add `.png`, `.jpg` or sound files.
 
 ## HTML
 
@@ -186,6 +187,32 @@ CSS files can do it too. This goes at the very top:
 ```css
 @import "colors.css";
 ```
+
+## TypeScript
+
+TypeScript is JavaScript where you can say what kind of thing something is. Put it in a `.ts` file and use it the same way:
+
+```html
+<script type="module" src="game.ts"></script>
+```
+
+```ts
+interface Player {
+  name: string;
+  score: number;
+}
+
+function win(player: Player, points = 1) {
+  player.score += points;
+  console.log(player.name + " has " + player.score);
+}
+
+win({ name: "Sam", score: 0 });
+```
+
+- Types get taken out before your code runs. Nothing checks them, so a wrong one won't stop your program.
+- You can import it with `./player.ts` or just `./player`.
+- `namespace` and `.tsx` files don't work. Use `import` and `export` instead of `namespace`.
 
 ## Reading a file
 

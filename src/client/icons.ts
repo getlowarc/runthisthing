@@ -15,6 +15,7 @@ export { default as home } from "@tabler/icons/outline/home.svg?raw";
 export { default as html } from "@tabler/icons/outline/file-type-html.svg?raw";
 export { default as info } from "@tabler/icons/outline/info-circle.svg?raw";
 export { default as js } from "@tabler/icons/outline/file-type-js.svg?raw";
+export { default as ts } from "@tabler/icons/outline/file-type-ts.svg?raw";
 export { default as json } from "@tabler/icons/outline/json.svg?raw";
 export { default as markdown } from "@tabler/icons/outline/markdown.svg?raw";
 export { default as maximize } from "@tabler/icons/outline/maximize.svg?raw";

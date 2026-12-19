@@ -1,6 +1,6 @@
 import { isPjs, isPy, mainOf, type Files } from "./files.ts";
 
-const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["css", "text/css"], ["json", "application/json"], ["html", "text/html"], ["svg", "image/svg+xml"]]);
+const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["ts", "text/typescript"], ["css", "text/css"], ["json", "application/json"], ["html", "text/html"], ["svg", "image/svg+xml"]]);
 
 /** The file a link on a page goes to. Nothing for other sites, or for links to the page itself */
 function linked(to: string, page: string) {
