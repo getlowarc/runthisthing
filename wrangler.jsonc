@@ -9,7 +9,7 @@
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "runthisthing" }], // code and thumbnails
   "triggers": { "crons": ["*/5 * * * *", "0 9 * * *"] }, // urgent reports, and the daily cleanup
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@runthisthing.com"] }],
-  "vars": { "SITE": "https://runthisthing.com" },
+  "vars": { "SITE": "https://runthisthing.com", "GITHUB_ID": "Ov23lijaNbQVRToCbUCN" }, // the client ids are public, the secrets are set in Cloudflare
   "routes": [{ "pattern": "runthisthing.com", "custom_domain": true }],
   "previews": {}
 }
