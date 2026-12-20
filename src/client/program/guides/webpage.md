@@ -241,6 +241,21 @@ console.log(pets);
 
 The script needs `type="module"`. The database starts empty every time.
 
+## Using Lua
+
+Your page can run Lua too. Keep it in its own file, like `game.lua`:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js"></script>
+<script type="module">
+  const lua = await new wasmoon.LuaFactory().createEngine();
+  lua.global.set("show", text => document.body.append(text));
+  await lua.doString(await (await fetch("game.lua")).text());
+</script>
+```
+
+In `game.lua`, `show("Hi!")` puts words on the page and `print` goes to the console.
+
 ## Libraries
 
 You can use code from jsDelivr, unpkg, cdnjs and a few other sites like them:
