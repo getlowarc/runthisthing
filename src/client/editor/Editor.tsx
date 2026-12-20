@@ -1,4 +1,5 @@
 // CodeMirror, with a separate undo history and cursor for each file
+import { autocompletion } from "@codemirror/autocomplete";
 import { indentWithTab } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
@@ -9,6 +10,8 @@ import { EditorView, keymap } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef, type RefObject } from "react";
+import type { Settings } from "../../programSettings.ts";
+import { indentLines } from "./indent.ts";
 
 export type States = Map<string, EditorState>;
 type Props = {
@@ -16,6 +19,7 @@ type Props = {
   text: string;
   states: States;
   view: RefObject<EditorView | null>;
+  settings: Settings;
   onChange: (path: string, text: string) => void;
   onRun: () => void;
 };
@@ -36,13 +40,19 @@ export const loadLanguage = async (path: string) => {
   try { languages.set(kind, await later.get(kind)!()); } catch {}
 };
 export const languageFor = (path: string) => languages.get(kindOf(path))?.() ?? [];
-const language = new Compartment();
+const language = new Compartment(), options = new Compartment();
+const optionsFrom = ({ indent, wrap, brackets, hints }: Settings): Extension => [
+  indent ? [indentUnit.of(indent === "tab" ? "\t" : " ".repeat(+indent)), EditorState.tabSize.of(+indent || 4)] : [],
+  wrap ? EditorView.lineWrapping : [],
+  brackets ? [] : EditorState.languageData.of(() => [{ closeBrackets: { brackets: [] } }]),
+  hints ? [] : autocompletion({ activateOnTyping: false }),
+];
 
 export function Editor(props: Props) {
   const box = useRef<HTMLDivElement>(null);
   const now = useRef(props);
   now.current = props;
-  const { path, text, states, view } = props;
+  const { path, text, states, view, settings } = props;
 
   useEffect(() => {
     view.current = new EditorView({ parent: box.current! });
@@ -55,7 +65,9 @@ export function Editor(props: Props) {
       doc: text,
       extensions: [
         Prec.highest(keymap.of([{ key: "Mod-Enter", run }])),
+        Prec.highest(options.of([])),
         basicSetup,
+        indentLines,
         keymap.of([indentWithTab]),
         syntaxHighlighting(classHighlighter),
         language.of([]),
@@ -69,10 +81,12 @@ export function Editor(props: Props) {
     });
     view.current!.setState(state);
     view.current!.dispatch({
-      effects: [language.reconfigure(languageFor(path)), EditorView.scrollIntoView(state.selection.main, { y: "center" })],
+      effects: [language.reconfigure(languageFor(path)), options.reconfigure(optionsFrom(settings)), EditorView.scrollIntoView(state.selection.main, { y: "center" })],
     });
     if (!languages.has(kindOf(path))) void loadLanguage(path).then(() => { if (now.current.path === path) view.current?.dispatch({ effects: language.reconfigure(languageFor(path)) }); });
   }, [path]);
+
+  useEffect(() => view.current!.dispatch({ effects: options.reconfigure(optionsFrom(settings)) }), [settings]);
 
   return <div className="editor" ref={box} />;
 }

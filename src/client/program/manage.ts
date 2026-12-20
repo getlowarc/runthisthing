@@ -1,4 +1,5 @@
 // Forking, renaming, deleting and suggesting changes
+import { indents, readSettings, type Settings } from "../../programSettings.ts";
 import { api } from "../account/account.ts";
 import { ask, buttons, sure } from "./parts.ts";
 
@@ -33,6 +34,24 @@ export async function suggest(id: string, name: string, note: string | null) {
 export async function rename(id: string, name: string) {
   const to = await askName("Rename your program", name);
   return to && to !== name ? { ...await api("/programs/" + id, { name: to }, "PATCH"), name: to } : undefined;
+}
+
+export async function askSettings(id: string, now: Settings) {
+  const check = (name: keyof Settings, text: string) => `<label><input type="checkbox" name="${name}" ${now[name] ? "checked" : ""}> ${text}</label>`;
+  const box = await ask(`<fieldset><legend>Code</legend>
+      <label>Indent <select name="indent">${[...indents].map(([value, text]) => `<option value="${value}" ${value === now.indent ? "selected" : ""}>${text}</option>`).join("")}</select></label>
+      ${check("wrap", "Wrap long lines")}${check("brackets", "Close brackets and quotes")}${check("hints", "Suggest code while typing")}
+    </fieldset>
+    <fieldset><legend>Program</legend>${check("rerun", "Restart after edits")}${check("console", "Open the console on Run")}</fieldset>
+    ${buttons("Save", "btn-main")}`, box => {
+    box.ariaLabel = "Program settings";
+    // Enter would press Cancel, since it's first
+    box.onkeydown = e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) { e.preventDefault(); box.querySelector<HTMLElement>("[value=yes]")!.click(); } };
+  });
+  if (!box) return;
+  const got = new FormData(box.querySelector("form")!);
+  const settings = Object.fromEntries(Object.keys(now).map(key => [key, key === "indent" ? got.get(key) : got.has(key)]));
+  return api(`/programs/${id}/settings`, readSettings(settings), "PUT");
 }
 
 export const remove = async (id: string, name: string) =>

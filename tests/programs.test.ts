@@ -131,6 +131,20 @@ test("fork, rename and delete", async () => {
   close();
 });
 
+test("program settings", async () => {
+  const { call, close } = await start();
+  const { id } = (await call("POST", "/", "a", { name: "Space Dodge", files })).data, get = async (id: string) => (await call("GET", "/" + id)).data;
+  const usual = { indent: "", wrap: false, brackets: true, hints: true, rerun: true, console: false }, before = await get(id);
+  assert.deepEqual(before.settings, usual);
+  for (const who of ["", "b"]) assert.equal((await call("PUT", `/${id}/settings`, who, { wrap: true })).status, 403);
+  assert.deepEqual((await call("PUT", `/${id}/settings`, "a", { indent: "tab", wrap: true, hints: "no", more: 1 })).data, { ...usual, indent: "tab", wrap: true });
+  const after = await get(id);
+  assert.deepEqual([after.settings.indent, after.updated], ["tab", before.updated]); // not a save, or unsaved code would clash with it
+  assert.deepEqual((await get((await call("POST", `/${id}/fork`, "b", {})).data.id)).settings, after.settings);
+  assert.deepEqual((await call("PUT", `/${id}/settings`, "a", { indent: "9999" })).data, usual);
+  close();
+});
+
 test("suggest changes and accept them", async () => {
   const { call, close } = await start();
   const { id, updated } = (await call("POST", "/", "a", { name: "Space Dodge", files: { a: "1\n2\n3", b: "b" } })).data;

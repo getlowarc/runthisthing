@@ -16,6 +16,7 @@ export type Saved = {
   files: Files;
   signedIn: boolean;
   canSave: boolean;
+  settings?: object;
   signUp: string;
   open: (id: string) => void;
   onFiles?: (paths: Iterable<string>) => void;

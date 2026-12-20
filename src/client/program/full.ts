@@ -8,7 +8,7 @@ try { program = window.opener?.playing?.[id]?.(); } catch {} // the other tab co
 if (!program) {
   const { data: p, error } = await call("/programs/" + id);
   if (error) box.textContent = error;
-  else program = { name: p.name, by: p.by, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img };
+  else program = { name: p.name, by: p.by, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img, console: p.settings.console };
 }
 if (program) {
   document.title = program.name;

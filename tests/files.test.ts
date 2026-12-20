@@ -1,3 +1,5 @@
+import { EditorState } from "@codemirror/state";
+import { indentOf } from "../src/client/editor/indent.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -41,6 +43,12 @@ test("names", () => {
   assert.equal(nameError(files, "", "Index.html", "index.html"), undefined);
   for (const bad of ["", " ", "..", "../x", "a//b", "a:b", "INDEX.html", "js", "index.html/x"]) assert.ok(nameError(files, "", bad), bad);
   assert.ok(nameError(add(files, "empty/"), "", "empty"));
+});
+
+test("indent lines", () => {
+  const of = (doc: string, n: number) => indentOf(EditorState.create({ doc }), n);
+  const doc = "a\n  b\n\n    c\n\nd\n\te\n      ";
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => of(doc, n)), [0, 2, 2, 4, 0, 0, 4, 6]);
 });
 
 test("webpages: endless loops", () => {

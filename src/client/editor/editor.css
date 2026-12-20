@@ -123,8 +123,9 @@
 .editor .cm-editor { height: 100%; background: var(--bg); color: var(--text); font-size: 14px; }
 .editor .cm-editor.cm-focused { outline: none; }
 .editor .cm-scroller { font-family: ui-monospace, Consolas, monospace; line-height: 1.5; }
-.editor .cm-gutters { border: 0; background: var(--bg); color: var(--quiet); }
-.editor :is(.cm-activeLine, .cm-activeLineGutter) { background: color-mix(in srgb, var(--hover), transparent 50%); }
+.editor .cm-gutters { border: 0; background: light-dark(#e8e8e8, #111); color: var(--quiet); }
+.editor .cm-indent { background: repeating-linear-gradient(to right, var(--press) 0 1px, transparent 1px var(--unit)) 6px 0 / var(--indent) 100% no-repeat; }
+.editor :is(.cm-activeLine, .cm-activeLineGutter) { background-color: color-mix(in srgb, var(--hover), transparent 50%); }
 .editor .cm-cursor.cm-cursor { border-left-color: var(--text); }
 .editor .cm-selectionBackground.cm-selectionBackground.cm-selectionBackground.cm-selectionBackground { background: light-dark(#add6ff, #264f78); }
 .editor .cm-matchingBracket.cm-matchingBracket.cm-matchingBracket { outline: 1px solid var(--border); background: none; }

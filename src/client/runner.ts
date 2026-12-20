@@ -12,6 +12,7 @@ export type Program = {
   files: Files;
   size?: [number, number]; // canvas size from last time, so the window doesn't jump
   thumb?: string;
+  console?: boolean; // opens when it starts
 };
 
 const signs: Record<string, string> = { error: icons.circleX, warn: icons.warning, info: icons.info };
@@ -184,6 +185,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
       note.hidden = false;
       return;
     }
+    if (program.console && !frame && !next) openConsole(true);
     next?.remove();
     next = document.createElement("iframe");
     next.className = "is-next";

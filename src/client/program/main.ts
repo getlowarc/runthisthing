@@ -1,4 +1,5 @@
 // One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions and developers are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
+import type { Settings } from "../../programSettings.ts";
 import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
 import { card, cardGrid, sortHere, toCard } from "../cards.ts";
@@ -6,8 +7,8 @@ import { keyFor, readDraft } from "../editor/draft.ts";
 import { $, esc, getMe, icon, personLink, show, typeIcon, type Me } from "../page.ts";
 import { profileOf } from "../people/bond.ts";
 import { tell } from "../tell.ts";
-import { again, changed, here, leavePage, onLeave, turn } from "../visit.ts";
-import { fork, remove, rename, suggest } from "./manage.ts";
+import { again, changed, here, leavePage, onLeave, turn, untilLeave } from "../visit.ts";
+import { askSettings, fork, remove, rename, suggest } from "./manage.ts";
 import { docsTab, pickTab, programTop, tabList, type Tab } from "./top.ts";
 
 const address = (id: string, tab: Tab) => `/program/${id}${tab === "Run" ? "" : "/" + tab.toLowerCase()}`;
@@ -37,7 +38,9 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     box.className = "run-area";
     return p => {
       const runner = createRunner(box.appendChild(document.createElement("section")));
-      runner.load({ name: p.name, by: p.by, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img });
+      const load = (settings: Settings) => runner.load({ name: p.name, by: p.by, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img, console: settings.console });
+      load(p.settings);
+      addEventListener("settings", e => load((e as CustomEvent).detail), { signal: untilLeave() });
       onLeave(runner.destroy);
     };
   }],
@@ -45,7 +48,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
-      signedIn: !!me.name, signUp: "/account", open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
+      signedIn: !!me.name, signUp: "/account", open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
     });
   }],
   ["docs", async (box, id, path) => {
@@ -176,6 +179,11 @@ function drawTop(p: any, me: Me, tab: string) {
     if (p.canSave && document.querySelector(".save.is-changed")) return tell("Save your changes first.");
     const done = await suggest(id, p.fromName, p.suggested);
     if (done && !tell(done.error)) location.href = address(done.data.program, "Suggestions") + "/" + done.data.id;
+  };
+  if (p.canSave) $("program-settings").onclick = async () => {
+    $("more-do").open = false;
+    const done = await askSettings(id, p.settings);
+    if (done && !tell(done.error)) dispatchEvent(new CustomEvent("settings", { detail: p.settings = done.data }));
   };
   if (!p.isOwner) return;
   $("rename").onclick = async () => {
