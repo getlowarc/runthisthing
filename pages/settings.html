@@ -77,12 +77,13 @@
           <button type="button" class="btn btn-second setting-open" aria-label="Change password"><span>Change</span></button>
         </div>
         <div class="setting-fold" hidden>
-          <label>Current password <input name="now" type="password" autocomplete="current-password" required></label>
+          <label id="password-now">Current password <input name="now" type="password" autocomplete="current-password" required></label>
           <label>New password (at least 8 characters) <input name="new" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
           <p class="account-error" role="alert"></p>
           <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Change password</span></button></div>
         </div>
       </form>
+      <div id="ways"></div>
       <form class="setting" id="others">
         <div class="setting-top">
           <div><h3>Devices</h3><p class="quiet account-error" role="alert"></p></div>
@@ -99,7 +100,7 @@
           <button type="button" class="btn btn-second setting-open"><span>Delete account</span></button>
         </div>
         <div class="setting-fold" hidden>
-          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <label id="delete-password">Password <input name="password" type="password" autocomplete="current-password" required></label>
           <p class="account-error" role="alert"></p>
           <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-danger can-load"><span>Delete account</span></button></div>
         </div>

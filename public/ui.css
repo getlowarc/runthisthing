@@ -848,6 +848,11 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .talk form { display: flex; align-items: end; gap: 8px; margin-top: 4px; }
 .account-error { font-weight: 600; }
 .account-error:empty { display: none; }
+.account-ways { display: grid; gap: 8px; }
+.account-ways[hidden] { display: none; }
+.account-ways .btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.account-ways svg { width: 18px; height: 18px; flex: none; }
+.account-or { order: 9; margin: 4px 0 0; text-align: center; color: var(--quiet, inherit); }
 /* empty until it isn't sure about you, so this hides its gap */
 .account-bots:not(.is-asking) { margin-top: -12px; }
 /* settings: groups of rows. Each row says what it is and what it's set to, and its form opens under it */
@@ -859,7 +864,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .settings-group.is-danger > h2 { border-color: var(--danger-fill); color: var(--danger); }
 .setting { padding: 14px 16px; }
 .setting[hidden] { display: none; }
-.setting + .setting { border-top: 1px solid var(--press); }
+.setting + .setting, #ways > .setting, #ways + .setting { border-top: 1px solid var(--press); }
 .setting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .setting-top > div { min-width: 0; }
 .setting h3 { margin: 0; font-size: 15px; }

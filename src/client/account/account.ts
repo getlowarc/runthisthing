@@ -27,6 +27,15 @@ const newPassword = field("Password (at least 8 characters)", 'name="password" t
 const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i).toLocaleString("en", { month: "long" }));
 
 const notSure = "We couldn't check if you're a bot. Try again.";
+
+export const wayNames: Record<string, string> = { google: "Google", github: "GitHub" };
+// their own logos, the way they ask for them to be shown
+const logos: Record<string, string> = {
+  google: `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`,
+  github: `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>`,
+};
+/** Google and GitHub, the ones that are set up */
+export const ways = () => call("/sign-ups").then(r => (r.data.ways ?? []) as string[]);
 /** For what bots go after */
 const checked = async (path: string, body: object, pass: string) => {
   const { error, code } = await api(path, body, "POST", { "x-captcha-response": pass });
@@ -37,12 +46,19 @@ type Step = { title: string; inside: string; bots?: boolean; button?: string; li
 
 export function openAccount(box: HTMLElement, { here, done }: { here: string; done: string }) {
   let born = "", check: ReturnType<typeof botCheck> | undefined;
+  const turnedOn = ways();
 
   const show = ({ title, inside, bots, button, links = [], send }: Step) => {
     check?.stop();
     box.innerHTML = `<form class="account"><h1 tabindex="-1">${title}</h1>${inside}${bots ? `<div class="account-bots"></div>` : ""}<p class="account-error" role="alert"></p>
       ${button ? `<button class="btn btn-main can-load"><span>${button}</span></button>` : ""}
       ${links.map(([words]) => `<button type="button" class="link">${words}</button>`).join("")}</form>`;
+    const spot = box.querySelector<HTMLElement>(".account-ways");
+    if (spot) void turnedOn.then(on => {
+      spot.hidden = !on.length;
+      spot.insertAdjacentHTML("afterbegin", on.map(w => `<button type="button" class="btn btn-second" value="${w}">${logos[w]}<span>Continue with ${wayNames[w]}</span></button>`).join(""));
+      for (const b of spot.querySelectorAll("button")) b.onclick = () => goTo(b.value, spot);
+    });
     const mine = check = bots ? botCheck(box.querySelector<HTMLElement>(".account-bots")!) : undefined;
     const form = box.querySelector("form")!, error = box.querySelector(".account-error")!, main = box.querySelector<HTMLButtonElement>(".btn-main");
     box.querySelectorAll<HTMLElement>(".link").forEach((b, i) => b.onclick = links[i]![1]);
@@ -61,6 +77,18 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     };
     (form.querySelector<HTMLElement>("input, select") ?? box.querySelector("h1"))!.focus();
   };
+
+  // off to Google or GitHub, and back here after
+  const goTo = async (way: string, spot: HTMLElement) => {
+    const agree = box.querySelector<HTMLInputElement>("[name=terms]"), up = !!agree;
+    if (agree && !agree.reportValidity()) return;
+    const again = here + location.search;
+    const { data, error } = await api("/auth/sign-in/social", { provider: way, callbackURL: again, newUserCallbackURL: again, errorCallbackURL: here, disableRedirect: true, ...up && { requestSignUp: true, born, terms } });
+    if (data.url) location.href = data.url;
+    else box.querySelector(".account-error")!.textContent = error;
+    spot.hidden = false;
+  };
+  const orWays = `<div class="account-ways" hidden><p class="account-or">or</p></div>`;
 
   const signUp = async () => (await api("/sign-ups")).data.open === false ? show({
     title: "Sign-ups aren't open yet",
@@ -91,8 +119,8 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const signUpEmail = () => show({
     title: "Sign up",
-    inside: email + newPassword + `<label class="account-check"><input type="checkbox" name="terms" required>
-      <span>I agree to the <a href="/legal#terms" target="_blank">Terms</a> and <a href="/legal#privacy" target="_blank">Privacy Policy</a></span></label>`,
+    inside: `<label class="account-check"><input type="checkbox" name="terms" required>
+      <span>I agree to the <a href="/legal#terms" target="_blank">Terms</a> and <a href="/legal#privacy" target="_blank">Privacy Policy</a></span></label>` + orWays + email + newPassword,
     bots: true,
     button: "Sign up",
     links: [["I already have an account", signIn]],
@@ -120,7 +148,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const signIn = () => show({
     title: "Sign in",
-    inside: email + field("Password", 'name="password" type="password" autocomplete="current-password"'),
+    inside: orWays + email + field("Password", 'name="password" type="password" autocomplete="current-password"'),
     button: "Sign in",
     links: [["I forgot my password", forgot], ["Make an account", signUp]],
     async send(get) {
@@ -183,7 +211,17 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const query = new URLSearchParams(location.search);
   const token = query.get("token");
   if (token) history.replaceState(null, "", here + "/reset"); // it's as good as a password, so don't leave it in the address
-  if (query.has("error")) oldLink();
+  // what Google and GitHub sign-ins come back with when something's wrong
+  const said = (words: string) => { box.querySelector(".account-error")!.textContent = words; };
+  const error = query.get("error") ?? "";
+  if (error) history.replaceState(null, "", location.pathname);
+  if (error === "signup_disabled") { askAge(); said("You don't have an account yet."); }
+  else if (error === "account_not_linked") { signIn(); said("That email already has an account. Sign in with it, then connect it in Settings."); }
+  else if (error === "unconfirmed") { signIn(); said("Confirm your email there first."); }
+  else if (error === "closed") void signUp();
+  else if (error === "access_denied") signIn();
+  else if (/state|oauth|code|provider|user_info|email/.test(error)) { signIn(); said("That didn't work. Try again."); }
+  else if (query.has("error")) oldLink();
   else if (token) reset(token);
   else if (location.pathname.endsWith("/sign-up")) void signUp();
   else if (location.pathname.endsWith("/reset")) forgot();
