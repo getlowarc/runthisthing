@@ -33,7 +33,7 @@ const send = async (to: string, email: Email) => {
 const signUps = () => env.SIGN_UPS?.trim() || (local ? "open" : "");
 
 let made: ReturnType<typeof makeAuth> | undefined;
-const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, signUps: signUps(), send, later: waitUntil });
+const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, botSecret: env.TURNSTILE_SECRET || (local ? "1x0000000000000000000000000000000AA" : ""), signUps: signUps(), send, later: waitUntil });
 const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
 const userId = (req: Request) => {
   const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);

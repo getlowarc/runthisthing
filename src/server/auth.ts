@@ -1,6 +1,7 @@
 // Accounts. Better Auth handles passwords, sessions and the email links
 import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
+import { captcha } from "better-auth/plugins/captcha";
 import { oldEnough } from "../age.ts";
 import { terms } from "../terms.ts";
 import type { Email } from "./email.ts";
@@ -9,12 +10,13 @@ type Setup = {
   database: BetterAuthOptions["database"];
   site?: string;
   secret?: string;
+  botSecret?: string; // Cloudflare's half of the bot check. Without it nobody can sign up
   signUps: string; // "open", or the only emails that can sign up
   send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
 };
 
-export const makeAuth = ({ database, site, secret, signUps, send, later }: Setup) => {
+export const makeAuth = ({ database, site, secret, botSecret = "", signUps, send, later }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
   const invited = signUps.toLowerCase().split(/[\s,]+/);
   const mail = async (to: string, email: Email) => later(send(to, email));
@@ -58,6 +60,12 @@ export const makeAuth = ({ database, site, secret, signUps, send, later }: Setup
       },
       deleteUser: { enabled: true },
     },
+    plugins: [captcha({
+      provider: "cloudflare-turnstile",
+      secretKey: botSecret,
+      endpoints: ["/sign-up/email", "/request-password-reset"],
+      ...site.startsWith("http://localhost:") ? {} : { expectedAction: "account", allowedHostnames: [new URL(site).hostname] }, // the test keys don't send these back
+    })],
     account: { accountLinking: { disableImplicitLinking: true } }, // a matching email isn't proof it's the same person
     session: { expiresIn: 30 * 86400 },
     rateLimit: {

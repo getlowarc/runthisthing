@@ -848,6 +848,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .talk form { display: flex; align-items: end; gap: 8px; margin-top: 4px; }
 .account-error { font-weight: 600; }
 .account-error:empty { display: none; }
+/* empty until it isn't sure about you, so this hides its gap */
+.account-bots:not(.is-asking) { margin-top: -12px; }
 /* settings: groups of rows. Each row says what it is and what it's set to, and its form opens under it */
 .settings > .page-top { max-width: 642px; margin-inline: auto; }
 .settings-group { max-width: 640px; margin: 0 auto 28px; border: 1px solid var(--press); border-radius: 8px; }

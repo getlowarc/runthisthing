@@ -2,12 +2,13 @@
 import { oldEnough } from "../../age.ts";
 import { terms } from "../../terms.ts";
 import { change, here as forThisPage } from "../visit.ts";
+import { botCheck } from "./bots.ts";
 
 /** Finishes even if you go to another page first */
-export async function call(path: string, body?: object, method = body ? "POST" : "GET") {
+export async function call(path: string, body?: object, method = body ? "POST" : "GET", headers = {}) {
   if (method !== "GET") change();
   try {
-    const res = await fetch("/api" + path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json" } });
+    const res = await fetch("/api" + path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json", ...headers } });
     const data = await res.json().catch(() => ({}));
     if (res.ok) return { data, code: "", error: "" };
     const error = res.status === 429 && !data.error ? "Too many tries. Wait a minute, then try again." : data.error ?? data.message ?? "Something broke on our end. Try again.";
@@ -25,15 +26,24 @@ const email = field("Email", 'name="email" type="email" autocomplete="email"');
 const newPassword = field("Password (at least 8 characters)", 'name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128"');
 const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i).toLocaleString("en", { month: "long" }));
 
-type Step = { title: string; inside: string; button?: string; links?: [string, () => void][]; send?: (get: (key: string) => string) => Promise<string | void> | string | void };
+const notSure = "We couldn't check if you're a bot. Try again.";
+/** For what bots go after */
+const checked = async (path: string, body: object, pass: string) => {
+  const { error, code } = await api(path, body, "POST", { "x-captcha-response": pass });
+  return ["VERIFICATION_FAILED", "MISSING_RESPONSE"].includes(code) ? notSure : error;
+};
+
+type Step = { title: string; inside: string; bots?: boolean; button?: string; links?: [string, () => void][]; send?: (get: (key: string) => string, pass: string) => Promise<string | void> | string | void };
 
 export function openAccount(box: HTMLElement, { here, done }: { here: string; done: string }) {
-  let born = "";
+  let born = "", check: ReturnType<typeof botCheck> | undefined;
 
-  const show = ({ title, inside, button, links = [], send }: Step) => {
-    box.innerHTML = `<form class="account"><h1 tabindex="-1">${title}</h1>${inside}<p class="account-error" role="alert"></p>
+  const show = ({ title, inside, bots, button, links = [], send }: Step) => {
+    check?.stop();
+    box.innerHTML = `<form class="account"><h1 tabindex="-1">${title}</h1>${inside}${bots ? `<div class="account-bots"></div>` : ""}<p class="account-error" role="alert"></p>
       ${button ? `<button class="btn btn-main can-load"><span>${button}</span></button>` : ""}
       ${links.map(([words]) => `<button type="button" class="link">${words}</button>`).join("")}</form>`;
+    const mine = check = bots ? botCheck(box.querySelector<HTMLElement>(".account-bots")!) : undefined;
     const form = box.querySelector("form")!, error = box.querySelector(".account-error")!, main = box.querySelector<HTMLButtonElement>(".btn-main");
     box.querySelectorAll<HTMLElement>(".link").forEach((b, i) => b.onclick = links[i]![1]);
     form.onsubmit = async e => {
@@ -42,7 +52,10 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
       error.textContent = "";
       main.classList.add("is-loading");
       const data = new FormData(form);
-      const problem = await send?.(key => String(data.get(key) ?? ""));
+      const pass = await mine?.pass();
+      if (check !== mine) return; // went to another step while it was checking
+      const problem = pass === "" ? notSure : await send?.(key => String(data.get(key) ?? ""), pass ?? "");
+      if (problem && pass) mine?.again();
       main.classList.remove("is-loading");
       if (problem) error.textContent = problem;
     };
@@ -80,11 +93,12 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     title: "Sign up",
     inside: email + newPassword + `<label class="account-check"><input type="checkbox" name="terms" required>
       <span>I agree to the <a href="/legal#terms" target="_blank">Terms</a> and <a href="/legal#privacy" target="_blank">Privacy Policy</a></span></label>`,
+    bots: true,
     button: "Sign up",
     links: [["I already have an account", signIn]],
-    async send(get) {
+    async send(get, pass) {
       const to = get("email");
-      const { error } = await api("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here });
+      const error = await checked("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here }, pass);
       if (error) return error;
       checkEmail(to);
     },
@@ -119,10 +133,11 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const forgot = () => show({
     title: "Reset your password",
     inside: email,
+    bots: true,
     button: "Send a link",
     links: [["Back to sign in", signIn]],
-    async send(get) {
-      const { error } = await api("/auth/request-password-reset", { email: get("email"), redirectTo: here + "/reset" });
+    async send(get, pass) {
+      const error = await checked("/auth/request-password-reset", { email: get("email"), redirectTo: here + "/reset" }, pass);
       if (error) return error;
       show({ title: "Check your email", inside: "<p>If that email has an account, we sent it a link.</p>", links: [["Back to sign in", signIn]] });
     },
