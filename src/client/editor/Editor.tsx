@@ -12,6 +12,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Settings } from "../../programSettings.ts";
 import { indentLines } from "./indent.ts";
+import { tools } from "./tools.ts";
 
 export type States = Map<string, EditorState>;
 type Props = {
@@ -68,6 +69,7 @@ export function Editor(props: Props) {
         Prec.highest(options.of([])),
         basicSetup,
         indentLines,
+        tools,
         keymap.of([indentWithTab]),
         syntaxHighlighting(classHighlighter),
         language.of([]),
