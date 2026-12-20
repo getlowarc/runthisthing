@@ -132,6 +132,19 @@
 .editor :is(.cm-panels, .cm-tooltip) { border-color: var(--press); background: var(--card); color: var(--text); }
 .editor .cm-tooltip.cm-tooltip-autocomplete ul li[aria-selected] { background: var(--main); color: #fff; }
 
+/* the number slider and color picker, see tools.ts. They go away when you click out of the code */
+.editor .cm-editor:not(:focus-within) > .cm-tooltip:is(.number-tool, .color-tool) { display: none; }
+.editor .cm-tooltip.number-tool { display: flex; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); cursor: ew-resize; touch-action: none; }
+.editor .cm-tooltip.number-tool:is(:hover, :active) { background: var(--press); }
+.number-tool:focus-visible, .color-tool button:focus-visible { outline: 2px solid var(--select); outline-offset: 1px; }
+.number-tool svg { width: 20px; height: 20px; }
+.editor .cm-tooltip.color-tool { box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.color-tool.is-beside::before { content: ""; position: absolute; top: 11px; left: -6px; width: 10px; height: 10px; border: 1px solid var(--border); border-width: 0 0 1px 1px; background: var(--card); rotate: 45deg; }
+.color-tool.is-beside.cm-tooltip-above::before { top: auto; bottom: 11px; }
+.color-tool button { display: block; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: linear-gradient(var(--color) 0 0), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 10px 10px; box-shadow: inset 0 0 0 1px rgb(128 128 128 / .5); cursor: pointer; }
+.color-tool.is-open button { position: absolute; opacity: 0; pointer-events: none; } /* still there, so it can keep the keyboard's place */
+.color-tool .react-colorful { width: 200px; height: 180px; }
+
 /* TODO: pick the real code colors, these are close to VS Code's */
 .tok-keyword, .tok-bool { color: light-dark(#0000ff, #569cd6); }
 .tok-string, .tok-string2, .tok-url { color: light-dark(#a31515, #ce9178); }
