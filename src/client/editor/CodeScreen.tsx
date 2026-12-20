@@ -1,6 +1,7 @@
 // File tree, open files, editor and the running program
 import type { EditorView } from "@codemirror/view";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { readSettings } from "../../programSettings.ts";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
 import { askName } from "../program/manage.ts";
@@ -47,10 +48,19 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const runner = useRef<ReturnType<typeof createRunner>>(null);
   const runNext = useRef(false);
 
+  const [settings, setSettings] = useState(() => readSettings(saved?.settings));
+  useEffect(() => {
+    const change = (e: Event) => setSettings((e as CustomEvent).detail);
+    addEventListener("settings", change);
+    return () => removeEventListener("settings", change);
+  }, []);
+  const load = () => runner.current?.load({ name, by: saved?.by, owner: saved?.owner, files, thumb: still.current, console: settings.console });
+  useEffect(load, [settings]);
+
   useEffect(() => {
     if (!shown) return;
     const r = runner.current = createRunner(box.current!, { pane: true, onStop: url => { still.current = url; } });
-    r.load({ name, by: saved?.by, owner: saved?.owner, files, thumb: still.current });
+    load();
     if (runNext.current) r.run(false);
     runNext.current = false;
     return () => { r.destroy(); runner.current = null; };
@@ -58,8 +68,8 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   useEffect(() => {
     const r = runner.current;
-    r?.load({ name, by: saved?.by, owner: saved?.owner, files, thumb: still.current });
-    if (!r?.running || look) return;
+    load();
+    if (!r?.running || look || !settings.rerun) return;
     const timer = setTimeout(() => r.running && r.run(false), 1000);
     return () => clearTimeout(timer);
   }, [files]);
@@ -170,7 +180,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
         </div>
         {saving.note}
         {active
-          ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
+          ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} settings={settings} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
           : <p className="quiet none">No file open.</p>}
       </div>
 
