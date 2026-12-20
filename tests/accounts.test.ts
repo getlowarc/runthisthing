@@ -11,16 +11,25 @@ import { makeAuth } from "../src/server/auth.ts";
 const folder = new URL("../migrations/", import.meta.url);
 const site = "http://localhost:5173";
 
-function start(signUps = "open") {
+// stands in for Cloudflare's bot check
+let verdict: object = { success: true };
+const asked: any[] = [], realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  if (!String(url instanceof Request ? url.url : url).startsWith("https://challenges.cloudflare.com/")) return realFetch(url, init);
+  asked.push(JSON.parse(String(init?.body)));
+  return Response.json(verdict);
+};
+
+function start(signUps = "open", at = site, botSecret: string | undefined = "shh") {
   const database = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) database.exec(readFileSync(new URL(file, folder), "utf8"));
   const mail: { to: string; subject: string; link: string }[] = [];
   const auth = makeAuth({
-    database, site, signUps, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
+    database, site: at, botSecret, signUps, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
     send: async (to, email) => { mail.push({ to, subject: email.subject, link: /http\S+/.exec(asText(email))![0] }); },
   });
-  const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : site + "/api/auth" + path, {
-    method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: site, ...headers },
+  const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : at + "/api/auth" + path, {
+    method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: at, "x-captcha-response": "pass", ...headers },
   }));
   return { auth, mail, call, database };
 }
@@ -62,6 +71,30 @@ test("sign up, confirm, sign in", async () => {
   assert.equal(again.status, 200);
   assert.deepEqual(Object.keys(await again.json()), Object.keys(await first.json()));
   assert.equal(mail.at(-1)!.subject, "You already have an account");
+});
+
+test("bots can't sign up or send password emails", async () => {
+  const live = "https://runthisthing.com", good = { success: true, action: "account", hostname: "runthisthing.com" };
+  const { call, database, mail } = start("open", live), people = () => database.prepare('SELECT count(*) AS n FROM "user"').get()!.n;
+  const up = async (headers = {}, path = "/sign-up/email") => (database.exec('DELETE FROM "rateLimit"'), await call(path, someone, headers)).status;
+  verdict = good;
+  assert.equal(await up({ "x-captcha-response": "" }), 400);
+  for (const bad of [{ ...good, success: false }, { ...good, action: "other" }, { ...good, hostname: "example.com" }, { success: true }]) {
+    verdict = bad;
+    assert.equal(await up(), 403);
+    assert.equal((await call("/request-password-reset", { email: someone.email })).status, 403);
+  }
+  for (const path of ["//sign-up/email", "/sign-up/email/", "/sign-up//email", "/sign%2Dup/email", "/SIGN-UP/email", "/x/../sign-up/email", "/sign-up/email?a=1", "/sign-up/./email"]) assert.notEqual(await up({}, path), 200, path);
+  assert.deepEqual([people(), mail.length], [0, 0]);
+
+  verdict = good;
+  assert.equal(await start("open", live, "").call("/sign-up/email", someone).then(r => r.status), 500); // no secret, no sign-ups
+  assert.deepEqual([await up(), people()], [200, 1]);
+  assert.deepEqual([asked.at(-1).secret, asked.at(-1).response], ["shh", "pass"]);
+  const before = asked.length;
+  assert.equal((await call("/sign-in/email", someone)).status, 403); // not confirmed yet
+  assert.equal(asked.length, before);
+  verdict = { success: true };
 });
 
 test("closed sign-ups only let in invited emails", async () => {
