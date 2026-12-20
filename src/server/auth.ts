@@ -6,19 +6,26 @@ import { oldEnough } from "../age.ts";
 import { terms } from "../terms.ts";
 import type { Email } from "./email.ts";
 
+export type Way = "google" | "github";
+
 type Setup = {
   database: BetterAuthOptions["database"];
   site?: string;
   secret?: string;
   botSecret?: string; // Cloudflare's half of the bot check. Without it nobody can sign up
+  ways?: Partial<Record<Way, { clientId?: string; clientSecret?: string }>>; // Google and GitHub. Each only shows up once both halves are set
   signUps: string; // "open", or the only emails that can sign up
   send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
 };
 
-export const makeAuth = ({ database, site, secret, botSecret = "", signUps, send, later }: Setup) => {
+export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, signUps, send, later }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
-  const invited = signUps.toLowerCase().split(/[\s,]+/);
+  const invited = signUps.toLowerCase().split(/[\s,]+/), canSignUp = (email: unknown) => signUps === "open" || typeof email === "string" && invited.includes(email.toLowerCase());
+  const no = (message: string) => new APIError("FORBIDDEN", { message });
+  // only the email and the account's number. Not their name, picture or the keys to their account
+  const just = { disableImplicitSignUp: true, mapProfileToUser: () => ({ name: "", image: undefined }) }, asks = { google: { disableDefaultScope: true, scope: ["openid", "email"] }, github: {} };
+  const on = (way: Way) => ways[way]?.clientId && ways[way]?.clientSecret ? { [way]: { ...ways[way], ...just, ...asks[way] } } : {};
   const mail = async (to: string, email: Email) => later(send(to, email));
 
   return betterAuth({
@@ -59,6 +66,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", signUps, send
         }),
       },
       deleteUser: { enabled: true },
+      validateUserInfo: ({ user, source }) => source.method === "oauth" && !user.emailVerified ? { error: "unconfirmed" } : undefined, // or anyone could sign in as an email they made up
     },
     plugins: [captcha({
       provider: "cloudflare-turnstile",
@@ -66,13 +74,31 @@ export const makeAuth = ({ database, site, secret, botSecret = "", signUps, send
       endpoints: ["/sign-up/email", "/request-password-reset"],
       ...site.startsWith("http://localhost:") ? {} : { expectedAction: "account", allowedHostnames: [new URL(site).hostname] }, // the test keys don't send these back
     })],
-    account: { accountLinking: { disableImplicitLinking: true } }, // a matching email isn't proof it's the same person
+    socialProviders: { ...on("google"), ...on("github") },
+    // a matching email isn't proof it's the same person. Once you're signed in, any of yours can be added
+    account: { accountLinking: { disableImplicitLinking: true, allowDifferentEmails: true } },
+    databaseHooks: {
+      user: {
+        create: {
+          // every way of signing up ends up here, so this is where closed sign-ups and the Terms get checked for Google and GitHub
+          before: async (user, ctx) => {
+            if (!canSignUp(user.email)) throw new APIError("FORBIDDEN", { message: "Sign-ups aren't open yet.", code: "closed" });
+            return { data: { ...user, name: "", image: null, terms: ctx?.path?.startsWith("/callback/") ? terms : user.terms } };
+          },
+        },
+        update: { before: async user => ({ data: { ...user, ...user.image !== undefined && { image: null }, ...user.name !== undefined && { name: "" } } }) },
+      },
+      account: {
+        create: { before: async account => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } }) },
+        update: { before: async account => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } }) },
+      },
+    },
     session: { expiresIn: 30 * 86400 },
     rateLimit: {
       enabled: true,
       storage: "database",
       // a whole classroom can share one address, so these aren't too strict
-      customRules: { "/sign-in/email": { window: 60, max: 20 }, "/sign-up/email": { window: 60, max: 10 } },
+      customRules: { "/sign-in/email": { window: 60, max: 20 }, "/sign-in/social": { window: 60, max: 20 }, "/sign-up/email": { window: 60, max: 10 } },
     },
     advanced: {
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
@@ -80,9 +106,11 @@ export const makeAuth = ({ database, site, secret, botSecret = "", signUps, send
     },
     hooks: {
       before: createAuthMiddleware(async ctx => {
-        if (ctx.path === "/sign-up/email" && signUps !== "open" && !(ctx.body?.email && invited.includes(String(ctx.body.email).toLowerCase()))) throw new APIError("FORBIDDEN", { message: "Sign-ups aren't open yet." });
-        if (ctx.path === "/sign-up/email" && !oldEnough(ctx.body?.born)) throw new APIError("FORBIDDEN", { message: "You can't make an account right now." });
-        if (ctx.path === "/sign-up/email" && ctx.body?.terms !== terms) throw new APIError("BAD_REQUEST", { message: "Agree to the Terms to make an account." });
+        if (ctx.path === "/sign-in/social" && ctx.body?.idToken) throw no("Use the button."); // it skips everything below
+        const up = ctx.path === "/sign-up/email" || ctx.path === "/sign-in/social" && ctx.body?.requestSignUp;
+        if (ctx.path === "/sign-up/email" && !canSignUp(ctx.body?.email)) throw no("Sign-ups aren't open yet.");
+        if (up && !oldEnough(ctx.body?.born)) throw no("You can't make an account right now.");
+        if (up && ctx.body?.terms !== terms) throw new APIError("BAD_REQUEST", { message: "Agree to the Terms to make an account." });
       }),
     },
   });

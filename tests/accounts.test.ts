@@ -14,8 +14,14 @@ const site = "http://localhost:5173";
 // stands in for Cloudflare's bot check
 let verdict: object = { success: true };
 const asked: any[] = [], realFetch = globalThis.fetch;
+// and this stands in for GitHub
+let github = { id: 7, email: "kid@example.com", verified: true };
 globalThis.fetch = async (url, init) => {
-  if (!String(url instanceof Request ? url.url : url).startsWith("https://challenges.cloudflare.com/")) return realFetch(url, init);
+  const to = String(url instanceof Request ? url.url : url);
+  if (to.startsWith("https://github.com/login/oauth/access_token")) return Response.json({ access_token: "gho_x", token_type: "bearer", scope: "user:email" });
+  if (to === "https://api.github.com/user") return Response.json({ id: github.id, login: "kid", name: "Real Name", avatar_url: "https://avatars.example/k.png", email: null });
+  if (to === "https://api.github.com/user/emails") return Response.json([{ email: github.email, primary: true, verified: github.verified }]);
+  if (!to.startsWith("https://challenges.cloudflare.com/")) return realFetch(url, init);
   asked.push(JSON.parse(String(init?.body)));
   return Response.json(verdict);
 };
@@ -25,7 +31,7 @@ function start(signUps = "open", at = site, botSecret: string | undefined = "shh
   for (const file of readdirSync(folder).sort()) database.exec(readFileSync(new URL(file, folder), "utf8"));
   const mail: { to: string; subject: string; link: string }[] = [];
   const auth = makeAuth({
-    database, site: at, botSecret, signUps, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
+    database, site: at, botSecret, signUps, ways: { github: { clientId: "id", clientSecret: "shh" } }, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
     send: async (to, email) => { mail.push({ to, subject: email.subject, link: /http\S+/.exec(asText(email))![0] }); },
   });
   const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : at + "/api/auth" + path, {
@@ -71,6 +77,66 @@ test("sign up, confirm, sign in", async () => {
   assert.equal(again.status, 200);
   assert.deepEqual(Object.keys(await again.json()), Object.keys(await first.json()));
   assert.equal(mail.at(-1)!.subject, "You already have an account");
+});
+
+test("signing up and in with GitHub", async () => {
+  const { auth, call, database } = start("open"), people = () => database.prepare('SELECT count(*) AS n FROM "user"').get()!.n;
+  const go = async (body: object, cookie = "") => {
+    database.exec('DELETE FROM "rateLimit"');
+    const started = await call("/sign-in/social", { provider: "github", callbackURL: "/in", newUserCallbackURL: "/new", errorCallbackURL: "/account", ...body }, { cookie });
+    if (started.status !== 200) return String(started.status);
+    const state = new URL((await started.json()).url).searchParams.get("state")!;
+    const back = await call(`/callback/github?code=c&state=${state}`, undefined, { cookie: started.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") + (cookie && "; " + cookie) });
+    return [back.headers.get("location"), back.headers.getSetCookie().find(c => c.includes("session_token="))?.split(";")[0] ?? ""] as const;
+  };
+  const up = { requestSignUp: true, born: "2000-01", terms };
+
+  // signing in with no account sends you back to sign up
+  assert.match(String((await go({}))[0]), /error=signup_disabled/);
+  // the server checks the age and Terms itself
+  assert.equal(await go({ ...up, born: "2020-01" }), "403");
+  assert.equal(await go({ ...up, terms: undefined }), "400");
+  assert.equal(await go({ provider: "github", idToken: { token: "x" } }), "403");
+  github.verified = false;
+  assert.match(String((await go(up))[0]), /error=unconfirmed/);
+  github.verified = true;
+  assert.equal(people(), 0);
+
+  const [to, cookie] = await go(up);
+  assert.equal(to, "/new");
+  assert.ok(cookie);
+  const made = database.prepare('SELECT u.name, u.image, u.terms, a.accessToken, a.refreshToken, a.accountId FROM "user" u JOIN account a ON a.userId = u.id').get()!;
+  assert.deepEqual({ ...made }, { name: "", image: null, terms, accessToken: null, refreshToken: null, accountId: "7" });
+  assert.equal((await go({}))[0], "/in");
+
+  // a password can be added, then GitHub taken off
+  const headers = { cookie, Origin: site, "Content-Type": "application/json" };
+  const mine = async () => (await (await call("/list-accounts", undefined, { cookie })).json()).map((a: any) => a.providerId).sort();
+  assert.equal((await call("/unlink-account", { accountId: "x" }, { cookie })).status, 400);
+  await auth.api.setPassword({ body: { newPassword: "correct horse" }, headers: new Headers(headers) });
+  assert.deepEqual(await mine(), ["credential", "github"]);
+  const gh = (await (await call("/list-accounts", undefined, { cookie })).json()).find((a: any) => a.providerId === "github");
+  assert.equal((await call("/unlink-account", { accountId: gh.id }, { cookie })).status, 200);
+  assert.deepEqual(await mine(), ["credential"]);
+
+  // a matching email isn't enough to get into someone else's account
+  const other = start("open");
+  await other.call("/sign-up/email", { ...someone, email: "kid@example.com" });
+  await other.call(other.mail[0]!.link);
+  const go2 = async () => {
+    const started = await other.call("/sign-in/social", { provider: "github", callbackURL: "/in", errorCallbackURL: "/account", ...up });
+    const state = new URL((await started.json()).url).searchParams.get("state")!;
+    return (await other.call(`/callback/github?code=c&state=${state}`, undefined, { cookie: started.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") })).headers.get("location");
+  };
+  assert.match((await go2())!, /error=account_not_linked/);
+
+  // closed sign-ups cover GitHub too
+  const closed = start("someone@example.com");
+  const started = await closed.call("/sign-in/social", { provider: "github", callbackURL: "/in", errorCallbackURL: "/account", ...up });
+  const state = new URL((await started.json()).url).searchParams.get("state")!;
+  const back = await closed.call(`/callback/github?code=c&state=${state}`, undefined, { cookie: started.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") });
+  assert.match(back.headers.get("location")!, /error=closed/);
+  assert.equal(closed.database.prepare('SELECT count(*) AS n FROM "user"').get()!.n, 0);
 });
 
 test("bots can't sign up or send password emails", async () => {

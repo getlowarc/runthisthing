@@ -33,7 +33,8 @@ const send = async (to: string, email: Email) => {
 const signUps = () => env.SIGN_UPS?.trim() || (local ? "open" : "");
 
 let made: ReturnType<typeof makeAuth> | undefined;
-const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, botSecret: env.TURNSTILE_SECRET || (local ? "1x0000000000000000000000000000000AA" : ""), signUps: signUps(), send, later: waitUntil });
+const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, botSecret: env.TURNSTILE_SECRET || (local ? "1x0000000000000000000000000000000AA" : ""),
+  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, signUps: signUps(), send, later: waitUntil });
 const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
 const userId = (req: Request) => {
   const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);
@@ -51,7 +52,18 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
-app.get("/api/sign-ups", (_req, res) => { res.json({ open: signUps() === "open" }); });
+app.get("/api/sign-ups", (_req, res) => { res.json({ open: signUps() === "open", ways: Object.keys(auth().options.socialProviders ?? {}) }); });
+// for people who only sign in with Google or GitHub. Being signed in is enough, like it is for the rest of Settings
+app.post("/api/password", express.json(), async (req, res) => {
+  const newPassword = req.body?.password;
+  if (typeof newPassword !== "string" || req.headers.origin !== env.SITE) return void res.status(400).json({ error: "That request doesn't look right." });
+  try {
+    await auth().api.setPassword({ body: { newPassword }, headers: fromNodeHeaders(req.headers) });
+    res.json({});
+  } catch (error: any) {
+    res.status(error?.statusCode ?? 500).json({ error: error?.body?.code === "PASSWORD_TOO_SHORT" ? "Use at least 8 characters." : error?.body?.message ?? "Something broke on our end. Try again." });
+  }
+});
 app.all("/api/auth/*splat", (req, res) => toNodeHandler(auth())(req, res)); // has to be before express.json
 
 app.use("/api", (req, res, next) => {
@@ -84,8 +96,9 @@ const node = httpServerHandler({ port: 3000 });
 // Mississippi and Tennessee want age checks and parent consent for every account, so no sign-ups from there for now
 const closed = new Set(["MS", "TN"]);
 export default {
-  fetch(req: Request & { cf?: { country?: string; regionCode?: string } }, ...rest: unknown[]) {
-    if (req.url.includes("/api/auth/sign-up") && req.cf?.country === "US" && closed.has(req.cf.regionCode ?? "")) {
+  async fetch(req: globalThis.Request & { cf?: { country?: string; regionCode?: string } }, ...rest: unknown[]) {
+    const signingUp = () => req.url.includes("/api/auth/sign-up") || req.url.includes("/api/auth/sign-in/social") && req.clone().json().then((b: any) => !!b?.requestSignUp, () => false);
+    if (req.cf?.country === "US" && closed.has(req.cf.regionCode ?? "") && await signingUp()) {
       return Response.json({ message: "You can't make an account from your state right now." }, { status: 403 });
     }
     return (node as { fetch: Function }).fetch(req, ...rest);
