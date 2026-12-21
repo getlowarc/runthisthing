@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- vite.config.ts fills in what's in the site and in pjs-lib.js. What programs load from other sites is written here, so add to it when that changes -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open source</title>
+  <link rel="icon" href="/icon.svg">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="preload" href="/api/me" as="fetch" crossorigin>
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main data-page="licenses" class="program legal">
+    <div class="legal-text">
+      <h1>Open source</h1>
+
+      <h2>The site</h2>
+      <!-- site -->
+
+      <h2>Programs</h2>
+      <!-- pjs -->
+      <ul>
+        <li><a href="https://github.com/RaspberryPiFoundation/blockly">Blockly</a> <span class="quiet">Apache-2.0</span></li>
+        <li><a href="https://github.com/pyodide/pyodide">Pyodide</a> <span class="quiet">MPL-2.0</span></li>
+        <li><a href="https://github.com/python/cpython">Python</a> <span class="quiet">PSF-2.0</span></li>
+        <li><a href="https://github.com/python/cpython/blob/v3.14.2/Lib/turtle.py">turtle.py</a> by Gregor Lingl <span class="quiet">Zlib</span></li>
+        <li><a href="https://github.com/pygame-community/pygame-ce">pygame-ce</a> <span class="quiet">LGPL-2.1-or-later</span></li>
+        <li><a href="https://github.com/ceifa/wasmoon">Wasmoon</a> <span class="quiet">MIT</span></li>
+        <li><a href="https://www.lua.org/license.html">Lua</a> <span class="quiet">MIT</span></li>
+        <li><a href="https://github.com/ruby/ruby.wasm">ruby.wasm</a> <span class="quiet">MIT</span></li>
+        <li><a href="https://github.com/ruby/ruby">Ruby</a> <span class="quiet">Ruby or BSD-2-Clause</span></li>
+        <li><a href="https://github.com/sqlite/sqlite-wasm">SQLite Wasm</a> <span class="quiet">Apache-2.0</span></li>
+        <li><a href="https://www.sqlite.org/copyright.html">SQLite</a> <span class="quiet">Public domain</span></li>
+        <li><a href="https://github.com/alangpierce/sucrase">Sucrase</a> <span class="quiet">MIT</span></li>
+      </ul>
+
+      <h2>Policies</h2>
+      <p>Parts are adapted from these.</p>
+      <ul>
+        <li><a href="https://github.com/github/site-policy">GitHub's Site Policy</a> <span class="quiet">CC0-1.0</span></li>
+        <li><a href="https://github.com/basecamp/policies">Basecamp's policies</a> <span class="quiet">CC BY 4.0</span></li>
+      </ul>
+    </div>
+  </main>
+  </div>
+
+  <script type="module" src="../src/client/app.ts"></script>
+</body>
+</html>

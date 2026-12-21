@@ -136,6 +136,7 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
   <nav class="side-legal quiet" aria-label="Policies">
     ${[["terms", "Terms"], ["privacy", "Privacy"], ["guidelines", "Guidelines"], ["copyright", "Copyright"], ["parents", "Parents"]].map(([at, name]) => `<a href="/legal#${at}">${name}</a>`).join("")}
     <a href="https://github.com/getlowarc/runthisthing">Source code</a>
+    <a href="/licenses">Open source</a>
   </nav>
 </div>`;
 
