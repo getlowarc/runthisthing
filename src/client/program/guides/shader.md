@@ -54,6 +54,43 @@ Put `time` in the math. `sin(time)` goes back and forth between -1 and 1, so `10
 
 To make it follow the mouse, use `mouse.xy` instead of `size / 2.0`.
 
+## Reading another file
+
+A shader can use what another file drew. Add a `sampler2D` with the same name as the file, and read it with `texture`. This one reads `trail.glsl`:
+
+```glsl
+uniform sampler2D trail;
+
+void main() {
+    color = texture(trail, gl_FragCoord.xy / size);
+}
+```
+
+A file that reads itself gets what it drew last frame. That's how you make trails, water and things that grow. This `trail.glsl` remembers where the mouse has been and slowly fades:
+
+```glsl
+uniform sampler2D trail;
+
+void main() {
+    color = texture(trail, gl_FragCoord.xy / size) * 0.98;
+    if (distance(gl_FragCoord.xy, mouse.xy) < 10.0) color = vec4(1.0);
+}
+```
+
+- Files that get read draw first, and only the main file shows up on the canvas.
+- The file has to be in the same folder as the one reading it.
+- Everything starts out as 0, so the first frame reads black.
+
+## Sharing code
+
+Put functions you use a lot in their own file, and add it at the top of the files that need it:
+
+```glsl
+#include "noise.glsl"
+```
+
+For one in a folder, write the folder too, like `#include "lib/noise.glsl"`. A file you include doesn't need a `main`.
+
 ## Handy functions
 
 - `mix(a, b, 0.5)` is halfway between two things.
@@ -75,7 +112,7 @@ To make it follow the mouse, use `mouse.xy` instead of `size / 2.0`.
 
 | File | What it does |
 | --- | --- |
-| `.glsl` | A shader. One of them is the main file, and that's the one that runs |
+| `.glsl` | A shader. One of them is the main file, and that's the one that shows up |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-To pick which file runs, open a `.glsl` file's menu and choose "Set as main file".
+To pick the main file, open a `.glsl` file's menu and choose "Set as main file".
