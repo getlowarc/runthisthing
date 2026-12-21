@@ -33,13 +33,37 @@ const early: Plugin = {
     Object.values(bundle ?? {}).filter(c => c.type === "chunk" && c.isDynamicEntry && c.facadeModuleId?.endsWith(script!)).map(c => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: "/" + c.fileName }, injectTo: "head" as const }))) },
 };
 
+// Credits everything from node_modules that ends up in the site. npm run dev doesn't know that, so it shows what package.json has
+const licenses: Plugin = {
+  name: "licenses",
+  transformIndexHtml: { order: "post", handler: (html, { bundle }) => {
+    if (!html.includes("<!-- site -->")) return;
+    const safe = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+    const row = (names: string, license: string, text: string) => `<details><summary>${names} <span class="quiet">${license}</span></summary><pre>${safe(text.trim())}</pre></details>`;
+    const used = bundle
+      ? Object.values(bundle).flatMap(c => c.type === "chunk" ? c.moduleIds : []).map(id => /.*node_modules\/(@[^/]+\/)?[^/]+/.exec(id.replaceAll("\\", "/"))?.[0]).filter(x => x !== undefined)
+      : Object.keys(JSON.parse(readFileSync("package.json", "utf8")).dependencies).map(name => "node_modules/" + name);
+    const same = new Map<string, { names: string[]; license: string }>(); // a lot of them have the exact same one
+    for (const folder of [...new Set(used)].sort()) {
+      const { name, license } = JSON.parse(readFileSync(folder + "/package.json", "utf8")), files = readdirSync(folder).filter(f => /^(licen[cs]e|copying|notice)/i.test(f));
+      if (!files.length) throw new Error(name + " has no license file, so pages/licenses.html can't credit it");
+      const text = files.map(f => readFileSync(`${folder}/${f}`, "utf8").replaceAll("\r", "")).join("\n\n");
+      if (!same.has(text)) same.set(text, { names: [], license });
+      same.get(text)!.names.push(name);
+    }
+    const site = [...same].map(([text, { names, license }]) => row(names.join(", "), license, text)).join("\n");
+    const pjs = row("Processing.js, tinylog lite, Lezer", "MIT", /\/\*([^]*?)\*\//.exec(readFileSync("sandbox/pjs-lib.js", "utf8"))![1]!);
+    return html.replace("<!-- site -->", () => site).replace("<!-- pjs -->", () => pjs);
+  } },
+};
+
 export default defineConfig(({ command }) => command === "build" ? {
   root: "pages",
   publicDir: "../public",
-  plugins: [react(), early],
+  plugins: [react(), early, licenses],
   build: { outDir: "../dist", emptyOutDir: true, cssTarget: false, // otherwise it rewrites light-dark(), and the code colors go away
     rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
 } : {
-  plugins: [programs, react(), names],
+  plugins: [programs, react(), names, licenses],
   server: { open: true, proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too
 });
