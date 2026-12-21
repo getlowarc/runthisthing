@@ -4,6 +4,8 @@ import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { EditorState, type Extension } from "@codemirror/state";
 import { slide, spotAt, swap } from "../src/client/editor/spots.ts";
+import { LanguageSupport, StreamLanguage } from "@codemirror/language";
+import { lua as luaMode } from "@codemirror/legacy-modes/mode/lua";
 import { indentOf } from "../src/client/editor/indent.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -69,6 +71,11 @@ test("colors and numbers under the cursor", () => {
   for (const [code, want] of [
     ["RED = (255, 0|, 0)", "args (255, 0, 0)"], ["s.fill((1, 2, 3|))", "args (1, 2, 3)"], ["range(1|, 2, 3)", "number 1"], ["Rect((1|, 2, 3, 4))", "number 1"], ["pygame.Color(1, 2, 3|)", "args Color(1, 2, 3)"],
   ]) assert.equal(on(code!, python()), want, code);
+
+  const lua = new LanguageSupport(StreamLanguage.define(luaMode));
+  for (const [code, want] of [
+    ["love.graphics.setColor(1, 0.8|, 0)", "unit setColor(1, 0.8, 0)"], ["setBackgroundColor(0, 0, .3, 1|)", "unit setBackgroundColor(0, 0, .3, 1)"], ["setColor({1|, 0, 0})", "unit setColor({1, 0, 0})"], ["setColor(255|, 0, 0)", "number 255"], ["x = -2.5|", "number -2.5"], ["-- 5|", undefined],
+  ]) assert.equal(on(code!, lua), want, code);
 
   assert.deepEqual([slide("9", 3), slide("1.25", -30), slide("-1", 1), slide("0.1", 2), slide("3", -9, 0)], ["12", "0.95", "0", "0.3", "0"]);
   assert.deepEqual([swap("fill(1,  2, 3)", [7, 8, 9]), swap("hsl(1deg 2% 3% / .5)", [7, 8, 9, 0.2]), swap("fill(0)", [7, 8, 9, undefined]), swap("fill(0, 9)", [7, 8, 9, 5])], ["fill(7,  8, 9)", "hsl(7deg 8% 9% / 0.2)", "fill(7, 8, 9)", "fill(7, 8, 9, 5)"]);

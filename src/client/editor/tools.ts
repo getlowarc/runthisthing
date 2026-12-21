@@ -102,7 +102,7 @@ function colorTool(view: EditorView) {
   const read = () => {
     const { kind } = at, text = get();
     if (kind === "hex") return { color: text as any, css: text, alpha: [5, 9].includes(text.length) };
-    const [a = 0, b = 0, c = 0, last] = numbersIn(text), percent = /%\s*\)$/.test(text) && last !== undefined;
+    const unit = kind === "unit" ? 255 : 1, [a = 0, b = 0, c = 0] = numbersIn(text).map(n => Math.round(n * unit)), last = numbersIn(text)[3], percent = /%\s*\)$/.test(text) && last !== undefined;
     const alpha = last === undefined ? 1 : kind === "args" ? last / 255 : percent ? last / 100 : last;
     return { color: kind === "hsl" ? { h: a, s: b, l: c, a: alpha } : { r: a, g: b, b: c, a: alpha }, css: kind === "hsl" ? `hsl(${a} ${b}% ${c}% / ${alpha})` : `rgb(${a} ${b} ${c} / ${alpha})`, alpha: last !== undefined };
   };
@@ -110,12 +110,13 @@ function colorTool(view: EditorView) {
     const { kind } = at, old = get();
     if (kind === "hex") return put(/[A-F]/.test(old) ? color.toUpperCase() : color);
     const { a = 1 } = color, alpha = !long ? undefined : kind === "args" ? Math.round(a * 255) : /%\s*\)$/.test(old) ? Math.round(a * 100) : a;
+    if (kind === "unit") return put(swap(old, [color.r, color.g, color.b].map(n => +(n / 255).toFixed(2)).concat(long ? [+a.toFixed(2)] : [])));
     put(swap(old, kind === "hsl" ? [color.h, color.s, color.l, alpha] : [color.r, color.g, color.b, alpha]));
   };
   const paint = () => dom.style.setProperty("--color", read().css);
   const draw = () => {
     const { color } = read();
-    const Picker = { hex: long ? HexAlphaColorPicker : HexColorPicker, rgb: long ? RgbaColorPicker : RgbColorPicker, args: long ? RgbaColorPicker : RgbColorPicker, hsl: long ? HslaColorPicker : HslColorPicker }[at.kind as "hex"] as ComponentType<any>;
+    const Picker = { hex: long ? HexAlphaColorPicker : HexColorPicker, rgb: long ? RgbaColorPicker : RgbColorPicker, args: long ? RgbaColorPicker : RgbColorPicker, unit: long ? RgbaColorPicker : RgbColorPicker, hsl: long ? HslaColorPicker : HslColorPicker }[at.kind as "hex"] as ComponentType<any>;
     root.render(createElement(Picker, { key: at.from, color, onChange: change }));
   };
   const open = (on: boolean) => {
