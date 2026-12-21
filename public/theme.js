@@ -17,12 +17,20 @@ const loaded = () => {
   document.querySelector("main > .run")?.remove();
 };
 
-// Right after an update, a page can ask for a file the site doesn't have yet, and then it stays blank. So it loads again, but only once
+// For about a minute after an update, a page can ask for files the site doesn't have yet, and then it stays blank.
+// So it keeps loading again for that long. After two minutes it's a new problem, and it can try again
+let trying; // several files can be missing at once
 const tryAgain = () => {
   try {
-    if (Date.now() - sessionStorage.triedAgain < 60_000) return loaded();
-    sessionStorage.triedAgain = Date.now();
-    setTimeout(() => location.reload(), 1000);
+    const past = Date.now() - (sessionStorage.triedAgain ?? 0), first = past > 120_000;
+    if (first) sessionStorage.triedAgain = Date.now();
+    else if (past > 60_000 && !trying) return loaded();
+    trying ??= setTimeout(async () => {
+      // Safari remembers a file was missing and won't ask for it again, unless something else does
+      const files = [...document.querySelectorAll('[src^="/assets/"], [href^="/assets/"]')].map(e => e.src || e.href);
+      await Promise.allSettled(files.map(file => fetch(file, { cache: "reload", signal: AbortSignal.timeout(5000) })));
+      location.reload();
+    }, first ? 1000 : 4000);
   } catch {}
 };
 addEventListener("error", e => { if (e.target.localName === "script" && e.target.src.startsWith(location.origin + "/assets/")) tryAgain(); }, true);
