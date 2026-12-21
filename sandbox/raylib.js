@@ -376,7 +376,7 @@ const raylibGame = pauses => {
   let coming = fresh(), now = fresh(), buttons = 0, mouse = [0, 0], before = mouse, moved = mouse;
 
   const look = () => { if (view?.buffer !== memory()) { view = new DataView(memory()); bytes = new Uint8Array(memory()); } return view; };
-  const read = (at, n) => { look(); return Array.from({ length: n }, (_, i) => view.getFloat32(at + i * 4, true)); };
+  const read = (at, n) => { look(); const all = []; for (let i = 0; i < n; i++) all.push(view.getFloat32(at + i * 4, true)); return all; }; // Array.from is a lot slower
   const words = at => { look(); return at ? text.decode(bytes.subarray(at, bytes.indexOf(0, at))) : ""; };
   const colors = new Map();
   const color = at => {

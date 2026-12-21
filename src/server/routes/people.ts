@@ -138,26 +138,25 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   });
 
   router.get("/people/:name", async (req, res) => {
-    const who = await db.prepare(`
+    const [who, me] = await Promise.all([db.prepare(`
       SELECT id, name, nick, bio, joined,
         (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img,
         (SELECT ${img} FROM programs p WHERE p.id = people.banner) AS banner,
         (SELECT count(*) FROM posts WHERE author = people.id) AS posts,
         (SELECT count(*) FROM comments WHERE author = people.id AND deleted = 0) AS comments
-      FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
+      FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>(), userId(req)]), viewer = me ?? "";
     if (!who) return void res.status(404).json({ error: "Nobody has that username." });
-    const { results: programs } = await db.prepare(`SELECT ${card}, p.is_fork AS isFork, d.pinned FROM programs p JOIN developers d ON d.program = p.id WHERE d.person = ? ORDER BY p.updated DESC`).bind(who.id!).all();
-    const viewer = await userId(req) ?? "";
-    // TODO: page these once someone has thousands
-    const { results: related } = await db.prepare(`
+    const [{ results: programs }, { results: related }, blocked, reported] = await Promise.all([
+      db.prepare(`SELECT ${card}, p.is_fork AS isFork, d.pinned FROM programs p JOIN developers d ON d.program = p.id WHERE d.person = ? ORDER BY p.updated DESC`).bind(who.id!).all(),
+      // TODO: page these once someone has thousands
+      db.prepare(`
       SELECT o.name, o.nick, o.bio, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
         EXISTS (SELECT 1 FROM follows WHERE person = ?1 AND follows = o.id) AS followed,
         EXISTS (SELECT 1 FROM follows WHERE person = o.id AND follows = ?1) AS follower,
         coalesce((SELECT 1 + best FROM follows WHERE person = ?2 AND follows = o.id), 0) AS you,
         coalesce((SELECT 1 + best FROM follows WHERE person = o.id AND follows = ?2), 0) AS them
       FROM people o WHERE o.id IN (SELECT follows FROM follows WHERE person = ?1 UNION SELECT person FROM follows WHERE follows = ?1 UNION SELECT ?1)
-      ORDER BY o.name LIMIT 3000`).bind(who.id!, viewer).all<{ name: string; nick: string; bio: string; img: string; followed: number; follower: number; you: number; them: number }>();
-    const [blocked, reported] = await Promise.all([
+      ORDER BY o.name LIMIT 3000`).bind(who.id!, viewer).all<{ name: string; nick: string; bio: string; img: string; followed: number; follower: number; you: number; them: number }>(),
       db.prepare("SELECT 1 FROM blocks WHERE person = ? AND blocked = ?").bind(viewer, who.id!).first(),
       db.prepare("SELECT 1 FROM reports WHERE kind = 'person' AND target = ? AND person = ?").bind(who.id!, viewer).first(),
     ]);

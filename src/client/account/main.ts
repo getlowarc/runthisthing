@@ -1,6 +1,6 @@
 import type { Swap } from "../app.ts";
 import { $ } from "../page.ts";
-import { openAccount } from "./account.ts";
+import { openAccount } from "./forms.ts";
 
 export default (swap: Swap) => {
   swap({});

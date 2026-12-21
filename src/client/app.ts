@@ -75,6 +75,7 @@ async function open(to: URL, reload: boolean) {
 window.navigation?.addEventListener("navigate", e => {
   const to = new URL(e.destination.url), reload = e.info === "again", back = e.navigationType === "traverse";
   if (!e.canIntercept || e.navigationType === "reload" || e.downloadRequest !== null || e.formData || !isPage(to.pathname)) return;
+  if (/^\/(account|course)\b/.test(to.pathname) && document.querySelector("meta[http-equiv]")) return; // runner.ts blocks other sites' frames until a new page, and these have some
   if (!reload && (e.hashChange || !back && e.destination.sameDocument)) return;
   // false means there's something it couldn't keep, so let the browser ask first
   if (!reload && !back && !dispatchEvent(new Event("beforeunload", { cancelable: true }))) return;

@@ -34,6 +34,12 @@ const early: Plugin = {
     Object.values(bundle ?? {}).filter(c => c.type === "chunk" && c.isDynamicEntry && c.facadeModuleId?.endsWith(script!)).map(c => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: "/" + c.fileName }, injectTo: "head" as const }))) },
 };
 
+// It has to run before anything shows up, so it goes right in the page instead of making that wait for another file
+const theme: Plugin = {
+  name: "theme",
+  transformIndexHtml: { order: "post", handler: (html, { bundle }) => bundle ? html.replace('<script src="/theme.js"></script>', () => `<script>\n${readFileSync("public/theme.js", "utf8")}</script>`) : html },
+};
+
 // Credits everything from node_modules that ends up in the site. npm run dev doesn't know that, so it shows what package.json has
 const licenses: Plugin = {
   name: "licenses",
@@ -73,8 +79,9 @@ const keep: Plugin = {
 export default defineConfig(({ command }) => command === "build" ? {
   root: "pages",
   publicDir: "../public",
-  plugins: [react(), early, licenses, keep],
+  plugins: [react(), early, licenses, theme, keep],
   build: { outDir: "../dist", emptyOutDir: true, cssTarget: false, // otherwise it rewrites light-dark(), and the code colors go away
+    modulePreload: { polyfill: false }, // browsers with light-dark() don't need it
     rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
 } : {
   plugins: [programs, react(), names, licenses],

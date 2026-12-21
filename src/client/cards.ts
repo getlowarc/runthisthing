@@ -8,7 +8,7 @@ type Got<C> = { cards: C[]; more: boolean };
 
 export const count = (icon: string, n: number, word: string) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
 export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
-  ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty">${icon(i)}</div>`}
+  ${img ? `<img class="card-thumb" loading="lazy" src="${img}" alt="">` : `<div class="card-thumb card-empty">${icon(i)}</div>`}
   <div class="card-info">
     <a class="card-name" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>
     ${by ? personLink(by, byNick, "card-by") : ""}

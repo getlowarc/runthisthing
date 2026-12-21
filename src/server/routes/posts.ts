@@ -11,6 +11,11 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
   // post and comment are for links to one that's too old to be in here
   // the newest 300, plus the last month from you and people you follow and your teams. With ?team it's that team's newest 30, and ?by is one person's, newest or ?sort=top first. TODO: pick them better once there are that many
   router.get("/", async (req, res) => {
+    const which = req.query.by ? "SELECT id FROM posts WHERE author = (SELECT id FROM people WHERE name = ?6)"
+      : req.query.team ? "SELECT id FROM posts WHERE team = (SELECT id FROM teams WHERE name = ?5)"
+      : `SELECT id FROM (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
+        UNION ALL SELECT id FROM posts WHERE created > ?4 AND author IN (SELECT ?1 UNION ALL SELECT follows FROM follows WHERE person = ?1)
+        UNION ALL SELECT id FROM posts WHERE created > ?4 AND team IN (SELECT team FROM team_members WHERE person = ?1)`;
     const { results } = await db.prepare(`
       SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
@@ -24,8 +29,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         coalesce((SELECT 1 + best FROM follows WHERE person = w.author AND follows = ?1), 0) AS them,
         (SELECT name FROM teams WHERE id = w.team) AS team, EXISTS (SELECT 1 FROM team_members WHERE team = w.team AND person = ?1) AS yourTeam
       FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program
-      WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR CASE WHEN ?6 <> '' THEN w.author = (SELECT id FROM people WHERE name = ?6) WHEN ?5 <> '' THEN w.team = (SELECT id FROM teams WHERE name = ?5) ELSE w.id IN (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
-          OR (w.author = ?1 OR w.author IN (SELECT follows FROM follows WHERE person = ?1) OR w.team IN (SELECT team FROM team_members WHERE person = ?1)) AND w.created > ?4 END
+      WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR w.id IN (${which})
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author)

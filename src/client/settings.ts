@@ -1,4 +1,5 @@
-import { api, wayNames, ways } from "./account/account.ts";
+import { api } from "./account/account.ts";
+import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
 import { $, getMe, leave } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
