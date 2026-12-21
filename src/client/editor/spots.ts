@@ -2,8 +2,8 @@
 import { language, syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 
-/** How a color is written. Args is red, green, blue and maybe alpha, all up to 255, like fill(255, 0, 0). Or just gray, like fill(0) */
-export type Spot = { kind: "number" | "hex" | "rgb" | "hsl" | "args"; from: number; to: number };
+/** How a color is written. Args is red, green, blue and maybe alpha, all up to 255, like fill(255, 0, 0). Or just gray, like fill(0). Unit is LÖVE's, from 0 to 1 */
+export type Spot = { kind: "number" | "hex" | "rgb" | "hsl" | "args" | "unit"; from: number; to: number };
 
 const n = String.raw`\s*\d*\.?\d+\s*`;
 const colors: [Spot["kind"], RegExp][] = [
@@ -13,6 +13,7 @@ const colors: [Spot["kind"], RegExp][] = [
   ["args", RegExp(String.raw`(?<![\w$])(?:fill|stroke|background|tint|color|Color)\(${n},${n},${n}(?:,${n})?\)`, "g")],
   ["args", RegExp(String.raw`(?<![\w$.])(?:fill|stroke|background|tint|color)\(${n}(?:,${n})?\)`, "g")], // no dot, since lists have a .fill(0) too
 ];
+const love = RegExp(String.raw`(?<![\w$])set(?:Background)?Color\(\s*\{?${n},${n},${n}(?:,${n})?\}?\s*\)`, "g"); // setColor(1, 0.5, 0) or setColor({1, 0.5, 0})
 const tuple = RegExp(String.raw`(?<![\w)\]])\(${n},${n},${n}\)`, "g"); // (255, 0, 0), for pygame
 export const numbersIn = (text: string) => {
   const all = text.match(/\d*\.?\d+/g)!.map(Number), [gray = 0, alpha] = all;
@@ -20,12 +21,13 @@ export const numbersIn = (text: string) => {
 };
 
 export function spotAt(state: EditorState, at = state.selection.main.head): Spot | undefined {
-  const line = state.doc.lineAt(at), python = state.facet(language)?.name === "python";
-  for (const [kind, words] of python ? [...colors, ["args", tuple] as const] : colors) for (const found of line.text.matchAll(words)) {
+  const line = state.doc.lineAt(at), named = state.facet(language)?.name;
+  for (const [kind, words] of named === "python" ? [...colors, ["args", tuple] as const] : named === "lua" ? [["unit", love] as const, ...colors] : colors) for (const found of line.text.matchAll(words)) {
     const from = line.from + found.index, to = from + found[0].length;
     if (at < from || at > to) continue;
     // #add can be an id or a link too
     if (kind === "hex" && (!/Color|String|Attribute/.test(syntaxTree(state).resolveInner(from + 1, 1).name) || /href=["']?$/i.test(line.text.slice(0, found.index)))) continue;
+    if (kind === "unit" && numbersIn(found[0]).some(n => n > 1)) continue;
     if (kind === "args" && (numbersIn(found[0]).some(n => n > 255) || /colorMode\([^)]*HSB/.test(state.doc.toString()))) continue;
     return { kind, from, to };
   }
@@ -33,7 +35,7 @@ export function spotAt(state: EditorState, at = state.selection.main.head): Spot
   for (const side of [-1, 1] as const) {
     let node = syntaxTree(state).resolveInner(at, side);
     if (node.name === "Unit") node = node.parent!;
-    if (!node.name.startsWith("Number")) continue;
+    if (!/^(Number|number$)/.test(node.name)) continue; // the small one is Lua's
     const size = (node.name === "NumberLiteral" ? /^[+-]?(?:\d+\.)?\d+(?=[a-z%]*$)/i : /^(?:\d+\.)?\d+$/).exec(state.sliceDoc(node.from, node.to))?.[0].length;
     if (!size) continue;
     const minus = /(?:^|[^\w)\]"'`.\s-]\s*|\breturn\s+)-$/.test(state.sliceDoc(line.from, node.from)); // -5, but not the one in x - 5
