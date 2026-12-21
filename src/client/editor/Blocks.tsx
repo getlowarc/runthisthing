@@ -1,5 +1,5 @@
 // The editor for .blocks files. The blocks themselves are in sandbox/blocks.js
-import "blockly/blocks";
+import { loops as builtIn } from "blockly/blocks";
 import * as Blockly from "blockly/core";
 import { javascriptGenerator, Order } from "blockly/javascript";
 import * as en from "blockly/msg/en";
@@ -23,6 +23,7 @@ declare global {
   var setUpBlocks: (blockly: typeof Blockly, js: typeof javascriptGenerator, order: typeof Order) => {
     Color: { open?: (field: ColorField) => void };
     toCode: (workspace: Blockly.Workspace) => { code: string };
+    loops: string[];
   };
 }
 
@@ -31,6 +32,7 @@ const words = Object.fromEntries(Object.entries(en).filter(e => typeof e[1] === 
 for (const name in words) if (/_(TOOLTIP|HELPURL)$/.test(name)) words[name] = "";
 Blockly.setLocale({
   ...words, VARIABLES_DEFAULT_NAME: "score",
+  CONTROLS_FLOW_STATEMENTS_WARNING: "This only works inside a loop.",
   LISTS_CREATE_EMPTY_TITLE: "empty list", LISTS_CREATE_WITH_INPUT_WITH: "list of",
   RENAME_VARIABLE: "Rename '%1'", DELETE_VARIABLE: "Delete '%1'", DELETE_VARIABLE_CONFIRMATION: "Delete '%2' and the %1 blocks that use it?",
   VARIABLE_ALREADY_EXISTS: "You already have one called '%1'.", VARIABLE_ALREADY_EXISTS_FOR_ANOTHER_TYPE: "You already have one called '%1'.",
@@ -51,7 +53,8 @@ Object.assign(listBlock, {
   saveExtraState(this: Blockly.Block) { return { ...saveExtraState.call(this), numbers: this.inputList.filter(i => i.connection).map(i => i.connection!.getShadowState(true)) }; },
   loadExtraState(this: Blockly.Block, state: { numbers?: object[] }) { loadExtraState.call(this, state); if (state.numbers) fill(this, state.numbers); },
 });
-const { Color, toCode: codeOf } = setUpBlocks(Blockly, javascriptGenerator, Order);
+const { Color, toCode: codeOf, loops } = setUpBlocks(Blockly, javascriptGenerator, Order);
+for (const type of loops) builtIn.loopTypes.add(type); // for the warning on "stop this loop"
 
 Color.open = field => {
   Blockly.DropDownDiv.clearContent(); // makes a new box, so this goes first
@@ -116,9 +119,13 @@ const blocks: Record<string, ReturnType<typeof block>[]> = {
     block("draw_outline", { SIZE: 5 }),
     block("draw_no_outline"),
   ],
-  control: [block("if"), block("if_else"), block("repeat", { TIMES: 10 }), block("repeat_while")],
+  control: [block("if"), block("if_else"), block("repeat", { TIMES: 10 }), block("repeat_while"), block("count", { A: 1, B: 10 }), block("stop")],
   input: [block("mouse_x"), block("mouse_y"), block("mouse_down"), block("key_down")],
-  math: [block("number"), block("math", { A: 1, B: 1 }), block("random", { A: 1, B: 10 }), block("compare", { A: 1, B: 1 }), block("and_or"), block("not")],
+  math: [
+    block("number"), block("math", { A: 1, B: 1 }), block("random", { A: 1, B: 10 }), block("compare", { A: 1, B: 1 }), block("and_or"), block("not"),
+    ...([["round", 2.5], ["sqrt", 9], ["sin", 90]] as const).map(([DO, A]) => block("math_do", { A }, {}, { fields: { DO } })),
+    block("remainder", { A: 10, B: 3 }), block("keep", { A: 1, B: 1, C: 100 }), block("distance", { X1: 0, Y1: 0, X2: 100, Y2: 100 }),
+  ],
   console: [block("print", {}, { TEXT: "Hello!" })],
   words: [block("words", {}, {}, { fields: { TEXT: "Hello!" } }), block("join", { B: 5 }, { A: "Score: " })],
 };
