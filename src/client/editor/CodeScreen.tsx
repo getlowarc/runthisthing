@@ -15,6 +15,8 @@ import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
 import { useSaving, type Saved } from "./saving.tsx";
 
+declare const addRunner: (where: () => Element | false) => void; // from theme.js
+const addTo = (box: HTMLElement | null) => { if (box) addRunner(() => box.isConnected && box); };
 const Blocks = lazy(() => import("./Blocks.tsx")); // only downloads once you open one
 type Pane = "files" | "code" | "program";
 
@@ -184,7 +186,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
         </div>
         {saving.note}
         {active && isBlocks(active)
-          ? <Suspense fallback={<p className="quiet none">Loading blocks</p>}><Blocks key={active + "/" + moves} path={active} files={files} wrong={active === wrong?.path ? wrong.id : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
+          ? <Suspense fallback={<div className="quiet none" ref={addTo}>Loading blocks</div>}><Blocks key={active + "/" + moves} path={active} files={files} wrong={active === wrong?.path ? wrong.id : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
           : active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} settings={settings} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
           : <p className="quiet none">No file open.</p>}

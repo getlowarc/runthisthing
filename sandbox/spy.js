@@ -130,21 +130,37 @@ const withSpy = html => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found +
 const isPjs = path => /\.pjs$/i.test(path);
 const pjsPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><body><canvas width="400" height="400"></canvas><script src="${origin}/pjs-lib.js?start"></script><script src="${origin}/pjs.js?start"></script><script>runPjs(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
+// shows while a language loads. The logo runs under it if that takes a while. It's in the page because an old sw.js
+// can still be adding the last version of spy
+const $loading = name => {
+  const note = document.body.appendChild(document.createElement("p")), words = note.textContent = "Loading " + name;
+  setTimeout(async () => {
+    try {
+      const svg = note.isConnected && await (await fetch(origin + "/run.svg?start")).text();
+      if (!note.isConnected || note.textContent !== words) return;
+      note.insertAdjacentHTML("beforeend", svg);
+      note.lastElementChild.style.cssText = "display: block; margin-top: 16px; color: #8a8a8a; --g: currentColor";
+    } catch {}
+  }, 500);
+  return note;
+};
+const loadingTag = `<script>const $loading = ${$loading}</script>`;
+
 // the same for a .py file
 const isPy = path => /\.py$/i.test(path);
-const pyPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script><script src="${origin}/py.js?start"></script><body><script>document.currentScript.remove(); runPy(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+const pyPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style>${loadingTag}<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script><script src="${origin}/py.js?start"></script><body><script>document.currentScript.remove(); runPy(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
 // and for a .sql file
 const isSql = path => /\.sql$/i.test(path);
-const sqlPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>body { font: 16px system-ui, sans-serif; margin: 16px; } table { border-collapse: collapse; margin: 0 0 16px; } th, td { border: 1px solid #bbb; padding: 4px 10px; text-align: left; white-space: pre-wrap; } th { background: #eee; } .number { text-align: right; } .none { color: #666; }</style><script src="${origin}/sql.js?start"></script><body><script>document.currentScript.remove(); runSql(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+const sqlPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>body { font: 16px system-ui, sans-serif; margin: 16px; } table { border-collapse: collapse; margin: 0 0 16px; } th, td { border: 1px solid #bbb; padding: 4px 10px; text-align: left; white-space: pre-wrap; } th { background: #eee; } .number { text-align: right; } .none { color: #666; }</style>${loadingTag}<script src="${origin}/sql.js?start"></script><body><script>document.currentScript.remove(); runSql(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
 // and for a .lua file
 const isLua = path => /\.lua$/i.test(path);
-const luaPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js"></script><script src="${origin}/lua.js?start"></script><body><script>document.currentScript.remove(); runLua(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+const luaPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style>${loadingTag}<script src="https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js"></script><script src="${origin}/lua.js?start"></script><body><script>document.currentScript.remove(); runLua(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
 // and for a .rb file
 const isRb = path => /\.rb$/i.test(path);
-const rbPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser.umd.js"></script><script src="${origin}/rb.js?start"></script><body><script>document.currentScript.remove(); runRb(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+const rbPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style>${loadingTag}<script src="https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser.umd.js"></script><script src="${origin}/rb.js?start"></script><body><script>document.currentScript.remove(); runRb(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
 // and for a .glsl file
 const isGlsl = path => /\.glsl$/i.test(path);

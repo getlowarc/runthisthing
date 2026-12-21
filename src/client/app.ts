@@ -6,7 +6,7 @@ import { here, leavePage, nextTurn } from "./visit.ts";
 
 /** Call it once everything is loaded. Until then the last page stays up */
 export type Swap = (me: Me) => void;
-declare const tryAgain: () => void; // from theme.js
+declare const tryAgain: () => void, loaded: () => void; // from theme.js
 type Page = { default: (swap: Swap) => unknown };
 
 // the ones that aren't here don't need a script
@@ -96,4 +96,4 @@ if (window.navigation) addEventListener("pointerover", e => {
 fixOld();
 const first = document.querySelector("main")!.dataset.page;
 if (first !== "account") void getMe().then(me => show(me, first)); // the header doesn't have to wait for the rest
-start(first, me => show(me, first)).catch(error => { console.error(error); tryAgain(); });
+start(first, me => { loaded(); show(me, first); }).catch(error => { console.error(error); tryAgain(); });

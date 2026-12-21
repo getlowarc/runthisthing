@@ -40,6 +40,10 @@ body {
 }
 
 .quiet { color: var(--quiet); }
+
+.run { --g: var(--select); display: block; margin: 16px auto; }
+main > .run { height: 128px; margin: 15vh auto; }
+.quiet .run { --g: currentColor; opacity: .7; }
 #said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } /* only for screen readers */
 .handle { font-size: 14px; font-weight: 400; }
 
