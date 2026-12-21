@@ -3,7 +3,7 @@ import { isBlocks, isLua, isPjs, isPy, isRb, isSql, mainOf, type Files } from ".
 const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["ts", "text/typescript"], ["css", "text/css"], ["json", "application/json"], ["html", "text/html"], ["svg", "image/svg+xml"]]);
 
 /** The file a link on a page goes to. Nothing for other sites, or for links to the page itself */
-function linked(to: string, page: string) {
+export function linked(to: string, page: string) {
   const site = "https://here.invalid/", url = /^[#?]/.test(to) ? null : URL.parse(to, site + page.split("/").map(encodeURIComponent).join("/"));
   if (!url || url.origin + "/" !== site) return "";
   try { return decodeURIComponent(url.pathname.slice(1)); } catch { return url.pathname.slice(1); }

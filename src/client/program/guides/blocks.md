@@ -82,6 +82,17 @@ A program can have more than one blocks file. Make another one, like `player.blo
 - Variables and lists with the same name are shared. Make a `score` in both files, and it's the same score.
 - Two files can't both have a function with the same name.
 
+You can import PJS files too, so you can write a function in code and use it as a block. Put this in `player.pjs`, then import it:
+
+```js
+function star(x, y) {
+    fill(255, 200, 0);
+    ellipse(x, y, 20, 20);
+}
+```
+
+Now "star" is in your Functions list, with an x and a y. If the function returns something, its block goes where a number does. If you rename one in the code, pick its block again.
+
 ## Fixing things
 
 "print" shows something in the console. If a block goes wrong, it gets a red outline.
@@ -94,4 +105,4 @@ A program can have more than one blocks file. Make another one, like `player.blo
 
 ## Moving on to code
 
-Press Code to see what your blocks turn into. It's PJS, so you can copy it into a PJS program and keep going from there.
+Press Code to see what your blocks turn into. It's PJS, so you can copy it into a PJS program and keep going from there. If it imports a PJS file, bring that one along.

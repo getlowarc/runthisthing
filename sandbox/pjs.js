@@ -91,7 +91,7 @@ const runPjs = (main, list, blocks) => {
     else if (!error || file !== page && !/^(undefined)?$| > eval$/.test(file ?? "")) return [file, line];
     if (!line) return [];
     const at = all.where(line);
-    if (!blocks) return [address(at.file), at.line];
+    if (!blocks || at.file !== main) return [address(at.file), at.line];
     const from = blocks[at.line - 1];
     return [address(from?.file ?? main), undefined, from?.id];
   };

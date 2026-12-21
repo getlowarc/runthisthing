@@ -3,6 +3,7 @@ import { loops as builtIn } from "blockly/blocks";
 import * as Blockly from "blockly/core";
 import { javascriptGenerator, Order } from "blockly/javascript";
 import * as en from "blockly/msg/en";
+import { javascriptLanguage } from "@codemirror/lang-javascript";
 import { EditorState } from "@codemirror/state";
 import { EditorView, lineNumbers } from "@codemirror/view";
 import { syntaxHighlighting } from "@codemirror/language";
@@ -17,12 +18,13 @@ import { askName } from "../program/manage.ts";
 import { ask, sure } from "../program/parts.ts";
 import "./blocks.css";
 import { languageFor, loadLanguage } from "./Editor.tsx";
-import { isBlocks, type Files } from "./files.ts";
+import { linked } from "./build.ts";
+import { isBlocks, isPjs, type Files } from "./files.ts";
 
 type ColorField = Blockly.Field<string>;
-type Func = { id: string; name: string; params: string[]; back: boolean; path: string };
+type Func = { id?: string; name: string; params: string[]; back: boolean; path: string };
 declare global {
-  var setUpBlocks: (blockly: typeof Blockly, js: typeof javascriptGenerator, order: typeof Order) => {
+  var setUpBlocks: (blockly: typeof Blockly, js: typeof javascriptGenerator, order: typeof Order, parser: typeof javascriptLanguage.parser, find: (files: Files, to: string, from: string) => string | undefined) => {
     Color: { open?: (field: ColorField) => void };
     File: { list?: () => string[] };
     gather: (files: Files, main: string) => { path: string; functions: Func[] }[];
@@ -57,12 +59,12 @@ Object.assign(listBlock, {
   saveExtraState(this: Blockly.Block) { return { ...saveExtraState.call(this), numbers: this.inputList.filter(i => i.connection).map(i => i.connection!.getShadowState(true)) }; },
   loadExtraState(this: Blockly.Block, state: { numbers?: object[] }) { loadExtraState.call(this, state); if (state.numbers) fill(this, state.numbers); },
 });
-const { Color, File, gather, catchUp, build, loops } = setUpBlocks(Blockly, javascriptGenerator, Order);
+const { Color, File, gather, catchUp, build, loops } = setUpBlocks(Blockly, javascriptGenerator, Order, javascriptLanguage.parser, (files, to, from) => { const path = linked(to, from); return files.has(path) ? path : undefined; });
 for (const type of loops) builtIn.loopTypes.add(type); // for the warning on "stop this loop"
 
 // the file that's open, and the rest of the program
 let open: { files: Files; path: string } = { files: new Map(), path: "" };
-const others = () => [...open.files.keys()].filter(path => isBlocks(path) && path !== open.path).sort();
+const others = () => [...open.files.keys()].filter(path => (isBlocks(path) || isPjs(path)) && path !== open.path).sort();
 const imported = () => gather(open.files, open.path).filter(f => f.path !== open.path).flatMap(f => f.functions);
 File.list = others;
 
@@ -193,7 +195,7 @@ const made: Record<string, (workspace: Blockly.WorkspaceSvg) => object[]> = {
 };
 const toolbox = { kind: "categoryToolbox", contents: Object.entries(groups).map(([id, [name]]) => ({ kind: "category", toolboxitemid: id, name, categorystyle: id, ...blocks[id] ? { contents: blocks[id] } : { custom: id } })) };
 
-/** The PJS a .blocks file turns into, with what it imports when there are files */
+/** The PJS a .blocks file turns into, with the blocks files it imports when there are files */
 export function toCode(text: string, path = "", files: Files = new Map()) {
   try { return build(new Map(files).set(path, text), path).code; } catch { return text; }
 }
