@@ -10,6 +10,7 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="world" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
   <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></symbol>
   <symbol id="diamond" viewBox="0 0 24 24"><path d="M6 5h12l3 5l-8.5 9.5a.7 .7 0 0 1 -1 0l-8.5 -9.5l3 -5"/><path d="M10 12l-2 -2.2l.6 -1"/></symbol>
+  <symbol id="flame" viewBox="0 0 24 24"><path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235" /></symbol>
   <symbol id="blocks" viewBox="0 0 24 24"><path d="M14 4a1 1 0 0 1 1 -1h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1l0 -5"/><path d="M3 14h12a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h3a2 2 0 0 1 2 2v12"/></symbol>
   <symbol id="database" viewBox="0 0 24 24"><path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0"/><path d="M4 6v6a8 3 0 0 0 16 0v-6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></symbol>
   <symbol id="python" viewBox="0 0 24 24"><path d="M12 9h-7a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h3"/><path d="M12 15h7a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-3"/><path d="M8 9v-4a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-4a2 2 0 0 0 -2 2v5a2 2 0 0 0 2 2h4a2 2 0 0 0 2 -2v-4"/><path d="M11 6l0 .01"/><path d="M13 18l0 .01"/></symbol>
@@ -59,7 +60,7 @@ export const $ = (id: string): any => document.getElementById(id);
 export const icon = (name: string) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 
 /** What to show for a program without a thumbnail */
-export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : type === "python" ? "python" : type === "sql" ? "database" : type === "lua" ? "moon" : type === "ruby" ? "diamond" : type === "blocks" ? "blocks" : "world";
+export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : type === "python" ? "python" : type === "sql" ? "database" : type === "lua" ? "moon" : type === "ruby" ? "diamond" : type === "shader" ? "flame" : type === "blocks" ? "blocks" : "world";
 
 /** Someone's avatar. Usually their nickname's first letter. With who, their username, pointing at it shows more about them */
 export const avatar = (name: string, img?: string, who = "") => {
