@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import "../sandbox/blocks.js";
+import { javascriptLanguage } from "@codemirror/lang-javascript";
 import { move } from "../src/client/editor/files.ts";
 
 test("blocks turn into PJS", () => {
@@ -10,7 +11,7 @@ test("blocks turn into PJS", () => {
   (0, eval)(readFileSync("node_modules/blockly/blockly.min.js", "utf8")); // the same one running programs load
   const { Blockly, javascript } = all;
   Blockly.utils.xml.injectDependencies(new (createRequire(import.meta.url)("jsdom").JSDOM)().window); // functions want a document
-  const { build } = all.setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order);
+  const { build, gather } = all.setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order, javascriptLanguage.parser, (files: Map<string, string>, to: string) => files.has(to) ? to : undefined);
   const make = (file: object, run?: boolean) => {
     return build(new Map([["a.blocks", JSON.stringify(file)]]), "a.blocks", run);
   };
@@ -99,4 +100,16 @@ test("blocks turn into PJS", () => {
   const twice = new Map([["m.blocks", file([take("b.blocks"), def("1", "Jump", [], { block: fill })])], ["b.blocks", file([def("1", "jump", [], { block: fill })])]]);
   assert.throws(() => build(twice, "m.blocks", true), { message: "There's already a function called Jump in b.blocks.", file: "m.blocks", block: "1" });
   assert.deepEqual(JSON.parse(move(files, "lib/", "stuff/").get("main.blocks")!).blocks.blocks[0].fields, { FILE: "stuff/a.blocks" });
+  // importing code
+  const code2 = `import "b.pjs"; var score = 5, keys = {}; let { deep } = {};
+    function star(x, { y }, size = 2) { [1].map(n => { return n; }); return; }
+    var far = (a) => a * 2; twice = function(n) { if (n) return 1; }; var Player = function() {};
+    draw = function() {};`;
+  const withCode = (blocks: object[], main = "m.blocks", run = true) => build(new Map([[main, file([take("p.pjs"), ...blocks], [{ name: "score", id: "s" }])], ["p.pjs", code2], ["b.pjs", 'import "p.pjs"; function deeper() {}']]), main, run).code;
+  assert.equal(withCode([{ type: "when_frame", next: { block: { ...score, next: { block: call("star", ["x"], { ARG0: n(7) }) } } } }, { type: "when_start", next: { block: { type: "if", inputs: { IF: down("LEFT"), DO: { block: call("deeper", []) } } } } }]),
+    'let _keys = {};\n\nimport "p.pjs";\n\nif (_keys[LEFT]) {\n    deeper();\n}\n\nlet draw2 = draw;\ndraw = function() {\n    draw2();\n    score += 1;\n    star(7, 0, 0);\n};\n\nkeyPressed = function() {\n    _keys[keyCode] = true;\n};\n\nkeyReleased = function() {\n    _keys[keyCode] = false;\n};\n');
+  assert.match(withCode([], "a/m.blocks"), /^import "\/p.pjs";/);
+  assert.deepEqual(gather(new Map([["p.pjs", code2]]), "p.pjs")[0].functions.map((f: any) => [f.name, f.params.join(), f.back]), [["star", "x,input,size", false], ["far", "a", true], ["twice", "n", true]]);
+  assert.throws(() => withCode([def("9", "Star", [], { block: fill })]), { message: "There's already a function called Star in p.pjs.", block: "9" });
+  assert.throws(() => withCode([def("9", "deep", [], { block: fill })]), { message: "There's already something called deep in p.pjs.", block: "9" });
 });
