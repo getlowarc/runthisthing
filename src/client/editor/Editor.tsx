@@ -31,6 +31,7 @@ const later = new Map<string, () => Promise<() => Extension>>([
   ["py", async () => { const { python } = await import("@codemirror/lang-python"); return () => [python(), indentUnit.of("    ")]; }],
   ["sql", async () => { const { sql, SQLite } = await import("@codemirror/lang-sql"); return () => sql({ dialect: SQLite }); }],
   ["lua", async () => { const [{ StreamLanguage }, { lua }] = await Promise.all([import("@codemirror/language"), import("@codemirror/legacy-modes/mode/lua")]); return () => StreamLanguage.define(lua); }],
+  ["rb", async () => { const [{ StreamLanguage }, { ruby }] = await Promise.all([import("@codemirror/language"), import("@codemirror/legacy-modes/mode/ruby")]); return () => StreamLanguage.define(ruby); }],
   ["json", async () => (await import("@codemirror/lang-json")).json],
   ["md", async () => (await import("@codemirror/lang-markdown")).markdown],
 ]);
