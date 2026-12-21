@@ -2,7 +2,9 @@
 
 // What runs before the program. A loop that never ends gets stopped instead of freezing the page
 const luaBefore = String.raw`
-local js, root, dir, first = __js, __root, __dir, __main
+local page, root, dir, first = __js, __root, __dir, __main
+-- finding one of the page's functions is slow, so it only happens once
+local js = setmetatable({}, { __index = function(all, name) all[name] = page[name] return all[name] end })
 __js, __root, __dir, __main = nil
 local quit = {}
 local function check() if js.stuck() then error("This loop ran for too long.", 2) end end

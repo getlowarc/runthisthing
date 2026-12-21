@@ -27,6 +27,7 @@ export function setMain(files: Files, path = "") {
   return after;
 }
 
+const inOrder = new Intl.Collator(undefined, { numeric: true }).compare; // a lot faster than localeCompare
 export function list(files: Files, folder: string) {
   const found = new Set<string>();
   for (const path of files.keys()) {
@@ -34,7 +35,7 @@ export function list(files: Files, folder: string) {
     const end = path.indexOf("/", folder.length);
     found.add(end < 0 ? path : path.slice(0, end + 1));
   }
-  return [...found].sort((a, b) => +isFolder(b) - +isFolder(a) || nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }));
+  return [...found].sort((a, b) => +isFolder(b) - +isFolder(a) || inOrder(nameOf(a), nameOf(b)));
 }
 
 // folders stay around after their last file leaves

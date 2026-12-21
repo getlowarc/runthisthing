@@ -15,7 +15,7 @@ const spy = () => {
   };
   const say = (type, ...a) => {
     if (!said++) later(() => { sendRest(); said = 0; });
-    const line = { type, text: a.map(text).join(" ") };
+    const line = { type, text: a.map(text).join(" ").slice(0, 5000) };
     if (said < 1000) return send(line);
     rest.push(line);
     if (rest.length > 200) rest.shift();

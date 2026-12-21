@@ -256,11 +256,12 @@ const runC = async (main, list) => {
   const draws = program.some(([, text]) => /^[ \t]*#[ \t]*include[ \t]*[<"]ray(lib|math)\.h/m.test(text));
   let files, cc;
   try {
-    const got = await fetch(origin + "/xcc.zip?start");
-    if (!got.ok) throw Error("xcc.zip " + got.status);
-    files = await unzip(await got.arrayBuffer());
+    const [zip] = await Promise.all([
+      fetch(origin + "/xcc.zip?start").then(r => { if (!r.ok) throw Error("xcc.zip " + r.status); return r.arrayBuffer(); }),
+      draws && new Promise((done, stop) => document.head.append(Object.assign(document.createElement("script"), { src: origin + "/raylib.js?start", onload: done, onerror: () => stop(Error("raylib.js")) }))),
+    ]);
+    files = await unzip(zip);
     cc = await WebAssembly.compile(files.get("/usr/bin/cc"));
-    if (draws) await new Promise((done, stop) => document.head.append(Object.assign(document.createElement("script"), { src: origin + "/raylib.js?start", onload: done, onerror: () => stop(Error("raylib.js")) })));
   } catch (e) {
     note.textContent = "Couldn't load C. Check your internet, then try again.";
     return void console.error(e);

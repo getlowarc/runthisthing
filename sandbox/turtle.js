@@ -30,9 +30,11 @@ const turtleWindow = canvas => {
     const height = lines.length * size * 1.2;
     return [at[0] - (anchor === "se" ? wide : anchor === "s" ? wide / 2 : 0), at[1] - height, wide, height];
   };
-  const trace = at => {
-    const path = new Path2D();
+  const trace = item => {
+    if (item.path) return item.path;
+    const path = item.path = new Path2D(), { type, at } = item;
     for (let i = 0; i < at.length; i += 2) path.lineTo(at[i], at[i + 1]);
+    if (type === "polygon") path.closePath();
     return path;
   };
   const draw = () => {
@@ -43,21 +45,20 @@ const turtleWindow = canvas => {
     pen.translate(-left, -top);
     pen.lineJoin = pen.lineCap = "round";
     for (const item of items.values()) {
-      const { type, at, fill, outline, width } = item;
+      const { type, fill, outline, width } = item;
       if (type === "text") {
         const [x, y] = place(item);
         pen.font = item.font;
         pen.fillStyle = fill ?? "#000000";
         item.lines.forEach((line, i) => pen.fillText(line, x, y + item.size * (1.2 * i + .95)));
       } else if (type === "polygon" && (fill || outline)) {
-        const path = trace(at);
-        path.closePath();
+        const path = trace(item);
         if (fill) { pen.fillStyle = fill; pen.fill(path); }
         if (outline && width > 0) { pen.strokeStyle = outline; pen.lineWidth = width; pen.stroke(path); }
       } else if (type === "line" && fill && width > 0) {
         pen.strokeStyle = fill;
         pen.lineWidth = width;
-        pen.stroke(trace(at));
+        pen.stroke(trace(item));
       }
     }
   };
@@ -75,7 +76,7 @@ const turtleWindow = canvas => {
       return last;
     },
     box(id) { const [x, y, wide, height] = place(items.get(id)); return [x, y, x + wide, y + height]; },
-    move(id, at) { const item = items.get(id); if (item) { item.at = at; change(); } },
+    move(id, at) { const item = items.get(id); if (item) { item.at = at; item.path = null; change(); } },
     at: id => items.get(id)?.at ?? [],
     set(id, name, value) { const item = items.get(id); if (item) { item[name] = name === "width" ? value : color(value); change(); } },
     lift(id) { const item = items.get(id); if (item) { items.delete(id); items.set(id, item); change(); } },
@@ -110,10 +111,9 @@ const turtleWindow = canvas => {
     under(x, y) {
       pen.setTransform(1, 0, 0, 1, 0, 0);
       pen.lineWidth = 10;
-      return [...items].filter(([, { type, at }]) => {
-        if (type !== "polygon") return;
-        const path = trace(at);
-        path.closePath();
+      return [...items].filter(([, item]) => {
+        if (item.type !== "polygon") return;
+        const path = trace(item);
         return pen.isPointInPath(path, x + left, y + top) || pen.isPointInStroke(path, x + left, y + top);
       }).map(([id]) => id).reverse();
     },

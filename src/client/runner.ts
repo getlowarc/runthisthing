@@ -28,7 +28,6 @@ const domain = location.hostname === "localhost" ? "localhost:5173" : "runthisth
 const frames = document.createElement("meta");
 frames.httpEquiv = "Content-Security-Policy";
 frames.content = "frame-src blob: *." + domain;
-document.head.append(frames);
 
 /** Asks moderators to let programs load from a site */
 function requestButton(url: string) {
@@ -46,6 +45,7 @@ function requestButton(url: string) {
 }
 
 export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock }: Options = {}) {
+  if (!frames.isConnected) document.head.append(frames);
   root.className = "runner" + (pane ? " is-pane" : "");
   root.ariaLabel = "Program window";
   root.innerHTML = `
@@ -323,9 +323,10 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     picture: async () => (await picture()).card,
     /** Swaps in new code. A running program keeps going until you call run */
     load(p: Program) {
-      program = { ...p, size: p.size ?? (p.name === program.name ? program.size : undefined) };
-      showThumb();
-      fit();
+      const was = program;
+      program = { ...p, size: p.size ?? (p.name === was.name ? was.size : undefined) };
+      if (program.thumb !== was.thumb) showThumb();
+      if (program.size !== was.size) fit();
     },
     /** Runs again once you stop typing, unless something else runs or stops it first */
     runSoon() { clearTimeout(soon); soon = setTimeout(run, 1000, false); },

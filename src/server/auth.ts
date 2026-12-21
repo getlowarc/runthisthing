@@ -101,6 +101,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, si
       customRules: { "/sign-in/email": { window: 60, max: 20 }, "/sign-in/social": { window: 60, max: 20 }, "/sign-up/email": { window: 60, max: 10 } },
     },
     advanced: {
+      database: { joins: true, validateSchema: false },
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
       backgroundTasks: { handler: later },
     },

@@ -4,8 +4,10 @@ import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
 import { card, cardGrid, sortHere, toCard } from "../cards.ts";
 import { keyFor, readDraft } from "../editor/draft.ts";
+import { isBlocks, mainKey } from "../editor/files.ts";
 import { $, esc, getMe, icon, personLink, show, typeIcon, type Me } from "../page.ts";
 import { profileOf } from "../people/bond.ts";
+import { createRunner } from "../runner.ts";
 import { tell } from "../tell.ts";
 import { again, changed, here, leavePage, onLeave, turn, untilLeave } from "../visit.ts";
 import { askSettings, fork, remove, rename, suggest } from "./manage.ts";
@@ -34,7 +36,6 @@ const getProgram = (id: string) => {
 type Draw = (p: any, me: Me) => unknown;
 const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Promise<Draw | void>>([
   ["run", async box => {
-    const { createRunner } = await here(import("../runner.ts"));
     box.className = "run-area";
     return p => {
       const runner = createRunner(box.appendChild(document.createElement("section")));
@@ -45,6 +46,9 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     };
   }],
   ["code", async (box, id) => {
+    // the blocks are big, so they don't wait for the rest
+    if (id === "new/blocks") void import("../editor/Blocks.tsx").catch(() => {});
+    else if (!id.startsWith("new/")) void getProgram(id).then(async ({ data }) => { if (isBlocks(data.files?.[mainKey] ?? "")) await import("../editor/Blocks.tsx"); }).catch(() => {});
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
@@ -78,8 +82,9 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     };
   }],
   ["suggestions", async (box, id, n) => {
-    const [{ listSuggestions, openSuggestion }, { data: p, error }] = await Promise.all([here(import("./suggestions.ts")), getProgram(id)]);
-    if (!error) await (n ? openSuggestion(box, p, n, to(id)) : listSuggestions(box, id, to(id)));
+    if (!n) return (await here(import("./suggestions.ts"))).listSuggestions(box, id, to(id));
+    const [{ openSuggestion }, { data: p, error }] = await Promise.all([here(import("./suggestion.ts")), getProgram(id)]);
+    if (!error) await openSuggestion(box, p, n, to(id));
   }],
   ["developers", async (box, id) => {
     const [{ openDevelopers }, { data: p, error }, me] = await Promise.all([here(import("./developers.ts")), getProgram(id), getMe()]);

@@ -76,11 +76,13 @@ for (const type of ["procedures_callnoreturn", "procedures_callreturn"]) {
     saveExtraState(this: Call) { return { ...saveExtraState.call(this), ...this.from && { id: this.from } }; },
     loadExtraState(this: Call, state: { id?: string }) { loadExtraState.call(this, state); this.from = state.id; },
     onchange(this: Call, e: Blockly.Events.Abstract) {
+      const made = e instanceof Blockly.Events.BlockCreate && e.ids?.includes(this.id), gone = e instanceof Blockly.Events.BlockDelete;
+      if (!e.recordUndo || !made && !gone) return onchange.call(this, e); // the rest is slow, and every one of these blocks hears about everything
       const name = this.getProcedureCall(), is = (n?: string) => !!n && Blockly.Names.equals(n, name);
       if (!Blockly.Procedures.getDefinition(name, this.workspace)) {
         // Blockly makes the missing function or deletes this block, and neither is right when it's in another file
-        if (e instanceof Blockly.Events.BlockCreate && imported().some(f => is(f.name))) return;
-        if (e instanceof Blockly.Events.BlockDelete && !(/^procedures_def/.test(e.oldJson?.type ?? "") && is(e.oldJson!.fields?.NAME))) return;
+        if (made && imported().some(f => is(f.name))) return;
+        if (gone && !(/^procedures_def/.test(e.oldJson?.type ?? "") && is(e.oldJson!.fields?.NAME))) return;
       }
       onchange.call(this, e);
     },
@@ -248,10 +250,15 @@ export default function Blocks({ path, files, wrong, onChange, onRun }: Props) {
     const steps = () => [workspace.getUndoStack(), workspace.getRedoStack()];
     undos.get(text)?.forEach((old, i) => steps()[i]!.push(...old.map(e => Object.assign(e, { workspaceId: workspace.id }))));
     undos.delete(text);
+    let soon = false;
     workspace.addChangeListener(e => {
-      if (e.isUiEvent || workspace.isDragging()) return;
-      const text = write();
-      if (text !== was) now.current(last = was = text);
+      if (soon || e.isUiEvent || workspace.isDragging()) return;
+      soon = true;
+      queueMicrotask(() => { // it sends a lot of these at once
+        soon = false;
+        const text = write();
+        if (text !== was) now.current(last = was = text);
+      });
     });
     const watch = new ResizeObserver(() => Blockly.svgResize(workspace));
     watch.observe(box.current!);

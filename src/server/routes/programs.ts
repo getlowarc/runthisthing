@@ -71,9 +71,10 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.post("/", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
-    if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
-    if (await tooSoon(lastMade, person)) return void res.status(429).json(slowDown);
-    if (await full(person)) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
+    const [username, soon, tooMany] = await Promise.all([named(person), tooSoon(lastMade, person), full(person)]);
+    if (!username) return void res.status(403).json({ error: "Pick a username first." });
+    if (soon) return void res.status(429).json(slowDown);
+    if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
     const { files, error } = read(req.body?.files);
@@ -171,9 +172,10 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const from = req.params.id;
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to fork." });
-    if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
-    if (await tooSoon(lastMade, person)) return void res.status(429).json(slowDown);
-    if (await full(person)) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
+    const [username, soon, tooMany] = await Promise.all([named(person), tooSoon(lastMade, person), full(person)]);
+    if (!username) return void res.status(403).json({ error: "Pick a username first." });
+    if (soon) return void res.status(429).json(slowDown);
+    if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const { files, error } = req.body?.files ? read(req.body.files) : {};
     const base = files && req.body.base ? read(req.body.base) : {};
     if (error || base.error) return void res.status(400).json({ error: error ?? base.error });
@@ -356,7 +358,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const newest = () => db.prepare("SELECT p.updated FROM programs p JOIN developers d ON d.program = p.id WHERE p.id = ? AND d.person = ?").bind(id, person).first<{ updated: number }>();
     const clash = (updated: number) => void res.status(409).json({ error: "This was saved somewhere else since you opened it.", updated });
 
-    const program = await newest();
+    const [program, forked, soon] = await Promise.all([newest(), readCode(db, "SELECT forked_code FROM programs WHERE id = ?", id), tooSoon(lastSaved, person)]);
     if (!program) return void res.status(403).json({ error: "You can't save to this program." });
     if (program.updated !== base) return clash(program.updated);
     const { files, error } = read(req.body?.files);
@@ -364,10 +366,10 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (suggestion && !await db.prepare("SELECT 1 FROM suggestions WHERE id = ? AND program = ? AND updated = ? AND closed IS NULL").bind(suggestion, id, seen).first())
       return void res.status(409).json({ error: "This suggestion changed or got closed. Reload to see it." });
 
-    const code = codeBlob(files!, (await readCode(db, "SELECT forked_code FROM programs WHERE id = ?", id))?.root), thumb = thumbFrom(req.body);
+    const code = codeBlob(files!, forked?.root), thumb = thumbFrom(req.body);
     // nothing to save, so nobody else with it open gets told there's a newer one
     if (!suggestion && !thumb && await db.prepare(`SELECT 1 FROM programs WHERE id = ?1 AND code = ${blobId("?2")}`).bind(id, code.hash).first()) return void res.json({ updated: base });
-    if (await tooSoon(lastSaved, person)) return void res.status(429).json(slowDown);
+    if (soon) return void res.status(429).json(slowDown);
 
     await upload(db, code, thumb);
     // checked again in here, in case two people save at once
