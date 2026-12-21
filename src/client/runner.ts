@@ -19,7 +19,7 @@ const signs: Record<string, string> = { error: icons.circleX, warn: icons.warnin
 
 declare global { interface Window { playing?: Record<string, () => Program> } }
 
-type Options = { pane?: boolean; onStop?: (picture: string) => void; onBlock?: (id?: string) => void }; // onBlock gets the block that went wrong
+type Options = { pane?: boolean; onStop?: (picture: string) => void; onBlock?: (id?: string, path?: string) => void }; // onBlock gets the block that went wrong
 
 // on your own computer, npm run dev runs them too
 const domain = location.hostname === "localhost" ? "localhost:5173" : "runthisthing.dev";
@@ -265,9 +265,9 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     }
     if (!["log", "info", "warn", "error", "blocked"].includes(type)) return;
     const blocked = type === "blocked";
-    const where = line ? ` (${[names.get(file), `line ${+line}`].filter(Boolean).join(", ")})` : "";
+    const path = names.get(file), where = line ? ` (${[path, `line ${+line}`].filter(Boolean).join(", ")})` : block && path !== mainOf(program.files) ? ` (${path})` : "";
     const p = addLine(blocked ? "error" : type, (blocked ? "Programs can't load from " : "") + String(text).slice(0, 5000) + where);
-    if (type === "error" && typeof block === "string") onBlock?.(block);
+    if (type === "error" && typeof block === "string") onBlock?.(block, path);
     const site = URL.parse(String(text))?.hostname;
     if (blocked && !sites.has(site)) p.append(requestButton(String(text)));
     if (blocked) sites.add(site);

@@ -48,7 +48,8 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const box = useRef<HTMLElement>(null);
   const runner = useRef<ReturnType<typeof createRunner>>(null);
   const runNext = useRef(false);
-  const [wrong, setWrong] = useState<string>(); // the block that went wrong
+  const [wrong, setWrong] = useState<{ id: string; path?: string }>(); // the block that went wrong
+  const [moves, setMoves] = useState(0);
 
   const [settings, setSettings] = useState(() => readSettings(saved?.settings));
   useEffect(() => {
@@ -61,7 +62,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   useEffect(() => {
     if (!shown) return;
-    const r = runner.current = createRunner(box.current!, { pane: true, onBlock: setWrong, onStop: url => { still.current = url; } });
+    const r = runner.current = createRunner(box.current!, { pane: true, onBlock: (id, path) => setWrong(id ? { id, path } : undefined), onStop: url => { still.current = url; } });
     load();
     if (runNext.current) r.run(false);
     runNext.current = false;
@@ -112,6 +113,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   };
   const onMove = (from: string, to: string) => {
     setFiles(old => move(old, from, to));
+    if (active && isBlocks(active) && move(files, from, to).get(movePath(active, from, to)) !== files.get(active)) setMoves(n => n + 1); // its import blocks changed
     setTabs(old => old.map(t => movePath(t, from, to)));
     setActive(old => old && movePath(old, from, to));
     states.current = new Map([...states.current].map(([p, s]) => [movePath(p, from, to), s]));
@@ -182,7 +184,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
         </div>
         {saving.note}
         {active && isBlocks(active)
-          ? <Suspense fallback={<p className="quiet none">Loading blocks</p>}><Blocks key={active} text={files.get(active) ?? ""} wrong={active === mainOf(files) ? wrong : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
+          ? <Suspense fallback={<p className="quiet none">Loading blocks</p>}><Blocks key={active + "/" + moves} path={active} files={files} wrong={active === wrong?.path ? wrong.id : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
           : active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} settings={settings} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
           : <p className="quiet none">No file open.</p>}

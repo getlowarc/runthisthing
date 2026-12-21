@@ -17,12 +17,17 @@ import { askName } from "../program/manage.ts";
 import { ask, sure } from "../program/parts.ts";
 import "./blocks.css";
 import { languageFor, loadLanguage } from "./Editor.tsx";
+import { isBlocks, type Files } from "./files.ts";
 
 type ColorField = Blockly.Field<string>;
+type Func = { id: string; name: string; params: string[]; back: boolean; path: string };
 declare global {
   var setUpBlocks: (blockly: typeof Blockly, js: typeof javascriptGenerator, order: typeof Order) => {
     Color: { open?: (field: ColorField) => void };
-    toCode: (workspace: Blockly.Workspace) => { code: string };
+    File: { list?: () => string[] };
+    gather: (files: Files, main: string) => { path: string; functions: Func[] }[];
+    catchUp: (json: object, functions: Func[]) => object;
+    build: (files: Files, main: string) => { code: string };
     loops: string[];
   };
 }
@@ -52,8 +57,33 @@ Object.assign(listBlock, {
   saveExtraState(this: Blockly.Block) { return { ...saveExtraState.call(this), numbers: this.inputList.filter(i => i.connection).map(i => i.connection!.getShadowState(true)) }; },
   loadExtraState(this: Blockly.Block, state: { numbers?: object[] }) { loadExtraState.call(this, state); if (state.numbers) fill(this, state.numbers); },
 });
-const { Color, toCode: codeOf, loops } = setUpBlocks(Blockly, javascriptGenerator, Order);
+const { Color, File, gather, catchUp, build, loops } = setUpBlocks(Blockly, javascriptGenerator, Order);
 for (const type of loops) builtIn.loopTypes.add(type); // for the warning on "stop this loop"
+
+// the file that's open, and the rest of the program
+let open: { files: Files; path: string } = { files: new Map(), path: "" };
+const others = () => [...open.files.keys()].filter(path => isBlocks(path) && path !== open.path).sort();
+const imported = () => gather(open.files, open.path).filter(f => f.path !== open.path).flatMap(f => f.functions);
+File.list = others;
+
+// a block for a function in another file remembers which one it is, so it's fine if the name changes there
+type Call = Blockly.Block & { from?: string; getProcedureCall(): string };
+for (const type of ["procedures_callnoreturn", "procedures_callreturn"]) {
+  const call = Blockly.Blocks[type], { saveExtraState, loadExtraState, onchange } = call;
+  Object.assign(call, {
+    saveExtraState(this: Call) { return { ...saveExtraState.call(this), ...this.from && { id: this.from } }; },
+    loadExtraState(this: Call, state: { id?: string }) { loadExtraState.call(this, state); this.from = state.id; },
+    onchange(this: Call, e: Blockly.Events.Abstract) {
+      const name = this.getProcedureCall(), is = (n?: string) => !!n && Blockly.Names.equals(n, name);
+      if (!Blockly.Procedures.getDefinition(name, this.workspace)) {
+        // Blockly makes the missing function or deletes this block, and neither is right when it's in another file
+        if (e instanceof Blockly.Events.BlockCreate && imported().some(f => is(f.name))) return;
+        if (e instanceof Blockly.Events.BlockDelete && !(/^procedures_def/.test(e.oldJson?.type ?? "") && is(e.oldJson!.fields?.NAME))) return;
+      }
+      onchange.call(this, e);
+    },
+  });
+}
 
 Color.open = field => {
   Blockly.DropDownDiv.clearContent(); // makes a new box, so this goes first
@@ -155,43 +185,44 @@ const made: Record<string, (workspace: Blockly.WorkspaceSvg) => object[]> = {
     ];
   },
   functions: workspace => [
+    block("import", {}, {}, { fields: { FILE: others()[0] ?? "" } }),
     ...["defnoreturn", "defreturn"].map(x => block("procedures_" + x, x === "defreturn" ? { RETURN: 0 } : {}, {}, { fields: { NAME: "my function" } })),
-    ...Blockly.Procedures.allProcedures(workspace).flat().map(([name, params, back]) =>
-      block(back ? "procedures_callreturn" : "procedures_callnoreturn", Object.fromEntries(params.map((_, i) => ["ARG" + i, 0])), {}, { extraState: { name, params }, inline: true })),
+    ...[...Blockly.Procedures.allProcedures(workspace).flat().map(([name, params, back]) => ({ name, params, back, id: undefined })), ...imported()].map(({ name, params, back, id }) =>
+      block(back ? "procedures_callreturn" : "procedures_callnoreturn", Object.fromEntries(params.map((_, i) => ["ARG" + i, 0])), {}, { extraState: { name, params, id }, inline: true })),
   ],
 };
 const toolbox = { kind: "categoryToolbox", contents: Object.entries(groups).map(([id, [name]]) => ({ kind: "category", toolboxitemid: id, name, categorystyle: id, ...blocks[id] ? { contents: blocks[id] } : { custom: id } })) };
 
-/** The PJS a .blocks file turns into */
-export function toCode(text: string) {
-  const workspace = new Blockly.Workspace();
-  try {
-    Blockly.serialization.workspaces.load(JSON.parse(text || "{}"), workspace);
-    return codeOf(workspace).code;
-  } catch { return text; }
-  finally { workspace.dispose(); }
+/** The PJS a .blocks file turns into, with what it imports when there are files */
+export function toCode(text: string, path = "", files: Files = new Map()) {
+  try { return build(new Map(files).set(path, text), path).code; } catch { return text; }
 }
 
-function Code({ text }: { text: string }) {
+function Code({ text, path, files }: { text: string; path: string; files: Files }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let view: EditorView | undefined, gone = false;
     loadLanguage("a.pjs").then(() => {
       if (gone) return;
       view = new EditorView({
-        parent: box.current!, doc: toCode(text),
+        parent: box.current!, doc: toCode(text, path, files),
         extensions: [lineNumbers(), EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.contentAttributes.of({ "aria-label": "Code", tabindex: "0" }), syntaxHighlighting(classHighlighter), languageFor("a.pjs")],
       });
     });
     return () => { gone = true; view?.destroy(); };
-  }, [text]);
+  }, [text, path, files]);
   return <div className="editor" ref={box} />;
 }
 
-type Props = { text: string; wrong?: string; onChange: (text: string) => void; onRun: () => void };
-export default function Blocks({ text, wrong, onChange, onRun }: Props) {
+// what undo and redo had when a file closed, by its text. If something else changed the file, the old steps wouldn't fit
+const undos = new Map<string, Blockly.Events.Abstract[][]>();
+
+type Props = { path: string; files: Files; wrong?: string; onChange: (text: string) => void; onRun: () => void };
+export default function Blocks({ path, files, wrong, onChange, onRun }: Props) {
+  const text = files.get(path) ?? "";
   const box = useRef<HTMLDivElement>(null), now = useRef(onChange), space = useRef<Blockly.WorkspaceSvg>(null), [bad, setBad] = useState(false), [code, setCode] = useState(false);
   now.current = onChange;
+  open = { files, path };
 
   useEffect(() => {
     let start;
@@ -210,16 +241,19 @@ export default function Blocks({ text, wrong, onChange, onRun }: Props) {
         }, type);
       });
     const write = () => JSON.stringify(Blockly.serialization.workspaces.save(workspace), null, 1);
-    try { Blockly.serialization.workspaces.load(start, workspace, { recordUndo: false }); } catch { workspace.dispose(); return setBad(true); } // nothing gets saved over it
-    let was = write();
+    try { Blockly.serialization.workspaces.load(catchUp(start, imported()), workspace, { recordUndo: false }); } catch { workspace.dispose(); return setBad(true); } // nothing gets saved over it
+    let was = write(), last = text;
+    const steps = () => [workspace.getUndoStack(), workspace.getRedoStack()];
+    undos.get(text)?.forEach((old, i) => steps()[i]!.push(...old.map(e => Object.assign(e, { workspaceId: workspace.id }))));
+    undos.delete(text);
     workspace.addChangeListener(e => {
       if (e.isUiEvent || workspace.isDragging()) return;
       const text = write();
-      if (text !== was) now.current(was = text);
+      if (text !== was) now.current(last = was = text);
     });
     const watch = new ResizeObserver(() => Blockly.svgResize(workspace));
     watch.observe(box.current!);
-    return () => { watch.disconnect(); Blockly.DropDownDiv.hideWithoutAnimation(); workspace.dispose(); };
+    return () => { undos.set(last, steps().map(s => [...s])); watch.disconnect(); Blockly.DropDownDiv.hideWithoutAnimation(); workspace.dispose(); };
   }, []);
 
   useEffect(() => {
@@ -232,7 +266,7 @@ export default function Blocks({ text, wrong, onChange, onRun }: Props) {
   return (
     <div className="blocks" onKeyDownCapture={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); onRun(); } }}>
       <div className="block-space" ref={box} inert={code} />
-      {code && <Code text={text} />}
+      {code && <Code text={text} path={path} files={files} />}
       <button className={"btn btn-second" + (code ? " is-selected" : "")} aria-pressed={code} onClick={() => setCode(!code)}><span>Code</span></button>
     </div>
   );

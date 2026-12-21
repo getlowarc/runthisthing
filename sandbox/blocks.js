@@ -19,6 +19,17 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
   }
   Blockly.fieldRegistry.register("field_color", Color);
 
+  // another file. It keeps a name that isn't there anymore, so you can see what's missing
+  class File extends Blockly.FieldDropdown {
+    static fromJson() { return new this(() => []); }
+    getOptions() {
+      const now = this.getValue(), all = (File.list?.() ?? []).map(path => [path, path]);
+      return all.some(o => o[1] === now) ? all : [now ? [now, now] : ["pick a file", ""], ...all];
+    }
+    doClassValidation_(value) { return String(value); }
+  }
+  Blockly.fieldRegistry.register("field_file", File);
+
   const keys = [["any key", ""], ["space", "32"], ["up arrow", "UP"], ["down arrow", "DOWN"], ["left arrow", "LEFT"], ["right arrow", "RIGHT"], ["enter", "ENTER"],
     ..."abcdefghijklmnopqrstuvwxyz0123456789".split("").map(k => [k, String(k.toUpperCase().charCodeAt(0))])];
 
@@ -86,6 +97,8 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     { type: "list_length", message0: "length of %1", args0: [list], output: "Number", style: "lists" },
     lists("list_each", "for each %1 in %2 %3 %4", { type: "field_variable", name: "VAR", variable: "item" }, list, { type: "input_dummy" }, inside()),
 
+    { type: "import", message0: "import %1", args0: [{ type: "field_file", name: "FILE" }], style: "functions" },
+
     { ...draw("print", "print %1", { type: "input_value", name: "TEXT" }), style: "console" },
 
     { type: "words", message0: "%1", args0: [{ type: "field_input", name: "TEXT", text: "" }], output: "String", style: "words" },
@@ -114,9 +127,9 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
   const rgb = block => [1, 3, 5].map(i => parseInt(block.getFieldValue("COLOR").slice(i, i + 2), 16)).join(", ");
   const listOf = block => js.getVariableName(block.getFieldValue("LIST"));
   // blocks count from 1 and code counts from 0. While it runs, $at says which block asked for one that isn't there
-  let running;
+  let running, resets;
   const at = block => {
-    if (running) return `$at(${value(block, "AT")}, ${listOf(block)}, ${JSON.stringify(block.id)})`;
+    if (running) return `$at(${value(block, "AT")}, ${listOf(block)}, ${JSON.stringify(block.id)}, ${JSON.stringify(running)})`;
     const n = js.valueToCode(block, "AT", Order.BITWISE_SHIFT) || "0";
     return /^\d+$/.test(n) ? `${n - 1}` : n + " - 1";
   };
@@ -192,7 +205,7 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     mouse_down: () => ["mouseIsPressed", Order.ATOMIC],
     key_down: block => { const key = block.getFieldValue("KEY"); return key ? [`keys[${key}]`, Order.MEMBER] : ["keyIsPressed", Order.ATOMIC]; },
     mouse_moved: block => { const way = block.getFieldValue("WAY"); return [`mouse${way} - pmouse${way}`, Order.SUBTRACTION]; },
-    timer: block => [block.workspace.getBlocksByType("timer_reset").length ? "(millis() - timerStart) / 1000" : "millis() / 1000", Order.DIVISION],
+    timer: () => [resets ? "(millis() - timerStart) / 1000" : "millis() / 1000", Order.DIVISION],
     timer_reset: () => "timerStart = millis();\n",
     print: block => `println(${js.valueToCode(block, "TEXT", Order.NONE) || '""'});\n`,
     math_do: block => get(block.getFieldValue("DO"), "A")(block),
@@ -217,69 +230,145 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
 
   const isFunction = b => /^procedures_def/.test(b.type);
   // which block the next line came from. toCode takes these back out
-  const mark = "//%1\n", marks = /^\s*\/\/'(.*)'$/;
+  const marks = /^\s*\/\/(\d+)'(.*)'$/;
   const makeFunction = block => {
     const name = js.getProcedureName(block.getFieldValue("NAME")), inputs = block.getVarModels().map(v => js.getVariableName(v.getId()));
-    const back = block.getInput("RETURN") ? `${js.injectId(mark, block)}    return ${value(block, "RETURN")};\n` : "";
+    const back = block.getInput("RETURN") ? `${js.injectId(js.STATEMENT_PREFIX, block)}    return ${value(block, "RETURN")};\n` : "";
     return `let ${name} = function(${inputs.join(", ")}) {\n${js.statementToCode(block, "STACK")}${back}};\n`;
   };
 
-  /** The PJS for a workspace, and which block each line came from. Blocks that aren't under an event don't do anything */
-  const toCode = (workspace, run) => {
-    running = run;
-    js.init(workspace);
-    js.STATEMENT_PREFIX = mark;
-    const top = workspace.getTopBlocks(true), under = type => top.filter(b => b.type === type);
+  /** The PJS for some workspaces, which all share their names, and which block each line came from. Blocks that aren't under an event don't do anything */
+  const toCode = (all, run) => {
+    js.init(all[0].workspace);
+    for (const { workspace } of all.slice(1)) {
+      js.nameDB_.setVariableMap(workspace.getVariableMap());
+      js.nameDB_.populateVariables(workspace);
+      js.nameDB_.populateProcedures(workspace);
+    }
+    resets = all.some(a => a.workspace.getBlocksByType("timer_reset").length);
     const inside = (block, spaces = "    ") => js.prefixLines(js.blockToCode(block.getNextBlock()) || "", spaces);
     const when = (name, body) => body && `${name} = function() {\n${body}};\n`;
+    const names = new Set(), lists = new Set(), missing = new Set(), functions = [];
+    const body = { when_start: "", when_frame: "", when_click: "", when_mouse_up: "", when_key: "", when_key_up: "" };
 
-    // a function's inputs aren't variables anywhere else
-    const isInput = b => { const root = b.getRootBlock(); return isFunction(root) && root.getVarModels().some(v => v.getId() === b.getFieldValue("VAR")); };
-    const names = new Set(workspace.getAllBlocks(true).filter(b => /^(variables_|math_change|list_each|count)/.test(b.type) && !isInput(b)).map(b => js.getVariableName(b.getFieldValue("VAR"))));
-    const all = new Set(workspace.getAllBlocks(true).filter(b => b.getField("LIST")).map(listOf));
-    const functions = top.filter(isFunction).map(makeFunction), start = under("when_start").map(b => inside(b, "")).join("");
-    const draw = when("draw", under("when_frame").map(b => inside(b)).join("")), clicked = when("mouseClicked", under("when_click").map(b => inside(b)).join(""));
-    const mouseUp = when("mouseReleased", under("when_mouse_up").map(b => inside(b)).join(""));
-    const onKey = type => under(type).map(b => {
-      const key = b.getFieldValue("KEY");
-      return key ? `    if (keyCode === ${key}) {\n${inside(b, "        ")}    }\n` : inside(b);
-    }).join("");
-    let pressed = onKey("when_key"), released = onKey("when_key_up");
-    const holds = [...functions, start, draw, clicked, mouseUp, pressed, released].some(code => /\bkeys\[/.test(code)); // keeps track of what's down
+    all.forEach(({ path, workspace }, i) => {
+      running = run && path;
+      js.nameDB_.setVariableMap(workspace.getVariableMap());
+      js.STATEMENT_PREFIX = `//${i}%1\n`;
+      const every = workspace.getAllBlocks(true), top = workspace.getTopBlocks(true);
+      // a function's inputs aren't variables anywhere else
+      const isInput = b => { const root = b.getRootBlock(); return isFunction(root) && root.getVarModels().some(v => v.getId() === b.getFieldValue("VAR")); };
+      for (const b of every) {
+        if (/^(variables_|math_change|list_each|count)/.test(b.type) && !isInput(b)) names.add(js.getVariableName(b.getFieldValue("VAR")));
+        if (b.getField("LIST")) lists.add(listOf(b));
+      }
+      for (const b of top) if (b.type === "import" && !all.some(a => a.path === b.getFieldValue("FILE"))) missing.add(b.getFieldValue("FILE"));
+      functions.push(...top.filter(isFunction).map(makeFunction));
+      for (const type in body) for (const b of top.filter(b => b.type === type)) {
+        const key = b.getFieldValue("KEY");
+        body[type] += key ? `    if (keyCode === ${key}) {\n${inside(b, "        ")}    }\n` : inside(b, type === "when_start" ? "" : undefined);
+      }
+    });
+
+    let { when_key: pressed, when_key_up: released } = body;
+    const holds = [...functions, ...Object.values(body)].some(code => /\bkeys\[/.test(code)); // keeps track of what's down
     if (holds) [pressed, released] = ["    keys[keyCode] = true;\n" + pressed, "    keys[keyCode] = false;\n" + released];
 
     // let and not var, or a variable called width would change the real one
     const code = [
-      [...names].map(name => `let ${name} = 0;\n`).join("") + [...all].map(name => `let ${name} = [];\n`).join("") + (holds ? "let keys = {};\n" : "") + (workspace.getBlocksByType("timer_reset").length ? "let timerStart = 0;\n" : ""),
-      ...functions, start, draw, when("keyPressed", pressed), when("keyReleased", released), clicked, mouseUp,
+      [...missing].filter(Boolean).map(path => `import ${JSON.stringify(path)};\n`).join(""),
+      [...names].filter(name => !lists.has(name)).map(name => `let ${name} = 0;\n`).join("") + [...lists].map(name => `let ${name} = [];\n`).join("") + (holds ? "let keys = {};\n" : "") + (resets ? "let timerStart = 0;\n" : ""),
+      ...functions, body.when_start, when("draw", body.when_frame), when("keyPressed", pressed), when("keyReleased", released), when("mouseClicked", body.when_click), when("mouseReleased", body.when_mouse_up),
     ].filter(Boolean).join("\n");
     js.STATEMENT_PREFIX = null;
     const lines = [], blocks = [];
     let block;
     for (const line of code.split("\n")) {
-      const id = marks.exec(line)?.[1];
-      if (id) block = id;
+      const [, i, id] = marks.exec(line) ?? [];
+      if (id) block = { file: all[i].path, id };
       else { lines.push(line); blocks.push(block); }
     }
     return { code: lines.join("\n"), blocks };
   };
-  return { Color, toCode, loops };
+
+  /** A file and everything it imports, with the file itself last. bad hears about what's wrong */
+  const gather = (files, main, bad = () => {}) => {
+    const seen = new Set(), all = [];
+    const add = path => {
+      seen.add(path);
+      let json, imports, functions;
+      try {
+        json = JSON.parse(files.get(path) || "{}");
+        const top = json.blocks?.blocks ?? [];
+        imports = top.filter(b => b.type === "import" && b.fields?.FILE);
+        functions = top.filter(isFunction).map(b => ({ id: b.id, name: b.fields.NAME, params: (b.extraState?.params ?? []).map(p => p.name), back: b.type === "procedures_defreturn", path }));
+      } catch { return bad(`${path} has a mistake in it.`, path); }
+      for (const { id, fields: { FILE } } of imports) {
+        if (!files.has(FILE)) bad(`There's no file called ${FILE}.`, path, id);
+        else if (!seen.has(FILE)) add(FILE);
+      }
+      all.push({ path, json, functions });
+    };
+    add(main);
+    return all;
+  };
+
+  /** Catches a file up on functions that changed in the files it imports */
+  const catchUp = (json, functions) => {
+    const same = (a, b) => Blockly.Names.equals(a, b), own = (json.blocks?.blocks ?? []).filter(isFunction).map(b => b.fields.NAME);
+    const look = o => {
+      if (!o || typeof o !== "object") return;
+      if (/^procedures_call/.test(o.type) && o.extraState) {
+        const { id, name, params: old = [] } = o.extraState;
+        const f = functions.find(f => id && f.id === id) ?? (own.some(n => same(n, name)) ? undefined : functions.find(f => same(f.name, name)));
+        if (f) {
+          const now = f.params, inputs = o.inputs ?? {};
+          const kept = now.map((p, i) => { const at = old.indexOf(p); return at < 0 && i < old.length && !now.includes(old[i]) ? i : at; }); // a renamed input stays where it was
+          if (now.join("\n") !== old.join("\n")) o.inputs = Object.fromEntries(now.map((_, i) => ["ARG" + i, inputs["ARG" + kept[i]] ?? { shadow: { type: "number", fields: { NUM: 0 } } }]));
+          o.extraState = { name: f.name, params: now, id: f.id };
+        }
+      }
+      Object.values(o).forEach(look);
+    };
+    look(json);
+    return json;
+  };
+
+  /** One program out of a file and everything it imports. When it's not running, it leaves out what's wrong */
+  const build = (files, main, run) => {
+    const bad = (message, file, block) => { if (run || file === main && !block) throw Object.assign(new Error(message), { file, block }); };
+    const all = [], found = gather(files, main, bad), functions = found.flatMap(f => f.functions);
+    functions.forEach((f, i) => {
+      const other = functions.slice(0, i).find(o => o.path !== f.path && Blockly.Names.equals(o.name, f.name));
+      if (other) bad(`There's already a function called ${f.name} in ${other.path}.`, f.path, f.id);
+    });
+    try {
+      for (const { path, json } of found) {
+        const workspace = new Blockly.Workspace();
+        all.push({ path, workspace });
+        try { Blockly.serialization.workspaces.load(catchUp(json, functions.filter(f => f.path !== path)), workspace); }
+        catch { bad(`${path} has a mistake in it.`, path); }
+      }
+      return toCode(all, run);
+    } finally { for (const { workspace } of all) workspace.dispose(); }
+  };
+  return { Color, File, gather, catchUp, build, loops };
 };
 
-globalThis.$at = (n, list, block) => {
-  if (!(n - 1 in list)) throw Object.assign(new Error(list.length ? `There's no item ${n} in this list. It has ${list.length}.` : "This list is empty."), { block });
+globalThis.$at = (n, list, block, file) => {
+  if (!(n - 1 in list)) throw Object.assign(new Error(list.length ? `There's no item ${n} in this list. It has ${list.length}.` : "This list is empty."), { block, file });
   return n - 1;
 };
 
 // Runs a .blocks program. The page comes from blocksPage in spy.js
 globalThis.runBlocks = (main, files) => {
-  const fail = message => dispatchEvent(new ErrorEvent("error", { message }));
+  const fail = (message, file = main, block) => {
+    window.lineOf = () => [addressOf(main, file), undefined, block];
+    dispatchEvent(new ErrorEvent("error", { message }));
+  };
   if (!globalThis.Blockly) return fail("Couldn't load blocks. Check your internet, then try again.");
-  const { toCode } = setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order), workspace = new Blockly.Workspace();
   let made;
-  try {
-    Blockly.serialization.workspaces.load(JSON.parse(new Map(files).get(main) || "{}"), workspace);
-    made = toCode(workspace, true);
-  } catch { return fail(`${main} has a mistake in it.`); }
+  try { made = setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order).build(new Map(files), main, true); }
+  catch (e) { return e.file ? fail(e.message, e.file, e.block) : fail(`${main} has a mistake in it.`); }
   runPjs(main, files.map(([path, text]) => [path, path === main ? made.code : text]), made.blocks);
 };

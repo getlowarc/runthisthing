@@ -46,8 +46,17 @@ export function remove(files: Files, path: string) {
   const main = mainOf(files), after = keep(new Map([...files].filter(([p]) => !isIn(p, path))), parentOf(path));
   return main && isIn(main, path) ? setMain(after) : after;
 }
+/** The import blocks in a .blocks file keep up when something moves */
+function moveImports(text: string, from: string, to: string) {
+  if (!text.includes('"import"')) return text;
+  try {
+    const file = JSON.parse(text), moved = file.blocks.blocks.filter((b: any) => b.type === "import" && b.fields?.FILE && isIn(b.fields.FILE, from));
+    for (const b of moved) b.fields.FILE = movePath(b.fields.FILE, from, to);
+    return moved.length ? JSON.stringify(file, null, 1) : text;
+  } catch { return text; }
+}
 export function move(files: Files, from: string, to: string) {
-  const main = mainOf(files), after = keep(new Map([...files].map(([p, text]) => [movePath(p, from, to), text])), parentOf(from));
+  const main = mainOf(files), after = keep(new Map([...files].map(([p, text]) => [movePath(p, from, to), isBlocks(p) ? moveImports(text, from, to) : text])), parentOf(from));
   return main && isIn(main, from) ? setMain(after, movePath(main, from, to)) : after;
 }
 

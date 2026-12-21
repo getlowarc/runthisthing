@@ -3,17 +3,16 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import "../sandbox/blocks.js";
+import { move } from "../src/client/editor/files.ts";
 
 test("blocks turn into PJS", () => {
   const all = globalThis as any;
   (0, eval)(readFileSync("node_modules/blockly/blockly.min.js", "utf8")); // the same one running programs load
   const { Blockly, javascript } = all;
   Blockly.utils.xml.injectDependencies(new (createRequire(import.meta.url)("jsdom").JSDOM)().window); // functions want a document
-  const { toCode } = all.setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order);
+  const { build } = all.setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order);
   const make = (file: object, run?: boolean) => {
-    const workspace = new Blockly.Workspace();
-    Blockly.serialization.workspaces.load(file, workspace);
-    return toCode(workspace, run);
+    return build(new Map([["a.blocks", JSON.stringify(file)]]), "a.blocks", run);
   };
   const code = (...blocks: object[]) => make({ blocks: { blocks } }).code;
   const n = (NUM: number) => ({ block: { type: "number", fields: { NUM } } }), fill = { type: "draw_fill", fields: { COLOR: "#ff0080" } };
@@ -79,6 +78,25 @@ test("blocks turn into PJS", () => {
     ] },
   });
   assert.equal(text, "let fill2 = 0;\nlet width = 0;\n\nlet draw2 = function(size) {\n    println(size);\n};\n\nlet twice = function() {\n    return 4;\n};\n\nfill2 = 2;\nwidth += fill2;\ndraw2(9);\n");
-  const from = (line: string) => blocks[text.split("\n").indexOf(line)];
+  const from = (line: string) => blocks[text.split("\n").indexOf(line)].id;
   assert.deepEqual(["    println(size);", "    return 4;", "fill2 = 2;", "width += fill2;", "draw2(9);"].map(from), ["print", "back", "set", "change", "call"]);
+  // importing
+  const file = (blocks: object[], variables: object[] = []) => JSON.stringify({ variables, blocks: { blocks } });
+  const def = (id: string, NAME: string, params: string[], DO: object, back = "no") => ({ type: `procedures_def${back}return`, id, fields: { NAME }, extraState: { params: params.map(name => ({ name, id: "p" + name })) }, inputs: { STACK: DO } });
+  const call = (name: string, params: string[], inputs = {}, id?: string) => ({ type: "procedures_callnoreturn", extraState: { name, params, id }, inputs }), take = (FILE: string) => ({ type: "import", id: "i" + FILE, fields: { FILE } });
+  const score = { type: "math_change", fields: { VAR: { id: "s" } }, inputs: { DELTA: n(1) } };
+  const files = new Map([
+    ["main.blocks", file([take("lib/a.blocks"), { type: "when_start", next: { block: call("jump", ["x", "y"], { ARG0: n(1), ARG1: n(2) }, "j") } }, { type: "when_frame", id: "f", next: { block: { ...score, id: "main" } } }], [{ name: "score", id: "s" }])],
+    // it's called hop now, x is left, and there's a new one in the middle
+    ["lib/a.blocks", file([take("main.blocks"), def("j", "hop", ["left", "z", "y"], { block: fill }), { type: "when_frame", y: 99, next: { block: { ...score, id: "a" } } }], [{ name: "score", id: "s" }])],
+  ]);
+  const both = build(files, "main.blocks", true), lines = both.code.split("\n");
+  assert.equal(both.code, "let score = 0;\n\nlet hop = function(left, z, y) {\n    fill(255, 0, 128);\n};\n\nhop(1, 0, 2);\n\ndraw = function() {\n    score += 1;\n    score += 1;\n};\n");
+  assert.deepEqual([both.blocks[lines.indexOf("    score += 1;")], both.blocks[lines.lastIndexOf("    score += 1;")]], [{ file: "lib/a.blocks", id: "a" }, { file: "main.blocks", id: "main" }]);
+  assert.throws(() => build(new Map([["m.blocks", file([take("no.blocks")])]]), "m.blocks", true), { message: "There's no file called no.blocks.", file: "m.blocks", block: "ino.blocks" });
+  assert.equal(build(new Map([["m.blocks", file([take("no.blocks")])]]), "m.blocks").code, 'import "no.blocks";\n');
+  assert.throws(() => build(new Map([["m.blocks", file([take("b.blocks")])], ["b.blocks", "{"]]), "m.blocks", true), { message: "b.blocks has a mistake in it.", file: "b.blocks" });
+  const twice = new Map([["m.blocks", file([take("b.blocks"), def("1", "Jump", [], { block: fill })])], ["b.blocks", file([def("1", "jump", [], { block: fill })])]]);
+  assert.throws(() => build(twice, "m.blocks", true), { message: "There's already a function called Jump in b.blocks.", file: "m.blocks", block: "1" });
+  assert.deepEqual(JSON.parse(move(files, "lib/", "stuff/").get("main.blocks")!).blocks.blocks[0].fields, { FILE: "stuff/a.blocks" });
 });
