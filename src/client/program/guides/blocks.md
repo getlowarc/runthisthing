@@ -37,6 +37,16 @@ The background goes first so it covers up the last frame.
 
 "repeat" does everything at once, before anything shows up. To do something a bit at a time, use "every frame".
 
+"count" is a repeat that keeps track of the number it's on. To draw a row of circles, count from 1 to 10 and use `number × 40` for x. "stop this loop" ends a loop early.
+
+## Math
+
+- "round" can also round down or up. Click it to pick. Square root, sin and cos are in there too.
+- sin and cos use degrees, so a full circle is 360.
+- "remainder" is what's left after dividing. The remainder of 10 ÷ 3 is 1.
+- "keep" stops a number from going too low or too high, so your player can't leave the screen.
+- "distance" tells you how far apart two points are. If it's small, they're touching.
+
 ## Lists
 
 A list holds a lot of things under one name, in order. The first one is item 1. Click Lists, then "Make a list".

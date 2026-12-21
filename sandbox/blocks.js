@@ -27,6 +27,8 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
   const any = name => ({ type: "input_value", name });
   const key = { type: "field_dropdown", name: "KEY", options: keys };
 
+  const loops = ["repeat", "repeat_while", "count", "list_each"];
+
   // the words on each block. %1 is where the first number, color or list goes
   const number = name => ({ type: "input_value", name, check: "Number" });
   const event = (type, message0, ...args0) => ({ type, message0, args0, nextStatement: null, style: "events" });
@@ -57,6 +59,8 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     control("if_else", "if %1 %2 else %3", yes("IF"), inside(), inside("ELSE")),
     control("repeat", "repeat %1 times %2 %3", number("TIMES"), { type: "input_dummy" }, inside()),
     control("repeat_while", "repeat while %1 %2", yes("IF"), inside()),
+    control("count", "count %1 with %2 from %3 to %4 %5 %6", { type: "field_dropdown", name: "WAY", options: [["up", "+"], ["down", "-"]] }, { type: "field_variable", name: "VAR", variable: "number" }, number("A"), number("B"), { type: "input_dummy" }, inside()),
+    { type: "stop", message0: "stop this loop", previousStatement: null, style: "control", extensions: ["controls_flow_in_loop_check"] },
 
     input("mouse_x", "mouse x", "Number"),
     input("mouse_y", "mouse y", "Number"),
@@ -77,6 +81,10 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     { type: "join", message0: "join %1 %2", args0: ["A", "B"].map(name => ({ type: "input_value", name })), inputsInline: true, output: "String", style: "words" },
     math("number", "%1", { type: "field_number", name: "NUM", value: 0 }),
     math("math", "%1 %2 %3", number("A"), { type: "field_dropdown", name: "OP", options: [["+", "+"], ["-", "-"], ["×", "*"], ["÷", "/"]] }, number("B")),
+    math("math_do", "%1 %2", { type: "field_dropdown", name: "DO", options: [["round", "round"], ["round down", "floor"], ["round up", "ceil"], ["square root of", "sqrt"], ["absolute value of", "abs"], ["sin", "sin"], ["cos", "cos"]] }, number("A")),
+    math("remainder", "remainder of %1 ÷ %2", number("A"), number("B")),
+    math("keep", "keep %1 between %2 and %3", ...["A", "B", "C"].map(number)),
+    math("distance", "distance from x %1 y %2 to x %3 y %4", ...["X1", "Y1", "X2", "Y2"].map(number)),
     math("random", "random from %1 to %2", number("A"), number("B")),
     { ...math("compare", "%1 %2 %3", { type: "input_value", name: "A" }, { type: "field_dropdown", name: "OP", options: [["=", "==="], ["≠", "!=="], ["<", "<"], [">", ">"], ["≤", "<="], ["≥", ">="]] }, { type: "input_value", name: "B" }), output: "Boolean" },
     { ...math("and_or", "%1 %2 %3", yes("A"), { type: "field_dropdown", name: "OP", options: [["and", "&&"], ["or", "||"]] }, yes("B")), output: "Boolean" },
@@ -84,10 +92,11 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
   ]);
   // making variables, functions and new lists comes with Blockly. These are the names our own code uses
   js.INDENT = "    ";
-  js.addReservedWords("background,rect,ellipse,triangle,line,textSize,text,fill,stroke,strokeWeight,noStroke,floor,random,println,mouseX,mouseY,mouseIsPressed,keyIsPressed,keyCode,keys,UP,DOWN,LEFT,RIGHT,ENTER,draw,keyPressed,keyReleased,mouseClicked,i");
+  js.addReservedWords("background,rect,ellipse,triangle,line,textSize,text,fill,stroke,strokeWeight,noStroke,round,floor,ceil,sqrt,abs,sin,cos,constrain,dist,random,println,mouseX,mouseY,mouseIsPressed,keyIsPressed,keyCode,keys,UP,DOWN,LEFT,RIGHT,ENTER,draw,keyPressed,keyReleased,mouseClicked,i");
 
   const value = (block, name) => js.valueToCode(block, name, Order.NONE) || "0";
   const call = (name, ...inputs) => block => `${name}(${inputs.map(i => value(block, i)).join(", ")});\n`;
+  const get = (name, ...inputs) => block => [`${name}(${inputs.map(i => value(block, i)).join(", ")})`, Order.FUNCTION_CALL];
   const rgb = block => [1, 3, 5].map(i => parseInt(block.getFieldValue("COLOR").slice(i, i + 2), 16)).join(", ");
   const listOf = block => js.getVariableName(block.getFieldValue("LIST"));
   // blocks count from 1 and code counts from 0. While it runs, $at says which block asked for one that isn't there
@@ -128,11 +137,28 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
       return `for (${/^\d+$/.test(times) ? `let i = 0; i < ${times}; i++` : `let i = ${times}; i > 0; i--`}) {\n${js.statementToCode(block, "DO")}}\n`;
     },
     repeat_while: block => `while (${test(block)}) {\n${js.statementToCode(block, "DO")}}\n`,
+    count: block => {
+      const name = js.getVariableName(block.getFieldValue("VAR")), way = block.getFieldValue("WAY");
+      let end = value(block, "B"), before = "";
+      if (end.includes("(")) { // only works it out once, which matters for random
+        const last = js.nameDB_.getDistinctName("end", "VARIABLE");
+        [before, end] = [`let ${last} = ${end};\n`, last];
+      }
+      return `${before}for (${name} = ${value(block, "A")}; ${name} ${way === "+" ? "<=" : ">="} ${end}; ${name}${way}${way}) {\n${js.statementToCode(block, "DO")}}\n`;
+    },
+    stop: block => {
+      for (let b = block; b = b.getSurroundParent();) if (loops.includes(b.type)) return "break;\n";
+      return "";
+    },
     mouse_x: () => ["mouseX", Order.ATOMIC],
     mouse_y: () => ["mouseY", Order.ATOMIC],
     mouse_down: () => ["mouseIsPressed", Order.ATOMIC],
     key_down: block => { const key = block.getFieldValue("KEY"); return key ? [`keys[${key}]`, Order.MEMBER] : ["keyIsPressed", Order.ATOMIC]; },
     print: block => `println(${js.valueToCode(block, "TEXT", Order.NONE) || '""'});\n`,
+    math_do: block => get(block.getFieldValue("DO"), "A")(block),
+    remainder: block => [`${js.valueToCode(block, "A", Order.MODULUS) || "0"} % ${js.valueToCode(block, "B", Order.MODULUS) || "0"}`, Order.MODULUS],
+    keep: get("constrain", "A", "B", "C"),
+    distance: get("dist", "X1", "Y1", "X2", "Y2"),
     // whole numbers, and it can be either end
     random: block => {
       const [a, b] = ["A", "B"].map(i => js.valueToCode(block, i, Order.ADDITION) || "0");
@@ -169,7 +195,7 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
 
     // a function's inputs aren't variables anywhere else
     const isInput = b => { const root = b.getRootBlock(); return isFunction(root) && root.getVarModels().some(v => v.getId() === b.getFieldValue("VAR")); };
-    const names = new Set(workspace.getAllBlocks(true).filter(b => /^(variables_|math_change|list_each)/.test(b.type) && !isInput(b)).map(b => js.getVariableName(b.getFieldValue("VAR"))));
+    const names = new Set(workspace.getAllBlocks(true).filter(b => /^(variables_|math_change|list_each|count)/.test(b.type) && !isInput(b)).map(b => js.getVariableName(b.getFieldValue("VAR"))));
     const all = new Set(workspace.getAllBlocks(true).filter(b => b.getField("LIST")).map(listOf));
     const functions = top.filter(isFunction).map(makeFunction), start = under("when_start").map(b => inside(b, "")).join("");
     const draw = when("draw", under("when_frame").map(b => inside(b)).join("")), clicked = when("mouseClicked", under("when_click").map(b => inside(b)).join(""));
@@ -195,7 +221,7 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     }
     return { code: lines.join("\n"), blocks };
   };
-  return { Color, toCode };
+  return { Color, toCode, loops };
 };
 
 globalThis.$at = (n, list, block) => {

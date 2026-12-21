@@ -32,6 +32,13 @@ test("blocks turn into PJS", () => {
   assert.equal(go(is("if_else", {}, { DO: print(n(1)) })), "if (false) {\n    println(1);\n} else {\n}\n");
   assert.equal(go(is("repeat", {}, { TIMES: n(3), DO: is("repeat", {}, { TIMES: is("random", {}, { A: n(1), B: n(2) }) }) })), "for (let i = 0; i < 3; i++) {\n    for (let i = floor(random(1, 3)); i > 0; i--) {\n    }\n}\n");
   assert.equal(go(is("repeat_while", {}, { IF: down("") })), "while (keyIsPressed) {\n}\n");
+  const count = (WAY: string, A: object, B: object, DO?: object) => is("count", { WAY, VAR: { name: "n", type: "" } }, { A, B, ...DO && { DO } });
+  assert.equal(go(count("+", n(1), n(10), is("if", {}, { IF: is("mouse_down"), DO: is("stop") }))), "let n = 0;\n\nfor (n = 1; n <= 10; n++) {\n    if (mouseIsPressed) {\n        break;\n    }\n}\n");
+  assert.equal(go(count("-", n(5), is("random", {}, { A: n(1), B: n(3) }))), "let n = 0;\n\nlet end = floor(random(1, 4));\nfor (n = 5; n >= end; n--) {\n}\n");
+  assert.equal(go(is("if", {}, { DO: is("stop") })), "if (false) {\n}\n"); // not in a loop
+  const does = (DO: string, A: object) => is("math_do", { DO }, { A });
+  assert.equal(go(print(math("*", is("remainder", {}, { A: math("+", n(7), n(1)), B: n(3) }), does("sqrt", math("+", n(8), n(1)))))), "println(((7 + 1) % 3) * sqrt(8 + 1));\n");
+  assert.equal(go(print(is("keep", {}, { A: is("distance", {}, { X1: is("mouse_x"), Y2: does("sin", n(90)) }), B: n(0), C: n(9) }))), "println(constrain(dist(mouseX, 0, 0, sin(90)), 0, 9));\n");
   const w = (TEXT: string) => is("words", { TEXT }), join = (A: object, B: object) => is("join", {}, { A, B });
   assert.equal(go(print(join(w("Score: "), math("+", n(1), n(2))))), 'println("Score: " + (1 + 2));\n');
   assert.equal(go(print(join(n(1), join(n(2), n(3))))), 'println(1 + ("" + 2 + 3));\n');

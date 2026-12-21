@@ -27,3 +27,4 @@
 .blocks .blocklyFlyoutButton .blocklyFlyoutButtonShadow { fill: none; }
 .blocks .blocklyFlyoutButton .blocklyFlyoutButtonBackground, .blocks .blocklyFlyoutButton:hover .blocklyFlyoutButtonBackground { fill: #0b7a3e; }
 .blocks .blocklyFlyoutButton .blocklyText { fill: #fff; }
+.blocks .blocklyDisabledPattern .blocklyText { fill: #333 !important; } /* it was white on pale yellow */
