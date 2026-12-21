@@ -42,7 +42,6 @@ Blockly.dialog.setPrompt(async (label, start, done) => done(await askName(label.
 Blockly.dialog.setConfirm(async (question, done) => done(!!await sure(question, "Delete")));
 Blockly.dialog.setAlert(async (text, done) => { await ask(`<p class="ask-name"></p><button class="btn btn-main" value="yes"><span>OK</span></button>`, box => box.querySelector("p")!.textContent = text); done?.(); });
 Blockly.ContextMenuRegistry.registry.unregister("blockInline");
-Blockly.config.snapRadius = Blockly.config.connectingSnapRadius = 48; // it's 28 on its own, which is easy to miss
 // new items in a list start as 0 instead of a hole, and undoing the gear puts every number back where it was
 const listBlock = Blockly.Blocks.lists_create_with, { compose, saveExtraState, loadExtraState } = listBlock;
 const fill = (block: Blockly.Block, numbers?: object[]) => block.inputList.filter(i => i.connection).forEach(({ connection }, i) => {
