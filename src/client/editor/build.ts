@@ -1,4 +1,4 @@
-import { isLua, isPjs, isPy, isSql, mainOf, type Files } from "./files.ts";
+import { isLua, isPjs, isPy, isRb, isSql, mainOf, type Files } from "./files.ts";
 
 const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["ts", "text/typescript"], ["css", "text/css"], ["json", "application/json"], ["html", "text/html"], ["svg", "image/svg+xml"]]);
 
@@ -13,7 +13,7 @@ function linked(to: string, page: string) {
 export function build(files: Files) {
   const names = new Map<string, string>();
   const main = mainOf(files) ?? "";
-  if (isPjs(main) || isPy(main) || isSql(main) || isLua(main)) return { html: "", names: new Map([...files.keys()].map(path => [path, path])) }; // pjs.js, py.js, sql.js and lua.js put those together
+  if (isPjs(main) || isPy(main) || isSql(main) || isLua(main) || isRb(main)) return { html: "", names: new Map([...files.keys()].map(path => [path, path])) }; // pjs.js, py.js, sql.js, lua.js and rb.js put those together
   const html = (files.get(main) ?? "")
     .replace(/\b(src|href)=(["'])([^"']+)\2/g, (all, attribute, quote, to) => {
       const path = linked(to, main);

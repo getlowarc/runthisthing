@@ -142,5 +142,9 @@ const sqlPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></
 const isLua = path => /\.lua$/i.test(path);
 const luaPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js"></script><script src="${origin}/lua.js?start"></script><body><script>document.currentScript.remove(); runLua(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
+// and for a .rb file
+const isRb = path => /\.rb$/i.test(path);
+const rbPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser.umd.js"></script><script src="${origin}/rb.js?start"></script><body><script>document.currentScript.remove(); runRb(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+
 /** The page around a main file that isn't one */
-const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : undefined;
+const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : undefined;

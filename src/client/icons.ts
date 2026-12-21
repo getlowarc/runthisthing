@@ -25,6 +25,7 @@ export { default as newFile } from "@tabler/icons/outline/file-plus.svg?raw";
 export { default as newFolder } from "@tabler/icons/outline/folder-plus.svg?raw";
 export { default as python } from "@tabler/icons/outline/brand-python.svg?raw";
 export { default as moon } from "@tabler/icons/outline/moon.svg?raw";
+export { default as diamond } from "@tabler/icons/outline/diamond.svg?raw";
 export { default as palette } from "@tabler/icons/outline/palette.svg?raw";
 export { default as play } from "@tabler/icons/outline/player-play.svg?raw";
 export { default as program } from "@tabler/icons/outline/layout-sidebar-right.svg?raw";
