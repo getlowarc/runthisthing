@@ -4,6 +4,8 @@ import { typeIcon } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 
 export type CardInfo = { id?: string; name: string; by: string; byNick?: string; img: string; type?: string | null; url: string; likes?: number; forks?: number; developers?: number };
+/** Without onPin it only shows that it's pinned */
+type Pin = { pinned?: boolean; onPin?: () => void };
 
 const short = new Intl.NumberFormat("en", { notation: "compact" });
 export const compact = (n: number) => short.format(n);
@@ -22,12 +24,16 @@ export const PersonLink = ({ name, nick, className }: { name: string; nick?: str
   {nick && nick !== name && className !== "card-by" && <>{" "}<span className="handle quiet">@{name}</span></>}
 </>;
 
-export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers }: CardInfo) => (
+export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers, pinned, onPin }: CardInfo & Pin) => (
   <article className="card">
     <Picture img={img} type={type} kind="card-thumb" />
     <div className="card-info">
       <a className="card-name" href={url} target="_blank" title={name}>{name}</a>
-      <PersonLink name={by} nick={byNick} className="card-by" />
+      <div className="card-who">
+        <PersonLink name={by} nick={byNick} className="card-by" />
+        {onPin ? <button className="card-pin" aria-label={"Pin " + name} title={pinned ? "Unpin" : "Pin"} aria-pressed={!!pinned} onClick={onPin}><Icon svg={icons.pin} /></button>
+          : pinned && <span className="card-pin" role="img" aria-label="Pinned" title="Pinned"><Icon svg={icons.pin} /></span>}
+      </div>
       {likes !== undefined && (
         <div className="card-counts">
           {([[icons.thumbUp, likes, "likes"], [icons.fork, forks ?? 0, "forks"], [icons.users, developers ?? 1, "developers"]] as const).map(([svg, n, word]) => (

@@ -20,11 +20,12 @@ type Props = {
   nick?: string;
   img?: string;
   who: Person & { joined: Date; posts: number; comments: number };
-  programs: (CardInfo & { likes: number; at: Date; fork: boolean })[];
+  programs: (CardInfo & { likes: number; at: Date; fork: boolean; pinned: boolean })[];
   people: Person[];
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>;
   save?: (to: Person) => Promise<string>;
+  pin?: (id: string, on: boolean) => Promise<string>;
   follow?: (name: string, b: Bond) => Promise<string>;
   blocked?: boolean;
   block?: (on: boolean) => Promise<string>;
@@ -39,8 +40,9 @@ const kinds = Object.keys(filters) as Kind[];
 const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The username, nickname or bio isn't appropriate", "Pretending to be someone else", "Under 13", ...urgent, "Something else"];
 
-export function Profile({ user, nick, img, who: start, programs, people, lists, bonds: old, save, follow, blocked, block, reported, report }: Props) {
+export function Profile({ user, nick, img, who: start, programs: startPrograms, people, lists, bonds: old, save, pin, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);
+  const [programs, setPrograms] = useState(startPrograms);
   const [bonds, setBonds] = useState(old);
   const [hash, setHash] = useState(location.hash);
   const [sort, setSort] = useState("Recent");
@@ -78,6 +80,13 @@ export function Profile({ user, nick, img, who: start, programs, people, lists, 
     return error ?? "";
   };
 
+  const setPin = async (id: string, pinned: boolean) => {
+    const put = (pinned: boolean) => setPrograms(all => all.map(p => p.id === id ? { ...p, pinned } : p));
+    put(pinned);
+    const error = await pin?.(id, pinned);
+    if (error) { put(!pinned); tell(error); }
+  };
+
   const list = (v: View) => {
     const has = ({ you, them }: Bond) => v === "friends" ? you > 0 && them > 0 : v === "followers" ? them > 0 : you > 0;
     if (mine) return Object.keys(bonds).filter(n => has(bonds[n]!));
@@ -88,7 +97,7 @@ export function Profile({ user, nick, img, who: start, programs, people, lists, 
   // only listed when you open it, so people don't vanish while you're unfollowing
   const listed = useMemo(() => view && list(view).sort((a, b) => rank(b) - rank(a)), [view]);
 
-  const sorted = programs.filter(p => filter === "Forks" ? p.fork : filter !== "Collabs" || p.by !== who.name).sort((a, b) => filter === "Top" ? b.likes - a.likes : +b.at - +a.at);
+  const sorted = programs.filter(p => filter === "Forks" ? p.fork : filter !== "Collabs" || p.by !== who.name).sort((a, b) => +b.pinned - +a.pinned || (filter === "Top" ? b.likes - a.likes : +b.at - +a.at));
   const total = (key: "likes" | "forks") => programs.reduce((n, p) => n + (p[key] ?? 0), 0);
   const stats: [number, string, string][] = [
     [programs.length, "program", "programs"], [total("likes") - programs.length, "thumbs-up", "thumbs-up"], [total("forks"), "fork", "forks"],
@@ -172,10 +181,10 @@ export function Profile({ user, nick, img, who: start, programs, people, lists, 
           );
         })}
       </ul>
-    </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={[]} start={start} plain saves />} />
+    </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={mine ? programs : []} start={start} plain saves />} />
     : kind === "comments" ? <Comments key={filter} by={who.name} sort={filter} /> : <>
       {!sorted.length && <p className="quiet">No {filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
-      <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} />)}</div>
+      <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} onPin={mine ? () => setPin(p.id!, !p.pinned) : undefined} />)}</div>
       {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
     </>}
 

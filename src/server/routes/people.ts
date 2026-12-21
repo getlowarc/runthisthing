@@ -146,7 +146,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         (SELECT count(*) FROM comments WHERE author = people.id AND deleted = 0) AS comments
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that username." });
-    const { results: programs } = await db.prepare(`SELECT ${card}, p.is_fork AS isFork FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(who.id!).all();
+    const { results: programs } = await db.prepare(`SELECT ${card}, p.is_fork AS isFork, d.pinned FROM programs p JOIN developers d ON d.program = p.id WHERE d.person = ? ORDER BY p.updated DESC`).bind(who.id!).all();
     const viewer = await userId(req) ?? "";
     // TODO: page these once someone has thousands
     const { results: related } = await db.prepare(`

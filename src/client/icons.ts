@@ -47,6 +47,7 @@ export { default as thumbDown } from "@tabler/icons/outline/thumb-down.svg?raw";
 export { default as thumbUp } from "@tabler/icons/outline/thumb-up.svg?raw";
 export { default as slider } from "@tabler/icons/filled/caret-left-right.svg?raw";
 export { default as users } from "@tabler/icons/outline/users.svg?raw";
+export { default as pin } from "@tabler/icons/outline/pin.svg?raw";
 export { default as photo } from "@tabler/icons/outline/photo.svg?raw";
 export { default as warning } from "@tabler/icons/outline/alert-triangle.svg?raw";
 export { default as x } from "@tabler/icons/outline/x.svg?raw";

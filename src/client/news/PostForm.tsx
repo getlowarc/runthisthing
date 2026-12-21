@@ -13,6 +13,13 @@ type Props = Writer & { start?: string; onSend: (text: string, program?: CardInf
 /** The teams you can post as */
 export const postTeams = async (): Promise<string[]> => ((await api("/teams")).data?.teams ?? []).filter((t: any) => t.role !== "member").map((t: any) => t.name);
 
+export const PickProgram = ({ programs, url, onPick }: { programs: CardInfo[]; url: string; onPick: (url: string) => void }) => (
+  <label>Program <select value={url} onChange={e => onPick(e.target.value)}>
+    <option value="">None</option>
+    {programs.map(p => <option key={p.url} value={p.url}>{p.name}</option>)}
+  </select></label>
+);
+
 let draft = { by: "", text: "" }; // so closing it by accident doesn't lose what you wrote
 
 export function PostForm({ user, nick, programs, teams = [], start = "", onSend, onClose }: Props) {
@@ -29,10 +36,7 @@ export function PostForm({ user, nick, programs, teams = [], start = "", onSend,
     <dialog className="ask post-form" ref={d => { box.current = d; showModal(d); }} aria-labelledby="post-form" onClose={close}>
       <h2 id="post-form">New post</h2>
       {(programs.length > 0 || teams.length > 0) && <div className="post-picks">
-        {programs.length > 0 && <label>Program <select value={url} onChange={e => setUrl(e.target.value)}>
-          <option value="">None</option>
-          {programs.map(p => <option key={p.url} value={p.url}>{p.name}</option>)}
-        </select></label>}
+        {programs.length > 0 && <PickProgram programs={programs} url={url} onPick={setUrl} />}
         {teams.length > 0 && <label>Post as <select value={team} onChange={e => setTeam(e.target.value)}>
           <option value="">{nick || user}</option>
           {teams.map(t => <option key={t}>{t}</option>)}
