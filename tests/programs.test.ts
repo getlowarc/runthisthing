@@ -936,7 +936,7 @@ test("nicknames, and changing your username by email", async () => {
   // both show up on an invite
   const { id } = (await call("POST", "/", "b", { name: "Space Dodge", files })).data;
   await call("POST", `/${id}/developers`, "b", { name: "orbitkid" });
-  assert.deepEqual((await call("GET", `/${id}/developers`, "b")).data.invited, [{ name: "orbitkid", nick: "Orbit Kid" }]);
+  assert.deepEqual((await call("GET", `/${id}/developers`, "b")).data.invited, [{ name: "orbitkid", nick: "Orbit Kid", img: null }]);
   assert.deepEqual([(await call("PUT", "/me", "d", { name: "-no" })).status, (await call("PUT", "/me", "d", { name: "MOSSY" })).status, (await call("PUT", "/me", "d", { name: "dee" })).status], [400, 409, 200]);
 
   const ask = async (who: string, name: unknown) => (await call("POST", "/username", who, { name })).status, confirm = (token?: string) => call("POST", "/username/confirm", "", { token });
