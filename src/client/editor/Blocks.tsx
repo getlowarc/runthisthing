@@ -106,27 +106,33 @@ const block = (type: string, numbers: Record<string, number> = {}, text: Record<
   },
 });
 const blocks: Record<string, ReturnType<typeof block>[]> = {
-  events: [block("when_start"), block("when_frame"), block("when_key"), block("when_click")],
+  events: [block("when_start"), block("when_frame"), block("when_key"), block("when_key_up"), block("when_click"), block("when_mouse_up")],
   draw: [
     block("draw_background"),
     block("draw_rect", { X: 150, Y: 150, W: 100, H: 100 }),
+    block("draw_round_rect", { X: 150, Y: 150, W: 100, H: 100, R: 20 }),
     block("draw_ellipse", { X: 200, Y: 200, W: 100, H: 100 }),
+    block("draw_arc", { X: 200, Y: 200, W: 100, H: 100, A: 0, B: 180 }),
     block("draw_line", { X1: 100, Y1: 100, X2: 300, Y2: 300 }),
     block("draw_triangle", { X1: 200, Y1: 100, X2: 100, Y2: 300, X3: 300, Y3: 300 }),
     block("draw_text", { X: 100, Y: 200, SIZE: 30 }, { TEXT: "Hello!" }),
+    block("draw_align"),
     block("draw_fill"),
+    block("draw_see_through", { OPACITY: 50 }),
+    block("draw_numbers", { R: 255, G: 120, B: 0 }),
     block("draw_outline", { SIZE: 5 }),
     block("draw_no_outline"),
+    block("draw_at", { X: 200, Y: 200, TURN: 45, SIZE: 100 }),
   ],
   control: [block("if"), block("if_else"), block("repeat", { TIMES: 10 }), block("repeat_while"), block("count", { A: 1, B: 10 }), block("stop")],
-  input: [block("mouse_x"), block("mouse_y"), block("mouse_down"), block("key_down")],
+  input: [block("mouse_x"), block("mouse_y"), block("mouse_down"), block("mouse_moved"), block("key_down"), block("timer"), block("timer_reset")],
   math: [
     block("number"), block("math", { A: 1, B: 1 }), block("random", { A: 1, B: 10 }), block("compare", { A: 1, B: 1 }), block("and_or"), block("not"),
     ...([["round", 2.5], ["sqrt", 9], ["sin", 90]] as const).map(([DO, A]) => block("math_do", { A }, {}, { fields: { DO } })),
     block("remainder", { A: 10, B: 3 }), block("keep", { A: 1, B: 1, C: 100 }), block("distance", { X1: 0, Y1: 0, X2: 100, Y2: 100 }),
   ],
   console: [block("print", {}, { TEXT: "Hello!" })],
-  words: [block("words", {}, {}, { fields: { TEXT: "Hello!" } }), block("join", { B: 5 }, { A: "Score: " })],
+  words: [block("words", {}, {}, { fields: { TEXT: "Hello!" } }), block("join", { B: 5 }, { A: "Score: " }), block("words_length", {}, { TEXT: "Hello!" }), block("words_letter", { AT: 1 }, { TEXT: "Hello!" }), block("words_contain", {}, { TEXT: "Hello!", PART: "ell" })],
 };
 // these two change with what you've made
 const made: Record<string, (workspace: Blockly.WorkspaceSvg) => object[]> = {
