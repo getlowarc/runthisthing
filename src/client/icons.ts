@@ -26,6 +26,14 @@ export { default as newFolder } from "@tabler/icons/outline/folder-plus.svg?raw"
 export { default as python } from "@tabler/icons/outline/brand-python.svg?raw";
 export { default as moon } from "@tabler/icons/outline/moon.svg?raw";
 export { default as diamond } from "@tabler/icons/outline/diamond.svg?raw";
+export { default as blocks } from "@tabler/icons/outline/blocks.svg?raw";
+export { default as bolt } from "@tabler/icons/outline/bolt.svg?raw";
+export { default as control } from "@tabler/icons/outline/repeat.svg?raw";
+export { default as mouse } from "@tabler/icons/outline/mouse.svg?raw";
+export { default as variable } from "@tabler/icons/outline/variable.svg?raw";
+export { default as func } from "@tabler/icons/outline/function.svg?raw";
+export { default as quote } from "@tabler/icons/outline/quote.svg?raw";
+export { default as math } from "@tabler/icons/outline/calculator.svg?raw";
 export { default as palette } from "@tabler/icons/outline/palette.svg?raw";
 export { default as play } from "@tabler/icons/outline/player-play.svg?raw";
 export { default as program } from "@tabler/icons/outline/layout-sidebar-right.svg?raw";

@@ -1,0 +1,183 @@
+// The blocks, and how they turn into PJS. The editor and running programs both use this, so they always match
+
+globalThis.setUpBlocks = (Blockly, js, Order) => {
+  // a color. The editor is what opens the picker
+  class Color extends Blockly.Field {
+    SERIALIZABLE = true;
+    constructor(value) { super(Blockly.Field.SKIP_SETUP); this.setValue(value); }
+    static fromJson(options) { return new this(options.color); }
+    doClassValidation_(value) { return /^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : null; }
+    initView() { this.createBorderRect_(); this.borderRect_.classList.add("block-color"); }
+    updateSize_() { this.size_ = new Blockly.utils.Size(28, 20); }
+    render_() {
+      this.updateSize_();
+      for (const [name, value] of Object.entries({ width: 28, height: 20, rx: 4, ry: 4 })) this.borderRect_.setAttribute(name, value);
+      this.borderRect_.style.fill = this.getValue();
+    }
+    getText_() { return this.getValue(); }
+    showEditor_() { Color.open?.(this); }
+  }
+  Blockly.fieldRegistry.register("field_color", Color);
+
+  const keys = [["any key", ""], ["space", "32"], ["up arrow", "UP"], ["down arrow", "DOWN"], ["left arrow", "LEFT"], ["right arrow", "RIGHT"], ["enter", "ENTER"],
+    ..."abcdefghijklmnopqrstuvwxyz0123456789".split("").map(k => [k, String(k.toUpperCase().charCodeAt(0))])];
+
+  const key = { type: "field_dropdown", name: "KEY", options: keys };
+
+  // the words on each block. %1 is where the first number, color or list goes
+  const number = name => ({ type: "input_value", name, check: "Number" });
+  const event = (type, message0, ...args0) => ({ type, message0, args0, nextStatement: null, style: "events" });
+  const draw = (type, message0, ...args0) => ({ type, message0, args0, inputsInline: true, previousStatement: null, nextStatement: null, style: "draw" });
+  const color = value => ({ type: "field_color", name: "COLOR", color: value });
+  const math = (type, message0, ...args0) => ({ type, message0, args0, inputsInline: true, output: "Number", style: "math" });
+  const yes = name => ({ type: "input_value", name, check: "Boolean" });
+  const inside = (name = "DO") => ({ type: "input_statement", name });
+  const control = (type, message0, ...args0) => ({ ...draw(type, message0, ...args0), style: "control" });
+  const input = (type, message0, output, ...args0) => ({ type, message0, args0, output, style: "input" });
+  Blockly.defineBlocksWithJsonArray([
+    event("when_start", "when it starts"),
+    event("when_frame", "every frame"),
+    event("when_key", "when %1 is pressed", key),
+    event("when_click", "when clicked"),
+
+    draw("draw_background", "background %1", color("#ffffff")),
+    draw("draw_rect", "rectangle x %1 y %2 width %3 height %4", ...["X", "Y", "W", "H"].map(number)),
+    draw("draw_ellipse", "ellipse x %1 y %2 width %3 height %4", ...["X", "Y", "W", "H"].map(number)),
+    draw("draw_triangle", "triangle x %1 y %2 x %3 y %4 x %5 y %6", ...["X1", "Y1", "X2", "Y2", "X3", "Y3"].map(number)),
+    draw("draw_line", "line from x %1 y %2 to x %3 y %4", ...["X1", "Y1", "X2", "Y2"].map(number)),
+    draw("draw_text", "text %1 x %2 y %3 size %4", { type: "input_value", name: "TEXT" }, ...["X", "Y", "SIZE"].map(number)),
+    draw("draw_fill", "fill %1", color("#0078ff")),
+    draw("draw_outline", "outline %1 thickness %2", color("#000000"), number("SIZE")),
+    draw("draw_no_outline", "no outline"),
+
+    control("if", "if %1 %2", yes("IF"), inside()),
+    control("if_else", "if %1 %2 else %3", yes("IF"), inside(), inside("ELSE")),
+    control("repeat", "repeat %1 times %2 %3", number("TIMES"), { type: "input_dummy" }, inside()),
+    control("repeat_while", "repeat while %1 %2", yes("IF"), inside()),
+
+    input("mouse_x", "mouse x", "Number"),
+    input("mouse_y", "mouse y", "Number"),
+    input("mouse_down", "mouse is down", "Boolean"),
+    input("key_down", "%1 is down", "Boolean", key),
+
+    { ...draw("print", "print %1", { type: "input_value", name: "TEXT" }), style: "console" },
+
+    { type: "words", message0: "%1", args0: [{ type: "field_input", name: "TEXT", text: "" }], output: "String", style: "words" },
+    { type: "join", message0: "join %1 %2", args0: ["A", "B"].map(name => ({ type: "input_value", name })), inputsInline: true, output: "String", style: "words" },
+    math("number", "%1", { type: "field_number", name: "NUM", value: 0 }),
+    math("math", "%1 %2 %3", number("A"), { type: "field_dropdown", name: "OP", options: [["+", "+"], ["-", "-"], ["×", "*"], ["÷", "/"]] }, number("B")),
+    math("random", "random from %1 to %2", number("A"), number("B")),
+    { ...math("compare", "%1 %2 %3", { type: "input_value", name: "A" }, { type: "field_dropdown", name: "OP", options: [["=", "==="], ["≠", "!=="], ["<", "<"], [">", ">"], ["≤", "<="], ["≥", ">="]] }, { type: "input_value", name: "B" }), output: "Boolean" },
+    { ...math("and_or", "%1 %2 %3", yes("A"), { type: "field_dropdown", name: "OP", options: [["and", "&&"], ["or", "||"]] }, yes("B")), output: "Boolean" },
+    { ...math("not", "not %1", yes("A")), output: "Boolean" },
+  ]);
+  // making variables and functions comes with Blockly. These are the names our own code uses
+  js.INDENT = "    ";
+  js.addReservedWords("background,rect,ellipse,triangle,line,textSize,text,fill,stroke,strokeWeight,noStroke,floor,random,println,mouseX,mouseY,mouseIsPressed,keyIsPressed,keyCode,keys,UP,DOWN,LEFT,RIGHT,ENTER,draw,keyPressed,keyReleased,mouseClicked,i");
+
+  const value = (block, name) => js.valueToCode(block, name, Order.NONE) || "0";
+  const call = (name, ...inputs) => block => `${name}(${inputs.map(i => value(block, i)).join(", ")});\n`;
+  const rgb = block => [1, 3, 5].map(i => parseInt(block.getFieldValue("COLOR").slice(i, i + 2), 16)).join(", ");
+  const test = (block, name = "IF", order = Order.NONE) => js.valueToCode(block, name, order) || "false";
+  const both = (block, order, empty) => [`${js.valueToCode(block, "A", order) || empty} ${block.getFieldValue("OP")} ${js.valueToCode(block, "B", order) || empty}`, order];
+  const orders = { "+": Order.ADDITION, "-": Order.SUBTRACTION, "*": Order.MULTIPLICATION, "/": Order.DIVISION };
+  Object.assign(js.forBlock, {
+    draw_background: block => `background(${rgb(block)});\n`,
+    draw_rect: call("rect", "X", "Y", "W", "H"),
+    draw_ellipse: call("ellipse", "X", "Y", "W", "H"),
+    draw_triangle: call("triangle", "X1", "Y1", "X2", "Y2", "X3", "Y3"),
+    draw_line: call("line", "X1", "Y1", "X2", "Y2"),
+    draw_text: block => `textSize(${value(block, "SIZE")});\ntext(${value(block, "TEXT")}, ${value(block, "X")}, ${value(block, "Y")});\n`,
+    draw_fill: block => `fill(${rgb(block)});\n`,
+    draw_outline: block => `stroke(${rgb(block)});\nstrokeWeight(${value(block, "SIZE")});\n`,
+    draw_no_outline: () => "noStroke();\n",
+    words: block => [JSON.stringify(block.getFieldValue("TEXT")), Order.ATOMIC],
+    join: block => {
+      const isWords = name => block.getInputTargetBlock(name)?.outputConnection.getCheck()?.includes("String");
+      const [a, b] = ["A", "B"].map(name => js.valueToCode(block, name, Order.MULTIPLICATION) || '""'); // so sums get ( ) and add up first
+      return [`${isWords("A") || isWords("B") ? "" : '"" + '}${a} + ${b}`, Order.ADDITION];
+    },
+    number: block => { const n = +block.getFieldValue("NUM"); return [String(n), n < 0 ? Order.UNARY_NEGATION : Order.ATOMIC]; },
+    math: block => both(block, orders[block.getFieldValue("OP")], "0"),
+    compare: block => both(block, /==$/.test(block.getFieldValue("OP")) ? Order.EQUALITY : Order.RELATIONAL, "0"),
+    and_or: block => both(block, block.getFieldValue("OP") === "&&" ? Order.LOGICAL_AND : Order.LOGICAL_OR, "false"),
+    not: block => ["!" + test(block, "A", Order.LOGICAL_NOT), Order.LOGICAL_NOT],
+    if: block => `if (${test(block)}) {\n${js.statementToCode(block, "DO")}}\n`,
+    if_else: block => `if (${test(block)}) {\n${js.statementToCode(block, "DO")}} else {\n${js.statementToCode(block, "ELSE")}}\n`,
+    repeat: block => {
+      const times = value(block, "TIMES"); // counting down only works it out once, which matters for random
+      return `for (${/^\d+$/.test(times) ? `let i = 0; i < ${times}; i++` : `let i = ${times}; i > 0; i--`}) {\n${js.statementToCode(block, "DO")}}\n`;
+    },
+    repeat_while: block => `while (${test(block)}) {\n${js.statementToCode(block, "DO")}}\n`,
+    mouse_x: () => ["mouseX", Order.ATOMIC],
+    mouse_y: () => ["mouseY", Order.ATOMIC],
+    mouse_down: () => ["mouseIsPressed", Order.ATOMIC],
+    key_down: block => { const key = block.getFieldValue("KEY"); return key ? [`keys[${key}]`, Order.MEMBER] : ["keyIsPressed", Order.ATOMIC]; },
+    print: block => `println(${js.valueToCode(block, "TEXT", Order.NONE) || '""'});\n`,
+    // whole numbers, and it can be either end
+    random: block => {
+      const [a, b] = ["A", "B"].map(i => js.valueToCode(block, i, Order.ADDITION) || "0");
+      return [`floor(random(${a}, ${/^-?\d+$/.test(b) ? +b + 1 : b + " + 1"}))`, Order.FUNCTION_CALL];
+    },
+    math_change: block => `${js.getVariableName(block.getFieldValue("VAR"))} += ${value(block, "DELTA")};\n`,
+  });
+
+  const isFunction = b => /^procedures_def/.test(b.type);
+  // which block the next line came from. toCode takes these back out
+  const mark = "//%1\n", marks = /^\s*\/\/'(.*)'$/;
+  const makeFunction = block => {
+    const name = js.getProcedureName(block.getFieldValue("NAME")), inputs = block.getVarModels().map(v => js.getVariableName(v.getId()));
+    const back = block.getInput("RETURN") ? `${js.injectId(mark, block)}    return ${value(block, "RETURN")};\n` : "";
+    return `let ${name} = function(${inputs.join(", ")}) {\n${js.statementToCode(block, "STACK")}${back}};\n`;
+  };
+
+  /** The PJS for a workspace, and which block each line came from. Blocks that aren't under an event don't do anything */
+  const toCode = workspace => {
+    js.init(workspace);
+    js.STATEMENT_PREFIX = mark;
+    const top = workspace.getTopBlocks(true), under = type => top.filter(b => b.type === type);
+    const inside = (block, spaces = "    ") => js.prefixLines(js.blockToCode(block.getNextBlock()) || "", spaces);
+    const when = (name, body) => body && `${name} = function() {\n${body}};\n`;
+
+    // a function's inputs aren't variables anywhere else
+    const isInput = b => { const root = b.getRootBlock(); return isFunction(root) && root.getVarModels().some(v => v.getId() === b.getFieldValue("VAR")); };
+    const names = new Set(workspace.getAllBlocks(true).filter(b => /^(variables_|math_change)/.test(b.type) && !isInput(b)).map(b => js.getVariableName(b.getFieldValue("VAR"))));
+    const functions = top.filter(isFunction).map(makeFunction), start = under("when_start").map(b => inside(b, "")).join("");
+    const draw = when("draw", under("when_frame").map(b => inside(b)).join("")), clicked = when("mouseClicked", under("when_click").map(b => inside(b)).join(""));
+    let pressed = under("when_key").map(b => {
+      const key = b.getFieldValue("KEY");
+      return key ? `    if (keyCode === ${key}) {\n${inside(b, "        ")}    }\n` : inside(b);
+    }).join("");
+    const holds = [...functions, start, draw, clicked, pressed].some(code => /\bkeys\[/.test(code)); // keeps track of what's down
+    if (holds) pressed = "    keys[keyCode] = true;\n" + pressed;
+
+    // let and not var, or a variable called width would change the real one
+    const code = [
+      [...names].map(name => `let ${name} = 0;\n`).join("") + (holds ? "let keys = {};\n" : ""),
+      ...functions, start, draw, when("keyPressed", pressed), holds && when("keyReleased", "    keys[keyCode] = false;\n"), clicked,
+    ].filter(Boolean).join("\n");
+    js.STATEMENT_PREFIX = null;
+    const lines = [], blocks = [];
+    let block;
+    for (const line of code.split("\n")) {
+      const id = marks.exec(line)?.[1];
+      if (id) block = id;
+      else { lines.push(line); blocks.push(block); }
+    }
+    return { code: lines.join("\n"), blocks };
+  };
+  return { Color, toCode };
+};
+
+// Runs a .blocks program. The page comes from blocksPage in spy.js
+globalThis.runBlocks = (main, files) => {
+  const fail = message => dispatchEvent(new ErrorEvent("error", { message }));
+  if (!globalThis.Blockly) return fail("Couldn't load blocks. Check your internet, then try again.");
+  const { toCode } = setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order), workspace = new Blockly.Workspace();
+  let made;
+  try {
+    Blockly.serialization.workspaces.load(JSON.parse(new Map(files).get(main) || "{}"), workspace);
+    made = toCode(workspace);
+  } catch { return fail(`${main} has a mistake in it.`); }
+  runPjs(main, files.map(([path, text]) => [path, path === main ? made.code : text]), made.blocks);
+};

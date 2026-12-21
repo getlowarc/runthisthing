@@ -88,7 +88,10 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
 ]);
 
 const guides = import.meta.glob<string>("./guides/*.md", { query: "?raw", import: "default" });
+const numbers = (all: Record<string, number>) => Object.fromEntries(Object.entries(all).map(([name, NUM]) => [name, { shadow: { type: "number", fields: { NUM } } }]));
+const firstBlocks = JSON.stringify({ blocks: { languageVersion: 0, blocks: [{ type: "when_start", x: 40, y: 40, next: { block: { type: "draw_background", fields: { COLOR: "#ffffff" }, next: { block: { type: "draw_fill", fields: { COLOR: "#0078ff" }, next: { block: { type: "draw_ellipse", inputs: numbers({ X: 200, Y: 200, W: 150, H: 150 }) } } } } } } }] } }, null, 1);
 const kinds: Record<string, { name: string; kind?: string; files: Record<string, string> }> = {
+  blocks: { name: "Blocks", kind: "new blocks", files: { ".main": "main.blocks", "main.blocks": firstBlocks } },
   webpage: { name: "Webpage", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
   pjs: { name: "PJS", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
   python: { name: "Python", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },

@@ -71,7 +71,8 @@ const joinFiles = (files, main, parser) => {
   return { code: out, is3D, wrong, where };
 };
 
-const runPjs = (main, list) => {
+// blocks is which block each line came from, when there are any
+const runPjs = (main, list, blocks) => {
   const files = new Map(list), page = location.href.split(/[?#]/)[0];
   const home = page.slice(0, page.length - main.split("/").map(encodeURIComponent).join("/").length);
   const address = file => location.protocol === "blob:" ? file : home + file.split("/").map(encodeURIComponent).join("/");
@@ -82,10 +83,11 @@ const runPjs = (main, list) => {
   // spy.js asks this. When drawing goes wrong inside pjs-lib.js, the line that matters is the one in the program
   window.lineOf = (file, line, error) => {
     if (/\/pjs(-lib)?\.js\?start$/.test(file)) line = +error?.stack?.split(page + ":")[1]?.split(":")[0];
-    else if (file !== page || !error) return [file, line];
+    // Firefox and Safari don't use the program's own address
+    else if (!error || file !== page && !/^(undefined)?$| > eval$/.test(file ?? "")) return [file, line];
     if (!line) return [];
     const at = all.where(line);
-    return [address(at.file), at.line];
+    return at.file === main && blocks ? [address(main), undefined, blocks[at.line - 1]] : [address(at.file), at.line];
   };
 
   Processing.logger = console;

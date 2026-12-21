@@ -1,0 +1,29 @@
+.blocks { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.block-space, .blocks > .editor { position: absolute; inset: 0; }
+.blocks > .editor { z-index: 90; background: var(--bg); }
+.blocks > .btn { position: absolute; z-index: 91; top: 8px; right: 16px; }
+.blocks .blocklyHighlighted > .blocklyPath { stroke: var(--danger); stroke-width: 4; filter: none !important; fill-opacity: 1 !important; }
+.blocks .injectionDiv { font-family: inherit; }
+.blocks .blocklySvg { background: var(--bg); }
+.blocks .blocklyMainBackground { stroke: none; }
+.blocks .blocklyToolbox { padding: 8px 0; border-right: 1px solid var(--press); background: var(--card); color: var(--text); }
+.blocks .blocklyToolboxCategory { display: flex; align-items: center; height: 40px; margin: 0; padding: 0 16px 0 8px !important; border-left-width: 4px !important; }
+.blocks .blocklyToolboxCategory:hover { background: var(--hover); }
+.blocks .blocklyToolboxSelected { background: var(--press) !important; }
+.blocks .blocklyTreeRowContentContainer { display: flex; align-items: center; gap: 8px; }
+.blocks .blocklyToolboxCategoryLabel { color: var(--text); font: inherit; font-size: 14px; }
+.blocks .blocklyFlyoutBackground { fill: var(--card); fill-opacity: 1; }
+.blocks .blocklyScrollbarHandle { fill: var(--border); }
+.blocks .block-color { stroke: #fff; stroke-width: 2; fill-opacity: 1 !important; cursor: pointer; }
+.blocklyDropDownDiv { color: var(--text); }
+.blocklyDropDownDiv .blocklyMenuItem { color: var(--text); }
+.blocklyDropDownDiv .blocklyMenuItem:hover, .blocklyDropDownDiv .blocklyMenuItemHighlight { background: var(--hover); }
+.block-picker { margin: 4px; }
+@media (max-width: 768px), (max-height: 479px) {
+  .blocks .blocklyToolboxCategory { width: 44px; padding: 0 !important; }
+  .blocks .blocklyTreeRowContentContainer { width: 100%; justify-content: center; }
+  .blocks .blocklyToolboxCategoryLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.blocks .blocklyFlyoutButton .blocklyFlyoutButtonShadow { fill: none; }
+.blocks .blocklyFlyoutButton .blocklyFlyoutButtonBackground, .blocks .blocklyFlyoutButton:hover .blocklyFlyoutButtonBackground { fill: #0b7a3e; }
+.blocks .blocklyFlyoutButton .blocklyText { fill: #fff; }

@@ -15,7 +15,8 @@ export const isPy = (path: string) => /\.py$/i.test(path);
 export const isSql = (path: string) => /\.sql$/i.test(path);
 export const isLua = (path: string) => /\.lua$/i.test(path);
 export const isRb = (path: string) => /\.rb$/i.test(path);
-export const isPage = (path: string) => /\.html$/i.test(path) || isPjs(path) || isPy(path) || isSql(path) || isLua(path) || isRb(path);
+export const isBlocks = (path: string) => /\.blocks$/i.test(path);
+export const isPage = (path: string) => /\.html$/i.test(path) || isPjs(path) || isPy(path) || isSql(path) || isLua(path) || isRb(path) || isBlocks(path);
 export const mainOf = (files: Files) => [files.get(mainKey), "index.html"].find(path => path && isPage(path) && files.has(path));
 export function setMain(files: Files, path = "") {
   const after = new Map(files);

@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import "../sandbox/blocks.js";
+
+test("blocks turn into PJS", () => {
+  const all = globalThis as any;
+  (0, eval)(readFileSync("node_modules/blockly/blockly.min.js", "utf8")); // the same one running programs load
+  const { Blockly, javascript } = all;
+  Blockly.utils.xml.injectDependencies(new (createRequire(import.meta.url)("jsdom").JSDOM)().window); // functions want a document
+  const { toCode } = all.setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order);
+  const make = (file: object) => {
+    const workspace = new Blockly.Workspace();
+    Blockly.serialization.workspaces.load(file, workspace);
+    return toCode(workspace);
+  };
+  const code = (...blocks: object[]) => make({ blocks: { blocks } }).code;
+  const n = (NUM: number) => ({ block: { type: "number", fields: { NUM } } }), fill = { type: "draw_fill", fields: { COLOR: "#ff0080" } };
+  const math = (OP: string, A: object, B: object) => ({ block: { type: "math", fields: { OP }, inputs: { A, B } } });
+  assert.equal(code({ type: "when_start", next: { block: fill } }), "fill(255, 0, 128);\n");
+  assert.equal(code(fill), ""); // not under an event
+  assert.equal(code({ type: "when_frame", next: { block: fill } }, { type: "when_frame", y: 99, next: { block: { type: "draw_no_outline" } } }), "draw = function() {\n    fill(255, 0, 128);\n    noStroke();\n};\n");
+  assert.equal(code({ type: "when_key", fields: { KEY: "LEFT" }, next: { block: fill } }), "keyPressed = function() {\n    if (keyCode === LEFT) {\n        fill(255, 0, 128);\n    }\n};\n");
+  assert.equal(code({ type: "when_start", next: { block: { type: "draw_line", inputs: { X1: math("*", math("+", n(1), n(2)), n(3)), Y1: math("-", n(5), math("-", n(3), n(-1))), X2: { block: { type: "random", inputs: { A: n(1), B: n(10) } } } } } } }), "line((1 + 2) * 3, 5 - (3 - -1), floor(random(1, 11)), 0);\n");
+  assert.equal(code({ type: "when_click", next: { block: { type: "draw_text", inputs: { TEXT: { block: { type: "words", fields: { TEXT: 'a "b"\n' } } } } } } }).split("\n")[2], '    text("a \\"b\\"\\n", 0, 0);');
+
+  const is = (type: string, fields = {}, inputs = {}) => ({ block: { type, fields, inputs } }), down = (KEY: string) => is("key_down", { KEY }), go = (next: object) => code({ type: "when_start", next });
+  const print = (TEXT: object) => is("print", {}, { TEXT });
+  assert.equal(go(is("if", {}, { IF: is("not", {}, { A: is("and_or", { OP: "&&" }, { A: is("mouse_down"), B: is("compare", { OP: "<=" }, { A: is("mouse_x"), B: n(5) }) }) }), DO: print(is("mouse_y")) })), "if (!(mouseIsPressed && mouseX <= 5)) {\n    println(mouseY);\n}\n");
+  assert.equal(go(is("if_else", {}, { DO: print(n(1)) })), "if (false) {\n    println(1);\n} else {\n}\n");
+  assert.equal(go(is("repeat", {}, { TIMES: n(3), DO: is("repeat", {}, { TIMES: is("random", {}, { A: n(1), B: n(2) }) }) })), "for (let i = 0; i < 3; i++) {\n    for (let i = floor(random(1, 3)); i > 0; i--) {\n    }\n}\n");
+  assert.equal(go(is("repeat_while", {}, { IF: down("") })), "while (keyIsPressed) {\n}\n");
+  const w = (TEXT: string) => is("words", { TEXT }), join = (A: object, B: object) => is("join", {}, { A, B });
+  assert.equal(go(print(join(w("Score: "), math("+", n(1), n(2))))), 'println("Score: " + (1 + 2));\n');
+  assert.equal(go(print(join(n(1), join(n(2), n(3))))), 'println(1 + ("" + 2 + 3));\n');
+  // held keys work next to a key event
+  assert.equal(code({ type: "when_frame", next: is("if", {}, { IF: down("LEFT") }) }, { type: "when_key", fields: { KEY: "" }, next: print(n(1)) }),
+    "let keys = {};\n\ndraw = function() {\n    if (keys[LEFT]) {\n    }\n};\n\nkeyPressed = function() {\n    keys[keyCode] = true;\n    println(1);\n};\n\nkeyReleased = function() {\n    keys[keyCode] = false;\n};\n");
+
+  // names our code uses get changed, and a function's inputs are its own
+  const get = (id: string) => is("variables_get", { VAR: { id } }), params = [{ name: "size", id: "s" }];
+  const { code: text, blocks } = make({
+    variables: [{ name: "fill", id: "f" }, { name: "width", id: "w" }, { name: "size", id: "s" }],
+    blocks: { blocks: [
+      { type: "when_start", id: "start", next: { block: { type: "variables_set", id: "set", fields: { VAR: { id: "f" } }, inputs: { VALUE: n(2) }, next: { block: { type: "math_change", id: "change", fields: { VAR: { id: "w" } }, inputs: { DELTA: get("f") }, next: { block: { type: "procedures_callnoreturn", id: "call", extraState: { name: "draw", params: ["size"] }, inputs: { ARG0: n(9) } } } } } } } },
+      { type: "procedures_defnoreturn", id: "def", fields: { NAME: "draw" }, extraState: { params }, inputs: { STACK: { block: { type: "print", id: "print", inputs: { TEXT: get("s") } } } } },
+      { type: "procedures_defreturn", id: "back", fields: { NAME: "twice" }, inputs: { RETURN: n(4) } },
+    ] },
+  });
+  assert.equal(text, "let fill2 = 0;\nlet width = 0;\n\nlet draw2 = function(size) {\n    println(size);\n};\n\nlet twice = function() {\n    return 4;\n};\n\nfill2 = 2;\nwidth += fill2;\ndraw2(9);\n");
+  const from = (line: string) => blocks[text.split("\n").indexOf(line)];
+  assert.deepEqual(["    println(size);", "    return 4;", "fill2 = 2;", "width += fill2;", "draw2(9);"].map(from), ["print", "back", "set", "change", "call"]);
+});
