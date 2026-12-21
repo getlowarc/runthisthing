@@ -157,7 +157,7 @@
 .tok-link { text-decoration: underline; }
 
 .kind-html, .kind-rb { color: light-dark(#b8400f, #f08050); }
-.kind-css, .kind-md { color: light-dark(#1759b8, #82b4ff); }
+.kind-css, .kind-md, .kind-blocks { color: light-dark(#1759b8, #82b4ff); }
 .kind-js, .kind-mjs, .kind-ts, .kind-pjs, .kind-py, .kind-sql, .kind-lua, .kind-json { color: light-dark(#7a5200, #f2c14e); }
 
 @media (min-width: 769px) and (min-height: 480px) {
@@ -171,7 +171,7 @@
   .code-screen > .work { order: -1; }
   .code-screen:not([data-pane="files"]) .files { display: none; }
   .code-screen:not([data-pane="code"]) .work { flex: none; }
-  .code-screen:not([data-pane="code"]) :is(.editor, .none) { display: none; }
+  .code-screen:not([data-pane="code"]) :is(.editor, .blocks, .none) { display: none; }
   .code-screen:not([data-pane="program"]) :is(.runner, .preview) { display: none; }
   .editor .cm-editor { font-size: 16px; } /* smaller makes iPhones zoom in */
 }

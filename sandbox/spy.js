@@ -39,7 +39,7 @@ const spy = () => {
     blocked.add(e.blockedURI);
   });
   addEventListener("error", ({ target: t, message, filename, lineno, error }) => t === window
-    ? (([file, line]) => (sendRest(), send({ type: "error", text: message, file, line })))(window.lineOf?.(filename, lineno, error) ?? [filename, lineno])
+    ? (([file, line, block]) => (sendRest(), send({ type: "error", text: message, file, line, block })))(window.lineOf?.(filename, lineno, error) ?? [filename, lineno])
     : setTimeout(() => {
       const from = t.getAttribute("src") ?? t.getAttribute("href");
       if (from ? !blocked.has(t.src || t.href) : !blocked.size) say("error", "Couldn't load " + (from ?? "an import"));
@@ -146,5 +146,9 @@ const luaPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></
 const isRb = path => /\.rb$/i.test(path);
 const rbPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style><script src="https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser.umd.js"></script><script src="${origin}/rb.js?start"></script><body><script>document.currentScript.remove(); runRb(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
+// and for a .blocks file, which turns into PJS
+const isBlocks = path => /\.blocks$/i.test(path);
+const blocksPage = (main, files) => pjsPage(main, files).replace("<script>runPjs(", `<script src="https://cdn.jsdelivr.net/npm/blockly@13.5.1/blockly.min.js"></script><script src="${origin}/blocks.js?start"></script><script>runBlocks(`);
+
 /** The page around a main file that isn't one */
-const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : undefined;
+const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : isBlocks(main) ? blocksPage(main, files) : undefined;

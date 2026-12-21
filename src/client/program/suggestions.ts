@@ -8,7 +8,7 @@ import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { languageFor, loadLanguage } from "../editor/Editor.tsx";
 import "../editor/editor.css";
-import { isFolder, mainKey, type Files } from "../editor/files.ts";
+import { isBlocks, isFolder, mainKey, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
 import { button, handle, link, make, person, send } from "./parts.ts";
 import { here, onLeave } from "../visit.ts";
@@ -36,7 +36,13 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   const at = `/programs/${program.id}/suggestions/${encodeURIComponent(n)}`;
   const { data: s, error } = await api(at);
   if (error) return box.replaceChildren(make("p", "quiet", error));
-  if (!s.closed) await here(Promise.all(Object.keys({ ...s.files, ...s.base, ...program.files }).map(loadLanguage)));
+  const paths = Object.keys({ ...s.files, ...s.base, ...program.files });
+  let toCode = (text: string) => text; // blocks are easier to read as code
+  if (!s.closed) await here(Promise.all(paths.map(loadLanguage)));
+  if (!s.closed && paths.some(isBlocks)) {
+    ({ toCode } = await here(import("../editor/Blocks.tsx")));
+    await here(loadLanguage("a.pjs"));
+  }
 
   const by = make("p", "quiet");
   by.append("By ", person(s.by, s.byNick, to.person(s.by)));
@@ -79,7 +85,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   const show = (keep: "now" | "theirs") => {
     files = merge(base, now, theirs, keep).files;
     for (const v of views.splice(0)) v.destroy();
-    showDiffs(diffs, now, files, views);
+    showDiffs(diffs, now, files, views, toCode);
   };
   const accept = button("Accept", "btn-main", () => answer(accept, () =>
     api(`/programs/${program.id}/files`, { base: program.updated, files: Object.fromEntries(files), suggestion: s.id, seen: s.updated }, "PUT")));
@@ -100,17 +106,18 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
       return b;
     };
     clash.className = "tabs";
-    clash.append(pick("Keep current lines", "now"), pick("Use suggested lines", "theirs"));
+    clash.append(pick("Keep current", "now"), pick("Use suggested", "theirs"));
   }
   box.replaceChildren(...top, buttons, problem, clash, diffs);
   show("theirs");
 }
 
-function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorView[]) {
+function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorView[], toCode: (text: string) => string) {
   const changed = [...new Set([...before.keys(), ...after.keys()])].filter(p => before.get(p) !== after.get(p)).sort();
   if (!changed.length) return box.replaceChildren(make("p", "quiet", "The program already has all of this."));
   box.replaceChildren(...changed.map(path => {
-    const old = before.get(path), text = after.get(path);
+    const read = (text?: string) => text && isBlocks(path) ? toCode(text) : text;
+    const old = read(before.get(path)), text = read(after.get(path));
     const part = make("section", "diff editor"), top = make("h3", "", path === mainKey ? "Main file" : path);
     if (old === undefined || text === undefined) top.append(make("span", "quiet", old === undefined ? " New" : " Deleted"));
     part.append(top);
@@ -120,7 +127,7 @@ function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorV
       extensions: [
         lineNumbers(), EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.lineWrapping,
         EditorView.contentAttributes.of({ "aria-label": path, tabindex: "0" }),
-        syntaxHighlighting(classHighlighter), languageFor(path),
+        syntaxHighlighting(classHighlighter), languageFor(isBlocks(path) ? "a.pjs" : path),
         unifiedMergeView({ original: old ?? "", mergeControls: false, deletedChunkMaxLines: Infinity, collapseUnchanged: { margin: 3, minSize: 4 } }),
       ],
     }));

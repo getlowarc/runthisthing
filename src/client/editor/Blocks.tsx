@@ -1,0 +1,198 @@
+// The editor for .blocks files. The blocks themselves are in sandbox/blocks.js
+import "blockly/blocks";
+import * as Blockly from "blockly/core";
+import { javascriptGenerator, Order } from "blockly/javascript";
+import * as en from "blockly/msg/en";
+import { EditorState } from "@codemirror/state";
+import { EditorView, lineNumbers } from "@codemirror/view";
+import { syntaxHighlighting } from "@codemirror/language";
+import { classHighlighter } from "@lezer/highlight";
+import { useEffect, useRef, useState } from "react";
+import { HexColorPicker } from "react-colorful";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import "../../../sandbox/blocks.js";
+import * as icons from "../icons.ts";
+import { askName } from "../program/manage.ts";
+import { sure } from "../program/parts.ts";
+import "./blocks.css";
+import { languageFor, loadLanguage } from "./Editor.tsx";
+
+type ColorField = Blockly.Field<string>;
+declare global {
+  var setUpBlocks: (blockly: typeof Blockly, js: typeof javascriptGenerator, order: typeof Order) => {
+    Color: { open?: (field: ColorField) => void };
+    toCode: (workspace: Blockly.Workspace) => { code: string };
+  };
+}
+
+Blockly.Scrollbar.scrollbarThickness = 10;
+const words = Object.fromEntries(Object.entries(en).filter(e => typeof e[1] === "string")) as Record<string, string>;
+for (const name in words) if (/_(TOOLTIP|HELPURL)$/.test(name)) words[name] = "";
+Blockly.setLocale({
+  ...words, NEW_VARIABLE_TITLE: "Name your variable", VARIABLES_DEFAULT_NAME: "score",
+  ...Object.fromEntries(["DEFNORETURN", "DEFRETURN"].flatMap(x => [[`PROCEDURES_${x}_TITLE`, "function"], [`PROCEDURES_${x}_PROCEDURE`, "my function"]])),
+});
+Blockly.dialog.setPrompt(async (label, start, done) => done(await askName(label.replace(/:$/, ""), start) ?? null));
+Blockly.dialog.setConfirm(async (question, done) => done(!!await sure(question, "Delete")));
+Blockly.ContextMenuRegistry.registry.unregister("blockInline");
+const { Color, toCode: codeOf } = setUpBlocks(Blockly, javascriptGenerator, Order);
+
+Color.open = field => {
+  Blockly.DropDownDiv.clearContent(); // makes a new box, so this goes first
+  const root = createRoot(Blockly.DropDownDiv.getContentDiv());
+  Blockly.Events.setGroup(true); // a drag is one undo
+  flushSync(() => root.render(<HexColorPicker className="block-picker" color={field.getValue()!} onChange={color => field.setValue(color)} />)); // it needs its size to find a spot
+  Blockly.DropDownDiv.setColour("var(--bg)", "var(--press)");
+  Blockly.DropDownDiv.showPositionedByField(field, () => { Blockly.Events.setGroup(false); setTimeout(() => root.unmount()); });
+};
+
+const groups: Record<string, [name: string, color: string, icon: string]> = {
+  events: ["Events", "#0b7a3e", icons.bolt],
+  draw: ["Draw", "#1759b8", icons.palette],
+  control: ["Control", "#9a4b00", icons.control],
+  input: ["Input", "#0b6b78", icons.mouse],
+  math: ["Math", "#8a3fa8", icons.math],
+  words: ["Words", "#5f6600", icons.quote],
+  variables: ["Variables", "#a8326b", icons.variable],
+  functions: ["Functions", "#4b4bc4", icons.func],
+  console: ["Console", "#4a5560", icons.terminal],
+};
+
+class Group extends Blockly.ToolboxCategory {
+  override createIconDom_() {
+    const icon = document.createElement("span");
+    icon.className = "icon-box";
+    icon.ariaHidden = "true";
+    icon.innerHTML = groups[this.getId()]![2];
+    return icon;
+  }
+}
+Blockly.registry.register(Blockly.registry.Type.TOOLBOX_ITEM, Blockly.ToolboxCategory.registrationName, Group, true);
+
+const theme = Blockly.Theme.defineTheme("rtt", {
+  name: "rtt",
+  base: Blockly.Themes.Classic,
+  startHats: false,
+  blockStyles: Object.fromEntries([...Object.entries(groups), ["variable_blocks", groups.variables!] as const, ["math_blocks", groups.variables!] as const, ["procedure_blocks", groups.functions!] as const]
+    .map(([id, [, colourPrimary]]) => [id, { colourPrimary, hat: id === "events" ? "cap" : "" }])),
+  categoryStyles: Object.fromEntries(Object.entries(groups).map(([id, [, colour]]) => [id, { colour }])),
+  fontStyle: { family: "system-ui, sans-serif", weight: "500", size: 11 },
+});
+
+const block = (type: string, numbers: Record<string, number> = {}, text: Record<string, string> = {}, more = {}) => ({
+  kind: "block", type, ...more,
+  inputs: {
+    ...Object.fromEntries(Object.entries(numbers).map(([name, NUM]) => [name, { shadow: { type: "number", fields: { NUM } } }])),
+    ...Object.fromEntries(Object.entries(text).map(([name, TEXT]) => [name, { shadow: { type: "words", fields: { TEXT } } }])),
+  },
+});
+const blocks: Record<string, ReturnType<typeof block>[]> = {
+  events: [block("when_start"), block("when_frame"), block("when_key"), block("when_click")],
+  draw: [
+    block("draw_background"),
+    block("draw_rect", { X: 150, Y: 150, W: 100, H: 100 }),
+    block("draw_ellipse", { X: 200, Y: 200, W: 100, H: 100 }),
+    block("draw_line", { X1: 100, Y1: 100, X2: 300, Y2: 300 }),
+    block("draw_triangle", { X1: 200, Y1: 100, X2: 100, Y2: 300, X3: 300, Y3: 300 }),
+    block("draw_text", { X: 100, Y: 200, SIZE: 30 }, { TEXT: "Hello!" }),
+    block("draw_fill"),
+    block("draw_outline", { SIZE: 5 }),
+    block("draw_no_outline"),
+  ],
+  control: [block("if"), block("if_else"), block("repeat", { TIMES: 10 }), block("repeat_while")],
+  input: [block("mouse_x"), block("mouse_y"), block("mouse_down"), block("key_down")],
+  math: [block("number"), block("math", { A: 1, B: 1 }), block("random", { A: 1, B: 10 }), block("compare", { A: 1, B: 1 }), block("and_or"), block("not")],
+  console: [block("print", {}, { TEXT: "Hello!" })],
+  words: [block("words", {}, {}, { fields: { TEXT: "Hello!" } }), block("join", { B: 5 }, { A: "Score: " })],
+};
+// these two change with what you've made
+const made: Record<string, (workspace: Blockly.WorkspaceSvg) => object[]> = {
+  variables: workspace => {
+    const all = workspace.getVariableMap().getAllVariables().map(v => ({ fields: { VAR: { id: v.getId() } } })), newest = all.at(-1);
+    return [
+      { kind: "button", text: "Make a variable", callbackkey: "variable" },
+      ...newest ? [block("variables_set", { VALUE: 0 }, {}, newest), block("variables_set", {}, { VALUE: "Hello!" }, newest), block("math_change", { DELTA: 1 }, {}, newest)] : [],
+      ...all.map(v => block("variables_get", {}, {}, v)),
+    ];
+  },
+  functions: workspace => [
+    ...["defnoreturn", "defreturn"].map(x => block("procedures_" + x, x === "defreturn" ? { RETURN: 0 } : {}, {}, { fields: { NAME: "my function" } })),
+    ...Blockly.Procedures.allProcedures(workspace).flat().map(([name, params, back]) =>
+      block(back ? "procedures_callreturn" : "procedures_callnoreturn", Object.fromEntries(params.map((_, i) => ["ARG" + i, 0])), {}, { extraState: { name, params }, inline: true })),
+  ],
+};
+const toolbox = { kind: "categoryToolbox", contents: Object.entries(groups).map(([id, [name]]) => ({ kind: "category", toolboxitemid: id, name, categorystyle: id, ...blocks[id] ? { contents: blocks[id] } : { custom: id } })) };
+
+/** The PJS a .blocks file turns into */
+export function toCode(text: string) {
+  const workspace = new Blockly.Workspace();
+  try {
+    Blockly.serialization.workspaces.load(JSON.parse(text || "{}"), workspace);
+    return codeOf(workspace).code;
+  } catch { return text; }
+  finally { workspace.dispose(); }
+}
+
+function Code({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let view: EditorView | undefined, gone = false;
+    loadLanguage("a.pjs").then(() => {
+      if (gone) return;
+      view = new EditorView({
+        parent: box.current!, doc: toCode(text),
+        extensions: [lineNumbers(), EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.contentAttributes.of({ "aria-label": "Code", tabindex: "0" }), syntaxHighlighting(classHighlighter), languageFor("a.pjs")],
+      });
+    });
+    return () => { gone = true; view?.destroy(); };
+  }, [text]);
+  return <div className="editor" ref={box} />;
+}
+
+type Props = { text: string; wrong?: string; onChange: (text: string) => void; onRun: () => void };
+export default function Blocks({ text, wrong, onChange, onRun }: Props) {
+  const box = useRef<HTMLDivElement>(null), now = useRef(onChange), space = useRef<Blockly.WorkspaceSvg>(null), [bad, setBad] = useState(false), [code, setCode] = useState(false);
+  now.current = onChange;
+
+  useEffect(() => {
+    let start;
+    try { start = JSON.parse(text || "{}"); } catch { return setBad(true); }
+    const workspace = Blockly.inject(box.current!, {
+      toolbox, theme, renderer: "thrasos", media: "/blockly/", sounds: false, trashcan: false, comments: false, collapse: false, disable: false,
+      move: { scrollbars: true, drag: true, wheel: true }, zoom: { wheel: true, pinch: true, startScale: innerWidth > 768 ? .9 : .75, minScale: .4, maxScale: 2 },
+    });
+    space.current = workspace;
+    for (const id in made) workspace.registerToolboxCategoryCallback(id, made[id] as never);
+    workspace.registerButtonCallback("variable", () => Blockly.Variables.createVariableButtonHandler(workspace, name => {
+      const list = (workspace.getToolbox() as Blockly.Toolbox).getToolboxItemById("variables") as Group;
+      if (name) setTimeout(() => Blockly.getFocusManager().focusNode(list)); // the popup closed it
+    }));
+    const write = () => JSON.stringify(Blockly.serialization.workspaces.save(workspace), null, 1);
+    try { Blockly.serialization.workspaces.load(start, workspace, { recordUndo: false }); } catch { workspace.dispose(); return setBad(true); } // nothing gets saved over it
+    let was = write();
+    workspace.addChangeListener(e => {
+      if (e.isUiEvent || workspace.isDragging()) return;
+      const text = write();
+      if (text !== was) now.current(was = text);
+    });
+    const watch = new ResizeObserver(() => Blockly.svgResize(workspace));
+    watch.observe(box.current!);
+    return () => { watch.disconnect(); Blockly.DropDownDiv.hideWithoutAnimation(); workspace.dispose(); };
+  }, []);
+
+  useEffect(() => {
+    const at = wrong && space.current?.getBlockById(wrong);
+    space.current?.highlightBlock(at ? at.id : null);
+    if (at) space.current!.centerOnBlock(at.id);
+  }, [wrong]);
+
+  if (bad) return <p className="quiet none">This file has a mistake in it.</p>;
+  return (
+    <div className="blocks" onKeyDownCapture={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); onRun(); } }}>
+      <div className="block-space" ref={box} inert={code} />
+      {code && <Code text={text} />}
+      <button className={"btn btn-second" + (code ? " is-selected" : "")} aria-pressed={code} onClick={() => setCode(!code)}><span>Code</span></button>
+    </div>
+  );
+}

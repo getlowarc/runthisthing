@@ -1,6 +1,6 @@
 // File tree, open files, editor and the running program
 import type { EditorView } from "@codemirror/view";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { readSettings } from "../../programSettings.ts";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
@@ -10,11 +10,12 @@ import { createRunner } from "../runner.ts";
 import { readDraft } from "./draft.ts";
 import { Editor, type States } from "./Editor.tsx";
 import "./editor.css";
-import { add, isFolder, isIn, isPage, mainOf, move, movePath, nameError, nameOf, parentOf, remove, setMain, type Files } from "./files.ts";
+import { add, isBlocks, isFolder, isIn, isPage, mainOf, move, movePath, nameError, nameOf, parentOf, remove, setMain, type Files } from "./files.ts";
 import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
 import { useSaving, type Saved } from "./saving.tsx";
 
+const Blocks = lazy(() => import("./Blocks.tsx")); // only downloads once you open one
 type Pane = "files" | "code" | "program";
 
 const small = matchMedia("(max-width: 768px), (max-height: 479px)");
@@ -47,6 +48,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const box = useRef<HTMLElement>(null);
   const runner = useRef<ReturnType<typeof createRunner>>(null);
   const runNext = useRef(false);
+  const [wrong, setWrong] = useState<string>(); // the block that went wrong
 
   const [settings, setSettings] = useState(() => readSettings(saved?.settings));
   useEffect(() => {
@@ -59,7 +61,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   useEffect(() => {
     if (!shown) return;
-    const r = runner.current = createRunner(box.current!, { pane: true, onStop: url => { still.current = url; } });
+    const r = runner.current = createRunner(box.current!, { pane: true, onBlock: setWrong, onStop: url => { still.current = url; } });
     load();
     if (runNext.current) r.run(false);
     runNext.current = false;
@@ -179,7 +181,9 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
           <Toggle what="program" svg={icons.program} shown={phone ? pane === "program" : shown} onClick={toggleProgram} />
         </div>
         {saving.note}
-        {active
+        {active && isBlocks(active)
+          ? <Suspense fallback={<p className="quiet none">Loading blocks</p>}><Blocks key={active} text={files.get(active) ?? ""} wrong={active === mainOf(files) ? wrong : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
+          : active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} settings={settings} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
           : <p className="quiet none">No file open.</p>}
       </div>

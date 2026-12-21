@@ -19,7 +19,7 @@ const signs: Record<string, string> = { error: icons.circleX, warn: icons.warnin
 
 declare global { interface Window { playing?: Record<string, () => Program> } }
 
-type Options = { pane?: boolean; onStop?: (picture: string) => void };
+type Options = { pane?: boolean; onStop?: (picture: string) => void; onBlock?: (id?: string) => void }; // onBlock gets the block that went wrong
 
 // on your own computer, npm run dev runs them too
 const domain = location.hostname === "localhost" ? "localhost:5173" : "runthisthing.dev";
@@ -45,7 +45,7 @@ function requestButton(url: string) {
   return b;
 }
 
-export function createRunner(root: HTMLElement, { pane = false, onStop }: Options = {}) {
+export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock }: Options = {}) {
   root.className = "runner" + (pane ? " is-pane" : "");
   root.ariaLabel = "Program window";
   root.innerHTML = `
@@ -178,10 +178,11 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
 
   const run = (focus = true, waited = false) => {
     clear();
+    onBlock?.();
     note.hidden = true;
     if (!mainOf(program.files)) {
       stop();
-      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua or Ruby file's menu." : "");
+      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby or blocks file's menu." : "");
       note.hidden = false;
       return;
     }
@@ -234,7 +235,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   };
 
   const onMessage = (e: MessageEvent) => {
-    const { type, text, file, line, w, h, url, card = url, plain, on } = e.data ?? {};
+    const { type, text, file, line, block, w, h, url, card = url, plain, on } = e.data ?? {};
     if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.([url, card].every(u => /^data:image\/jpeg;base64,[\w+/]+=*$/.test(u)) ? { url, card } : { url: "", card: "" });
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
     if (type === "ready") {
@@ -266,6 +267,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     const blocked = type === "blocked";
     const where = line ? ` (${[names.get(file), `line ${+line}`].filter(Boolean).join(", ")})` : "";
     const p = addLine(blocked ? "error" : type, (blocked ? "Programs can't load from " : "") + String(text).slice(0, 5000) + where);
+    if (type === "error" && typeof block === "string") onBlock?.(block);
     const site = URL.parse(String(text))?.hostname;
     if (blocked && !sites.has(site)) p.append(requestButton(String(text)));
     if (blocked) sites.add(site);
