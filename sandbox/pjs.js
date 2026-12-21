@@ -82,6 +82,7 @@ const runPjs = (main, list, blocks) => {
   catch (e) { if (e.file) return void fail(e); throw e; }
   // spy.js asks this. When drawing goes wrong inside pjs-lib.js, the line that matters is the one in the program
   window.lineOf = (file, line, error) => {
+    if (blocks && error?.block) return [address(main), undefined, error.block];
     if (/\/pjs(-lib)?\.js\?start$/.test(file)) line = +error?.stack?.split(page + ":")[1]?.split(":")[0];
     // Firefox and Safari don't use the program's own address
     else if (!error || file !== page && !/^(undefined)?$| > eval$/.test(file ?? "")) return [file, line];
