@@ -71,24 +71,29 @@ const joinFiles = (files, main, parser) => {
   return { code: out, is3D, wrong, where };
 };
 
+const addressOf = (main, file) => {
+  const page = location.href.split(/[?#]/)[0], encode = path => path.split("/").map(encodeURIComponent).join("/");
+  return location.protocol === "blob:" ? file : page.slice(0, page.length - encode(main).length) + encode(file);
+};
+
 // blocks is which block each line came from, when there are any
 const runPjs = (main, list, blocks) => {
-  const files = new Map(list), page = location.href.split(/[?#]/)[0];
-  const home = page.slice(0, page.length - main.split("/").map(encodeURIComponent).join("/").length);
-  const address = file => location.protocol === "blob:" ? file : home + file.split("/").map(encodeURIComponent).join("/");
+  const files = new Map(list), page = location.href.split(/[?#]/)[0], address = file => addressOf(main, file);
   const fail = ({ file, line, message }) => dispatchEvent(new ErrorEvent("error", { message, filename: address(file), lineno: line }));
   let all;
   try { all = joinFiles(files, main, jsParser); }
   catch (e) { if (e.file) return void fail(e); throw e; }
   // spy.js asks this. When drawing goes wrong inside pjs-lib.js, the line that matters is the one in the program
   window.lineOf = (file, line, error) => {
-    if (blocks && error?.block) return [address(main), undefined, error.block];
+    if (blocks && error?.block) return [address(error.file), undefined, error.block];
     if (/\/pjs(-lib)?\.js\?start$/.test(file)) line = +error?.stack?.split(page + ":")[1]?.split(":")[0];
     // Firefox and Safari don't use the program's own address
     else if (!error || file !== page && !/^(undefined)?$| > eval$/.test(file ?? "")) return [file, line];
     if (!line) return [];
     const at = all.where(line);
-    return at.file === main && blocks ? [address(main), undefined, blocks[at.line - 1]] : [address(at.file), at.line];
+    if (!blocks) return [address(at.file), at.line];
+    const from = blocks[at.line - 1];
+    return [address(from?.file ?? main), undefined, from?.id];
   };
 
   Processing.logger = console;

@@ -73,6 +73,15 @@ To make 20 dots, add 20 random numbers to a list when it starts. Then use "for e
 
 A function is a block you make yourself. Put blocks inside it once, then use it as many times as you want. Click the gear on it to give it inputs.
 
+## Importing
+
+A program can have more than one blocks file. Make another one, like `player.blocks`, then drag "import" out of Functions in your main file and pick it. It goes anywhere by itself, not under an event.
+
+- Everything in the other file runs too. If both files have "every frame", both run, and the imported one goes first.
+- Its functions show up in your Functions list.
+- Variables and lists with the same name are shared. Make a `score` in both files, and it's the same score.
+- Two files can't both have a function with the same name.
+
 ## Fixing things
 
 "print" shows something in the console. If a block goes wrong, it gets a red outline.
