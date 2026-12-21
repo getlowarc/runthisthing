@@ -125,3 +125,16 @@ test(".pjs programs: endless loops and imports", () => {
   assert.throws(() => join({ "main.pjs": `a;\nimport "gone.pjs";` }), { file: "main.pjs", line: 2, message: "There's no file called gone.pjs." });
   assert.deepEqual([add("size(400, 400, P3D);").is3D, add("// size(1, 1, P3D)\nsize(400, 400);").is3D], [true, false]);
 });
+
+test("shaders: mistakes point at the right line", () => {
+  const { fullGlsl, glslErrors } = runInThisContext("(() => {" + readFileSync("sandbox/glsl.js", "utf8") + ";return { fullGlsl, glslErrors }})()");
+  const code = fullGlsl("#version 300 es\nvoid main() {\n  oops\n}"), line = code.split("\n").indexOf("  oops") + 1;
+  assert.equal(code.match(/#version/g).length, 1);
+  assert.deepEqual(glslErrors(`ERROR: 0:${line}: 'oops' : undeclared identifier\nERROR: 0:${line + 1}: '' : syntax error\n\0`), [{ line: 3, message: "oops: undeclared identifier" }, { line: 4, message: "syntax error" }]);
+  assert.deepEqual(glslErrors("ERROR: -1:-1: '' : Missing main()\nERROR: Function f() is undefined"), [{ message: "Missing main()" }, { message: "Function f() is undefined" }]);
+  const loops = (text: string) => fullGlsl(text).slice(fullGlsl("").length);
+  assert.equal(loops("while (a(1) > 0) {}\nfor (;;) {}\nfor (float t = 0.0; t < f(2); t += h) {}\ndo {} while (x);"), "while (_more() && (a(1) > 0)) {}\nfor (;_more();) {}\nfor (float t = 0.0;_more() && ( t < f(2)); t += h) {}\ndo {} while (_more() && (x));");
+  assert.equal(loops("while (x // it's )\n) {}"), "while (_more() && (x \n)) {}");
+  for (const same of ["for (int i = 0; i < 9; i++) {}", "for (int i = 1; i <= STEPS; ++i) {}", "// while (x) y", "while (x"]) assert.equal(loops(same), same);
+  assert.deepEqual(glslErrors("Too many things\0"), [{ message: "Too many things" }]);
+});

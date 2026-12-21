@@ -1242,6 +1242,7 @@ test("lists say what kind of program each one is", async () => {
   assert.equal(await type((await make({ ".main": "a.sql", "a.sql": "SELECT 1;" })).id), "sql");
   assert.equal(await type((await make({ ".main": "a.lua", "a.lua": "print(1)" })).id), "lua");
   assert.equal(await type((await make({ ".main": "a.rb", "a.rb": "puts 1" })).id), "ruby");
+  assert.equal(await type((await make({ ".main": "a.glsl", "a.glsl": "void main() {}" })).id), "shader");
   assert.equal(await type((await make({ ".main": "a.blocks", "a.blocks": "{}" })).id), "blocks");
   for (const files of [tricky, { ".main": "gone.pjs", "index.html": "" }]) {
     const { data } = await save(files, (await call("GET", "/" + page.id)).data.updated);
