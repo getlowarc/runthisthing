@@ -5,14 +5,14 @@ import { findPeople } from "../people/find.ts";
 import { button, handle, link, make, person, send, sure } from "./parts.ts";
 
 type Program = { id: string; name: string; isOwner: boolean };
-type Person = { name: string; nick: string; isOwner: number; updated: number | null; offered: number };
+type Person = { name: string; nick: string; img?: string; isOwner: number; updated: number | null; offered: number };
 type Links = { person: (name: string) => string; done: () => void };
 
 export async function openDevelopers(box: HTMLElement, program: Program, me: string | undefined, to: Links) {
   const at = `/programs/${program.id}/developers`;
   const { data, error } = await api(at);
   if (error) return box.replaceChildren(make("p", "quiet", error));
-  const { people, invited, invitedYou } = data as { people: Person[]; invited: { name: string; nick: string }[]; invitedYou: boolean };
+  const { people, invited, invitedYou } = data as { people: Person[]; invited: { name: string; nick: string; img?: string }[]; invitedYou: boolean };
   const problem = make("p", "account-error");
   problem.role = "alert";
 
@@ -40,24 +40,24 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
   };
 
   const list = make("ul", "people");
-  const row = (name: string, nick: string, ...more: (Node | false)[]) => {
+  const row = (name: string, nick: string, img: string | undefined, ...more: (Node | false)[]) => {
     const li = make("li"), a = Object.assign(link("", to.person(name)), { className: "btn" }), inside = make("span");
     a.title = "@" + name;
-    const face = make("span", "avatar", [...nick || name][0]!.toUpperCase());
-    face.ariaHidden = "true";
+    const face = img ? Object.assign(make("img", "avatar"), { src: img, alt: "" }) : make("span", "avatar", [...nick || name][0]!.toUpperCase());
+    if (!img) face.ariaHidden = "true";
     face.dataset.who = name;
     inside.append(face, make("span", "cut", nick || name), ...handle(name, nick), ...more.filter(m => m instanceof HTMLSpanElement));
     a.append(inside);
     li.append(a, ...more.filter(m => m instanceof HTMLButtonElement));
     list.append(li);
   };
-  for (const p of people) row(p.name, p.nick,
+  for (const p of people) row(p.name, p.nick, p.img,
     !!p.isOwner && make("span", "quiet", "Owner"),
     make("span", "quiet", p.offered ? "Asked to be owner" : p.updated ? ago(new Date(p.updated)) : "No changes yet"),
     !p.isOwner && program.isOwner && own(p.offered ? "Cancel" : "Make owner", p),
     !p.isOwner && program.isOwner && remove("Remove", p.name, `Remove ${p.nick || p.name} from ${program.name}?`, reload),
     !p.isOwner && p.name === me && remove("Leave", p.name, `Leave ${program.name}?`, to.done));
-  for (const { name, nick } of invited) row(name, nick, make("span", "quiet", "Invited"), remove("Cancel", name, "", reload));
+  for (const { name, nick, img } of invited) row(name, nick, img, make("span", "quiet", "Invited"), remove("Cancel", name, "", reload));
 
   const latest = people[0], top = make("div", "developers-top"), updated = make("p");
   if (latest?.updated) updated.append(`Updated ${ago(new Date(latest.updated))} by `, person(latest.name, latest.nick, to.person(latest.name)));

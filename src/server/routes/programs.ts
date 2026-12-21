@@ -278,8 +278,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id/developers", async (req, res) => {
     const me = await userId(req) ?? "";
     const [people, invited, you] = await Promise.all([
-      db.prepare("SELECT o.name, o.nick, o.id = p.owner AS isOwner, d.updated, ?2 IN (p.owner, o.id) AND EXISTS (SELECT 1 FROM invites WHERE program = p.id AND person = o.id) AS offered FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ?1 ORDER BY d.updated DESC, o.name").bind(req.params.id, me).all(),
-      db.prepare("SELECT o.name, o.nick FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ?1 AND p.owner = ?2 AND o.id NOT IN (SELECT person FROM developers WHERE program = ?1) ORDER BY i.created").bind(req.params.id, me).all(),
+      db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img, o.id = p.owner AS isOwner, d.updated, ?2 IN (p.owner, o.id) AND EXISTS (SELECT 1 FROM invites WHERE program = p.id AND person = o.id) AS offered FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ?1 ORDER BY d.updated DESC, o.name`).bind(req.params.id, me).all(),
+      db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ?1 AND p.owner = ?2 AND o.id NOT IN (SELECT person FROM developers WHERE program = ?1) ORDER BY i.created`).bind(req.params.id, me).all(),
       db.prepare("SELECT 1 FROM invites WHERE program = ? AND person = ?").bind(req.params.id, me).first(),
     ]);
     res.json({ people: people.results, invited: invited.results, invitedYou: !!you });
