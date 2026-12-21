@@ -97,6 +97,7 @@ const kinds: Record<string, { name: string; kind?: string; files: Record<string,
   python: { name: "Python", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
   lua: { name: "Lua", kind: "new lua", files: { ".main": "main.lua", "main.lua": "print(\"Hello!\")\n" } },
   ruby: { name: "Ruby", kind: "new ruby", files: { ".main": "main.rb", "main.rb": "puts \"Hello!\"\n" } },
+  c: { name: "C", kind: "new c", files: { ".main": "main.c", "main.c": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" } },
   shader: { name: "Shader", kind: "new shader", files: { ".main": "main.glsl", "main.glsl": "void main() {\n    vec2 spot = gl_FragCoord.xy / size;\n\n    color = vec4(spot, 0.5 + 0.5 * sin(time), 1.0);\n}\n" } },
   sql: { name: "SQL", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
 };
