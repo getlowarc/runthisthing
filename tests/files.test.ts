@@ -126,15 +126,26 @@ test(".pjs programs: endless loops and imports", () => {
   assert.deepEqual([add("size(400, 400, P3D);").is3D, add("// size(1, 1, P3D)\nsize(400, 400);").is3D], [true, false]);
 });
 
-test("shaders: mistakes point at the right line", () => {
-  const { fullGlsl, glslErrors } = runInThisContext("(() => {" + readFileSync("sandbox/glsl.js", "utf8") + ";return { fullGlsl, glslErrors }})()");
-  const code = fullGlsl("#version 300 es\nvoid main() {\n  oops\n}"), line = code.split("\n").indexOf("  oops") + 1;
-  assert.equal(code.match(/#version/g).length, 1);
-  assert.deepEqual(glslErrors(`ERROR: 0:${line}: 'oops' : undeclared identifier\nERROR: 0:${line + 1}: '' : syntax error\n\0`), [{ line: 3, message: "oops: undeclared identifier" }, { line: 4, message: "syntax error" }]);
-  assert.deepEqual(glslErrors("ERROR: -1:-1: '' : Missing main()\nERROR: Function f() is undefined"), [{ message: "Missing main()" }, { message: "Function f() is undefined" }]);
-  const loops = (text: string) => fullGlsl(text).slice(fullGlsl("").length);
+test("shaders: files, loops and mistakes", () => {
+  const { gatherGlsl, glslErrors } = runInThisContext("(() => {" + readFileSync("sandbox/glsl.js", "utf8") + ";return { gatherGlsl, glslErrors }})()");
+  const gather = (files: Record<string, string>) => gatherGlsl("main.glsl", Object.entries(files));
+  const loops = (text: string) => gather({ "main.glsl": text }).order[0].code.split("#line 1 0\n")[1];
+  assert.equal(loops("#version 300 es\nvoid main() {}"), "\nvoid main() {}");
   assert.equal(loops("while (a(1) > 0) {}\nfor (;;) {}\nfor (float t = 0.0; t < f(2); t += h) {}\ndo {} while (x);"), "while (_more() && (a(1) > 0)) {}\nfor (;_more();) {}\nfor (float t = 0.0;_more() && ( t < f(2)); t += h) {}\ndo {} while (_more() && (x));");
   assert.equal(loops("while (x // it's )\n) {}"), "while (_more() && (x \n)) {}");
   for (const same of ["for (int i = 0; i < 9; i++) {}", "for (int i = 1; i <= STEPS; ++i) {}", "// while (x) y", "while (x"]) assert.equal(loops(same), same);
-  assert.deepEqual(glslErrors("Too many things\0"), [{ message: "Too many things" }]);
+
+  // files that get read go first, even in a circle, and each file only gets included once
+  const { order, problems } = gather({ "main.glsl": "uniform sampler2D a, b;\n#include \"lib/one.glsl\"\nend", "a.glsl": "uniform sampler2D a;", "b.glsl": "uniform highp sampler2D main;", "lib/one.glsl": "#include \"two.glsl\"\none", "lib/two.glsl": "#include \"../lib/one.glsl\"\ntwo" });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(order.map((p: any) => p.path), ["a.glsl", "b.glsl", "main.glsl"]);
+  assert.deepEqual([...order[2].reads], [["a", "a.glsl"], ["b", "b.glsl"]]);
+  assert.equal(order[2].code.slice(order[2].code.indexOf("#line")), "#line 1 0\nuniform sampler2D a, b;\n#line 1 3\n#line 1 4\n\ntwo\n#line 2 3\none\n#line 3 0\nend");
+  assert.deepEqual(gather({ "main.glsl": "// uniform sampler2D no;\n/* #include \"no\" */\nuniform sampler2D gone;\n#include \"x.glsl\"\n#include <y>" }).problems, [
+    { file: "main.glsl", line: 3, message: "There's no gone.glsl to read." }, { file: "main.glsl", line: 4, message: "There's no x.glsl to include." }, { file: "main.glsl", line: 5, message: "Write it like #include \"noise.glsl\"." }]);
+
+  const list = [["main.glsl"], ["b.glsl"]];
+  assert.deepEqual(glslErrors("ERROR: 1:3: 'oops' : undeclared identifier\nERROR: 0:4: '' : syntax error\n\0", list), [{ file: "b.glsl", line: 3, message: "oops: undeclared identifier" }, { file: "main.glsl", line: 4, message: "syntax error" }]);
+  assert.deepEqual(glslErrors("ERROR: -1:-1: '' : Missing main()\nERROR: Function f() is undefined", list), [{ message: "Missing main()" }, { message: "Function f() is undefined" }]);
+  assert.deepEqual(glslErrors("Too many things\0", list), [{ message: "Too many things" }]);
 });
