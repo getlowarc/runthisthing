@@ -74,9 +74,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   useEffect(() => {
     const r = runner.current;
     load();
-    if (!r?.running || look || !settings.rerun) return;
-    const timer = setTimeout(() => r.running && r.run(false), 1000);
-    return () => clearTimeout(timer);
+    if (r?.running && !look && settings.rerun) r.runSoon();
   }, [files]);
 
   useEffect(() => saved?.onFiles?.(files.keys()), [files]);
