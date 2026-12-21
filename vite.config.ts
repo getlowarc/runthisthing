@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
 // /learn opens learn.html and / opens index.html, same as the live site. The ones with made-up data come from tests/
@@ -57,10 +58,22 @@ const licenses: Plugin = {
   } },
 };
 
+// Cloudflare doesn't switch to an update everywhere at once, so for a minute a page can ask a place that has the other version for its files.
+// Every version's files go in R2 before it's live, and the server looks there when one is missing. If this doesn't work, the update stops
+const keep: Plugin = {
+  name: "keep",
+  writeBundle() {
+    if (process.env.WORKERS_CI_BRANCH !== "main") return;
+    const list = "node_modules/.keep.json";
+    writeFileSync(list, JSON.stringify(readdirSync("dist/assets").map(name => ({ key: "assets/" + name, file: "dist/assets/" + name }))));
+    execSync(`npx wrangler r2 bulk put runthisthing --remote --filename ${list}`, { stdio: "inherit" });
+  },
+};
+
 export default defineConfig(({ command }) => command === "build" ? {
   root: "pages",
   publicDir: "../public",
-  plugins: [react(), early, licenses],
+  plugins: [react(), early, licenses, keep],
   build: { outDir: "../dist", emptyOutDir: true, cssTarget: false, // otherwise it rewrites light-dark(), and the code colors go away
     rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
 } : {

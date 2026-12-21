@@ -78,6 +78,12 @@ app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
 app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), progress(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
+// files from another version of the site, see keep in vite.config.ts
+app.get("/assets/:name", async (req, res, next) => {
+  const file = await env.FILES.get("assets/" + req.params.name);
+  if (!file) return next();
+  res.type(req.params.name).set("Cache-Control", "public, max-age=31536000, immutable").send(Buffer.from(await file.arrayBuffer()));
+});
 app.use(pages(env.DB, env.SITE!, path => env.ASSETS.fetch(new URL(path, env.SITE))));
 app.use(async (_req, res) => { res.status(404).type("html").send(await (await env.ASSETS.fetch(new URL("/404", env.SITE))).text()); });
 
