@@ -37,6 +37,15 @@ The background goes first so it covers up the last frame.
 
 "repeat" does everything at once, before anything shows up. To do something a bit at a time, use "every frame".
 
+## Lists
+
+A list holds a lot of things under one name, in order. The first one is item 1. Click Lists, then "Make a list".
+
+- "add" puts something on the end, and "remove" takes one out. The ones after it move up.
+- "for each" does something with every item, one after another.
+
+To make 20 dots, add 20 random numbers to a list when it starts. Then use "for each" under "every frame" to draw one at each number.
+
 ## Functions
 
 A function is a block you make yourself. Put blocks inside it once, then use it as many times as you want. Click the gear on it to give it inputs.

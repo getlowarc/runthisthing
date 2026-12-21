@@ -10,10 +10,10 @@ test("blocks turn into PJS", () => {
   const { Blockly, javascript } = all;
   Blockly.utils.xml.injectDependencies(new (createRequire(import.meta.url)("jsdom").JSDOM)().window); // functions want a document
   const { toCode } = all.setUpBlocks(Blockly, javascript.javascriptGenerator, javascript.Order);
-  const make = (file: object) => {
+  const make = (file: object, run?: boolean) => {
     const workspace = new Blockly.Workspace();
     Blockly.serialization.workspaces.load(file, workspace);
-    return toCode(workspace);
+    return toCode(workspace, run);
   };
   const code = (...blocks: object[]) => make({ blocks: { blocks } }).code;
   const n = (NUM: number) => ({ block: { type: "number", fields: { NUM } } }), fill = { type: "draw_fill", fields: { COLOR: "#ff0080" } };
@@ -26,6 +26,7 @@ test("blocks turn into PJS", () => {
   assert.equal(code({ type: "when_click", next: { block: { type: "draw_text", inputs: { TEXT: { block: { type: "words", fields: { TEXT: 'a "b"\n' } } } } } } }).split("\n")[2], '    text("a \\"b\\"\\n", 0, 0);');
 
   const is = (type: string, fields = {}, inputs = {}) => ({ block: { type, fields, inputs } }), down = (KEY: string) => is("key_down", { KEY }), go = (next: object) => code({ type: "when_start", next });
+  const get = (id: string) => is("variables_get", { VAR: { id } });
   const print = (TEXT: object) => is("print", {}, { TEXT });
   assert.equal(go(is("if", {}, { IF: is("not", {}, { A: is("and_or", { OP: "&&" }, { A: is("mouse_down"), B: is("compare", { OP: "<=" }, { A: is("mouse_x"), B: n(5) }) }) }), DO: print(is("mouse_y")) })), "if (!(mouseIsPressed && mouseX <= 5)) {\n    println(mouseY);\n}\n");
   assert.equal(go(is("if_else", {}, { DO: print(n(1)) })), "if (false) {\n    println(1);\n} else {\n}\n");
@@ -34,12 +35,22 @@ test("blocks turn into PJS", () => {
   const w = (TEXT: string) => is("words", { TEXT }), join = (A: object, B: object) => is("join", {}, { A, B });
   assert.equal(go(print(join(w("Score: "), math("+", n(1), n(2))))), 'println("Score: " + (1 + 2));\n');
   assert.equal(go(print(join(n(1), join(n(2), n(3))))), 'println(1 + ("" + 2 + 3));\n');
+  // lists count from 1, and code counts from 0
+  const dots = { LIST: { id: "d" } }, item = (AT: object) => is("list_get", dots, { AT });
+  const withList = (next: object, run?: boolean) => make({ variables: [{ name: "dots", id: "d", type: "list" }, { name: "dot", id: "o" }], blocks: { blocks: [{ type: "when_start", next }] } }, run).code;
+  assert.equal(withList(is("list_set", dots, { TO: { block: { type: "lists_create_with", extraState: { itemCount: 2 }, inputs: { ADD0: n(5), ADD1: w("a") } } } })), 'let dots = [];\n\ndots = [5, "a"];\n');
+  assert.equal(withList(is("list_change", dots, { AT: is("list_length", dots), TO: item(n(1)) })), "let dots = [];\n\ndots[dots.length - 1] = dots[0];\n");
+  assert.equal(withList(is("list_remove", dots, { AT: math("-", n(5), n(2)) })), "let dots = [];\n\ndots.splice(5 - 2 - 1, 1);\n");
+  assert.match(withList(print(item(n(3))), true), /println\(dots\[\$at\(3, dots, ".+"\)\]\);/);
+  assert.equal(withList(is("list_each", { ...dots, VAR: { id: "o" } }, { DO: is("list_add", dots, { ITEM: get("o") }) })), "let dot = 0;\nlet dots = [];\n\nfor (dot of dots.slice()) {\n    dots.push(dot);\n}\n");
+  assert.equal(all.$at(2, [7, 8]), 1);
+  for (const bad of [0, 3, 1.5, -1]) assert.throws(() => all.$at(bad, [7, 8], "x"), { block: "x" });
   // held keys work next to a key event
   assert.equal(code({ type: "when_frame", next: is("if", {}, { IF: down("LEFT") }) }, { type: "when_key", fields: { KEY: "" }, next: print(n(1)) }),
     "let keys = {};\n\ndraw = function() {\n    if (keys[LEFT]) {\n    }\n};\n\nkeyPressed = function() {\n    keys[keyCode] = true;\n    println(1);\n};\n\nkeyReleased = function() {\n    keys[keyCode] = false;\n};\n");
 
   // names our code uses get changed, and a function's inputs are its own
-  const get = (id: string) => is("variables_get", { VAR: { id } }), params = [{ name: "size", id: "s" }];
+  const params = [{ name: "size", id: "s" }];
   const { code: text, blocks } = make({
     variables: [{ name: "fill", id: "f" }, { name: "width", id: "w" }, { name: "size", id: "s" }],
     blocks: { blocks: [

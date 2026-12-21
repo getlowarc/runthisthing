@@ -14,7 +14,7 @@ import { createRoot } from "react-dom/client";
 import "../../../sandbox/blocks.js";
 import * as icons from "../icons.ts";
 import { askName } from "../program/manage.ts";
-import { sure } from "../program/parts.ts";
+import { ask, sure } from "../program/parts.ts";
 import "./blocks.css";
 import { languageFor, loadLanguage } from "./Editor.tsx";
 
@@ -30,12 +30,27 @@ Blockly.Scrollbar.scrollbarThickness = 10;
 const words = Object.fromEntries(Object.entries(en).filter(e => typeof e[1] === "string")) as Record<string, string>;
 for (const name in words) if (/_(TOOLTIP|HELPURL)$/.test(name)) words[name] = "";
 Blockly.setLocale({
-  ...words, NEW_VARIABLE_TITLE: "Name your variable", VARIABLES_DEFAULT_NAME: "score",
+  ...words, VARIABLES_DEFAULT_NAME: "score",
+  LISTS_CREATE_EMPTY_TITLE: "empty list", LISTS_CREATE_WITH_INPUT_WITH: "list of",
+  RENAME_VARIABLE: "Rename '%1'", DELETE_VARIABLE: "Delete '%1'", DELETE_VARIABLE_CONFIRMATION: "Delete '%2' and the %1 blocks that use it?",
+  VARIABLE_ALREADY_EXISTS: "You already have one called '%1'.", VARIABLE_ALREADY_EXISTS_FOR_ANOTHER_TYPE: "You already have one called '%1'.",
   ...Object.fromEntries(["DEFNORETURN", "DEFRETURN"].flatMap(x => [[`PROCEDURES_${x}_TITLE`, "function"], [`PROCEDURES_${x}_PROCEDURE`, "my function"]])),
 });
 Blockly.dialog.setPrompt(async (label, start, done) => done(await askName(label.replace(/:$/, ""), start) ?? null));
 Blockly.dialog.setConfirm(async (question, done) => done(!!await sure(question, "Delete")));
+Blockly.dialog.setAlert(async (text, done) => { await ask(`<p class="ask-name"></p><button class="btn btn-main" value="yes"><span>OK</span></button>`, box => box.querySelector("p")!.textContent = text); done?.(); });
 Blockly.ContextMenuRegistry.registry.unregister("blockInline");
+Blockly.config.snapRadius = Blockly.config.connectingSnapRadius = 48; // it's 28 on its own, which is easy to miss
+// new items in a list start as 0 instead of a hole, and undoing the gear puts every number back where it was
+const listBlock = Blockly.Blocks.lists_create_with, { compose, saveExtraState, loadExtraState } = listBlock;
+const fill = (block: Blockly.Block, numbers?: object[]) => block.inputList.filter(i => i.connection).forEach(({ connection }, i) => {
+  if (numbers || !connection!.targetBlock()) connection!.setShadowState(numbers?.[i] as never ?? { type: "number", fields: { NUM: 0 } });
+});
+Object.assign(listBlock, {
+  compose(this: Blockly.Block, gear: Blockly.Block) { compose.call(this, gear); fill(this); },
+  saveExtraState(this: Blockly.Block) { return { ...saveExtraState.call(this), numbers: this.inputList.filter(i => i.connection).map(i => i.connection!.getShadowState(true)) }; },
+  loadExtraState(this: Blockly.Block, state: { numbers?: object[] }) { loadExtraState.call(this, state); if (state.numbers) fill(this, state.numbers); },
+});
 const { Color, toCode: codeOf } = setUpBlocks(Blockly, javascriptGenerator, Order);
 
 Color.open = field => {
@@ -55,6 +70,7 @@ const groups: Record<string, [name: string, color: string, icon: string]> = {
   math: ["Math", "#8a3fa8", icons.math],
   words: ["Words", "#5f6600", icons.quote],
   variables: ["Variables", "#a8326b", icons.variable],
+  lists: ["Lists", "#2b4a80", icons.list],
   functions: ["Functions", "#4b4bc4", icons.func],
   console: ["Console", "#4a5560", icons.terminal],
 };
@@ -74,7 +90,7 @@ const theme = Blockly.Theme.defineTheme("rtt", {
   name: "rtt",
   base: Blockly.Themes.Classic,
   startHats: false,
-  blockStyles: Object.fromEntries([...Object.entries(groups), ["variable_blocks", groups.variables!] as const, ["math_blocks", groups.variables!] as const, ["procedure_blocks", groups.functions!] as const]
+  blockStyles: Object.fromEntries([...Object.entries(groups), ["variable_blocks", groups.variables!] as const, ["math_blocks", groups.variables!] as const, ["procedure_blocks", groups.functions!] as const, ["list_blocks", groups.lists!] as const]
     .map(([id, [, colourPrimary]]) => [id, { colourPrimary, hat: id === "events" ? "cap" : "" }])),
   categoryStyles: Object.fromEntries(Object.entries(groups).map(([id, [, colour]]) => [id, { colour }])),
   fontStyle: { family: "system-ui, sans-serif", weight: "500", size: 11 },
@@ -109,11 +125,21 @@ const blocks: Record<string, ReturnType<typeof block>[]> = {
 // these two change with what you've made
 const made: Record<string, (workspace: Blockly.WorkspaceSvg) => object[]> = {
   variables: workspace => {
-    const all = workspace.getVariableMap().getAllVariables().map(v => ({ fields: { VAR: { id: v.getId() } } })), newest = all.at(-1);
+    const all = workspace.getVariableMap().getVariablesOfType("").map(v => ({ fields: { VAR: { id: v.getId() } } })), newest = all.at(-1);
     return [
       { kind: "button", text: "Make a variable", callbackkey: "variable" },
       ...newest ? [block("variables_set", { VALUE: 0 }, {}, newest), block("variables_set", {}, { VALUE: "Hello!" }, newest), block("math_change", { DELTA: 1 }, {}, newest)] : [],
       ...all.map(v => block("variables_get", {}, {}, v)),
+    ];
+  },
+  lists: workspace => {
+    const newest = workspace.getVariableMap().getVariablesOfType("list").at(-1), more = { fields: { LIST: { id: newest?.getId() } } };
+    const button = { kind: "button", text: "Make a list", callbackkey: "list" };
+    if (!newest) return [button];
+    const set = (count: number) => ({ ...block("list_set", {}, {}, more), inputs: { TO: { block: { ...block("lists_create_with", Object.fromEntries(Array.from({ length: count }, (_, i) => ["ADD" + i, i + 1])), {}, { extraState: { itemCount: count }, inline: true }) } } } });
+    return [
+      button, set(3), set(0), block("list_add", { ITEM: 1 }, {}, more), block("list_get", { AT: 1 }, {}, more), block("list_change", { AT: 1, TO: 0 }, {}, more),
+      block("list_remove", { AT: 1 }, {}, more), block("list_length", {}, {}, more), block("list_each", {}, {}, more),
     ];
   },
   functions: workspace => [
@@ -164,10 +190,13 @@ export default function Blocks({ text, wrong, onChange, onRun }: Props) {
     });
     space.current = workspace;
     for (const id in made) workspace.registerToolboxCategoryCallback(id, made[id] as never);
-    workspace.registerButtonCallback("variable", () => Blockly.Variables.createVariableButtonHandler(workspace, name => {
-      const list = (workspace.getToolbox() as Blockly.Toolbox).getToolboxItemById("variables") as Group;
-      if (name) setTimeout(() => Blockly.getFocusManager().focusNode(list)); // the popup closed it
-    }));
+    for (const [button, group, type] of [["variable", "variables", ""], ["list", "lists", "list"]] as const)
+      workspace.registerButtonCallback(button, () => {
+        Blockly.Msg.NEW_VARIABLE_TITLE = "Name your " + button;
+        Blockly.Variables.createVariableButtonHandler(workspace, name => {
+          if (name) setTimeout(() => Blockly.getFocusManager().focusNode((workspace.getToolbox() as Blockly.Toolbox).getToolboxItemById(group) as Group)); // the popup closed it
+        }, type);
+      });
     const write = () => JSON.stringify(Blockly.serialization.workspaces.save(workspace), null, 1);
     try { Blockly.serialization.workspaces.load(start, workspace, { recordUndo: false }); } catch { workspace.dispose(); return setBad(true); } // nothing gets saved over it
     let was = write();
