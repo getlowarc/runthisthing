@@ -94,6 +94,6 @@ export default async (swap: Swap) => {
   if (broke) $("posts").textContent = broke;
   else openNews($("posts"), {
     user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.map(p => [p.by, p.bond!])), follow: saveFollow,
-    programs: [], start: posts, plain: true, saves: true,
+    programs: (me.programs ?? []).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, plain: true, saves: true,
   });
 };

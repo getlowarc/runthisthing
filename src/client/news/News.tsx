@@ -12,7 +12,7 @@ import * as icons from "../icons.ts";
 import { Menu, type Item as MenuItem } from "../Menu.tsx";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
-import { PostForm } from "./PostForm.tsx";
+import { PickProgram, PostForm } from "./PostForm.tsx";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
 
@@ -86,7 +86,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     const before = all.find(p => p.id === id)!;
     set(id, to);
     if (before.hidden === "reported") return ""; // showing it again doesn't take back the report
-    const { error } = await save("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : "hidden" in to ? { hidden: !!to.hidden } : to, "PATCH");
+    const { error } = await save("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : "hidden" in to ? { hidden: !!to.hidden } : "text" in to ? { text: to.text, program: to.program?.id ?? null } : to, "PATCH");
     if (error) set(id, Object.fromEntries(Object.keys(to).map(k => [k, before[k as keyof Post]])));
     return error;
   };
@@ -126,7 +126,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
 
       {all.slice(0, max).map(p => p.did
         ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
-        : <One key={p.id} post={p} hash={hash} user={user} nick={nick} img={img} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={async b => {
+        : <One key={p.id} post={p} hash={hash} user={user} nick={nick} img={img} programs={programs} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={async b => {
             const before = bonds[p.by] ?? strangers;
             setBonds(all => ({ ...all, [p.by]: b }));
             const error = await follow?.(p.by, b);
@@ -190,6 +190,7 @@ type OneProps = {
   user?: string;
   nick?: string;
   img?: string;
+  programs: CardInfo[];
   saves?: boolean;
   bond: Bond;
   change: (to: Partial<Post>) => Promise<string>;
@@ -197,12 +198,13 @@ type OneProps = {
   ask: (what: "delete" | "report") => void;
 };
 
-function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBond, ask }: OneProps) {
+function One({ post: p, hash, user, nick, img, programs, saves, bond, change: send, setBond, ask }: OneProps) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(p.count ?? p.comments?.filter(c => !c.deleted).length);
   const [comments, setComments] = useState(p.comments);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const opened = useRef(open); // comments load the first time, then stay so nothing you wrote is lost
   opened.current ||= open;
@@ -252,11 +254,14 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
   if (user) {
     if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute post" : "Mute post", () => change({ muted: !p.muted })]);
-    if (mine) items.push(["Edit", () => setEditing(true)], ["Delete", () => ask("delete")]);
+    if (mine) items.push(["Edit", () => { setPicked(p.program?.url ?? ""); setEditing(true); }], ["Delete", () => ask("delete")]);
     else items.push(["Hide", () => change({ hidden: "hid" })]);
   }
   if (!mine && p.from !== "site") items.push(["Report", () => ask("report")]);
 
+  // the one it has now might not be yours anymore
+  const choices = p.program && !programs.some(o => o.url === p.program!.url) ? [p.program, ...programs] : programs;
+  const program = editing ? choices.find(o => o.url === picked) : p.program;
   const known = p.from || mine || !user ? "" : status(bond);
   return (
     <article ref={box} id={"post-" + p.id} className={"comment post" + (target ? " is-target" : "")} aria-label={"Post by " + shown}>
@@ -274,10 +279,11 @@ function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBon
           {p.from && <span className="badge">official</span>}
           <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
         </div>
-        {p.program && <Thumb {...p.program} />}
+        {editing && choices.length > 0 && <div className="post-picks"><PickProgram programs={choices} url={picked} onPick={setPicked} /></div>}
+        {program && <Thumb {...program} />}
         {editing
           ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={() => setEditing(false)} onSend={async text => {
-              const problem = text === p.text ? "" : await change({ text, edited: new Date() });
+              const problem = text === p.text && program?.url === p.program?.url ? "" : await change({ text, program, edited: new Date() });
               if (!problem) setEditing(false);
               return problem;
             }} />

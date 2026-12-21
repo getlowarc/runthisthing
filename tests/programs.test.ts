@@ -295,6 +295,36 @@ test("badges on comments", async () => {
   close();
 });
 
+test("pins, and changing the program on a post", async () => {
+  const { call, db, close } = await start();
+  const made = async (name: string, who = "a") => { db.exec("UPDATE programs SET created = 0, updated = 0; UPDATE developers SET updated = 0"); return (await call("POST", "/", who, { name, files: { "index.html": name } })).data.id as string; };
+  const one = await made("pin one"), two = await made("pin two"), theirs = await made("not yours", "c");
+  const pinned = async () => (await call("GET", "/people/orbitkid")).data.programs.filter((p: any) => p.pinned).map((p: any) => p.id);
+  assert.deepEqual(await pinned(), []);
+  assert.equal((await call("PUT", `/${one}/pin`, "a")).status, 200);
+  for (const who of ["c", ""]) for (const way of ["PUT", "DELETE"]) assert.equal((await call(way, `/${one}/pin`, who)).status, 403);
+  assert.deepEqual(await pinned(), [one]);
+  assert.equal((await call("DELETE", `/${one}/pin`, "a")).status, 200);
+  assert.deepEqual(await pinned(), []);
+
+  const { id } = (await call("POST", "/posts", "a", { text: "look", program: one })).data;
+  const change = async (body: object, who = "a") => (await call("PATCH", "/posts/" + id, who, { text: "look", ...body })).status;
+  const program = async () => (await call("GET", "/posts?by=orbitkid", "a")).data.find((p: any) => p.id === id).program;
+  assert.equal(await change({}), 200);
+  assert.equal(await program(), one);
+  assert.equal(await change({ program: two }), 200);
+  assert.equal(await program(), two);
+  assert.equal(await change({ program: theirs }), 403);
+  assert.equal(await change({ program: null }, "c"), 403);
+  assert.equal(await change({ program: 5 }), 400);
+  db.exec(`DELETE FROM developers WHERE program = '${two}'`);
+  assert.equal(await change({ text: "still there", program: two }), 200);
+  assert.equal(await program(), two);
+  assert.equal(await change({ program: null }), 200);
+  assert.equal(await program(), null);
+  close();
+});
+
 test("someone's posts and comments", async () => {
   const { call, db, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: "x", files })).data;

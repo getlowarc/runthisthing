@@ -18,9 +18,10 @@ export default async (swap: Swap) => {
   openProfile($("profile"), {
     user: me.name, nick: me.nick, img: me.img,
     who: { ...data.who, joined: new Date(data.who.joined) },
-    programs: data.programs.map((p: any) => ({ ...p, url: "/program/" + p.id, at: new Date(p.updated), fork: !!p.isFork })),
+    programs: data.programs.map((p: any) => ({ ...p, url: "/program/" + p.id, at: new Date(p.updated), fork: !!p.isFork, pinned: !!p.pinned })),
     people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow, blocked: data.blocked, block: on => saveBlock(data.who.name, on),
     reported: data.reported, report: (reason, details) => saveReport(data.who.name, reason, details),
+    pin: async (id, on) => (await api(`/programs/${id}/pin`, {}, on ? "PUT" : "DELETE")).error,
     save: async ({ nick, bio, img = "", banner = "" }) => {
       const programOf = (url: string) => url.split("/")[3] ?? "";
       const { error } = await api("/me", { nick, bio, picture: programOf(img), banner: programOf(banner) }, "PUT");

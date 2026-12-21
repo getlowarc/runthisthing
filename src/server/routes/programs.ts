@@ -1,7 +1,7 @@
 // Making, opening, saving and forking programs, suggesting changes to them, and who their developers are
 import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
-import { json, Router, type Request } from "express";
+import { json, Router, type Request, type Response } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { report } from "../things.ts";
@@ -147,6 +147,15 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     await db.prepare("DELETE FROM likes WHERE program = ? AND person = ?").bind(req.params.id, await userId(req) ?? "").run();
     res.json({});
   });
+
+  // goes first on your profile
+  const pin = (pinned: number) => async (req: Request, res: Response) => {
+    const { meta } = await db.prepare("UPDATE developers SET pinned = ? WHERE program = ? AND person = ?").bind(pinned, String(req.params.id), await userId(req) ?? "").run();
+    if (!meta.changes) return void res.status(403).json({ error: "You can only pin programs you're a developer on." });
+    res.json({});
+  };
+  router.put("/:id/pin", pin(1));
+  router.delete("/:id/pin", pin(0));
 
   router.post("/:id/report", async (req, res) => {
     await report(db, res, "program", req.params.id, await userId(req), req.body);

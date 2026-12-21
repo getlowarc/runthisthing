@@ -203,6 +203,13 @@ svg:has(> use), .icon-tabler {
 .card-name::after { content: ""; position: absolute; inset: 0; }
 
 .card-by { position: relative; z-index: 1; width: fit-content; max-width: 100%; color: var(--quiet); }
+.card-who { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.card-pin { position: relative; z-index: 1; display: grid; flex: none; place-items: center; width: 28px; height: 28px; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--quiet); font: inherit; }
+button.card-pin { cursor: pointer; }
+button.card-pin:hover { background: var(--press); }
+button.card-pin:focus-visible { outline: 2px solid var(--select); }
+.card-pin svg { width: 18px; height: 18px; }
+.card-pin:not([aria-pressed="false"]) svg { fill: currentColor; }
 .card-by:hover { text-decoration: underline; }
 .card-by:focus-visible { outline: 2px solid var(--select); }
 

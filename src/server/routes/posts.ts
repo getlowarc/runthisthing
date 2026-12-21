@@ -50,10 +50,10 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     res.status(201).json(made);
   });
 
-  // changes one thing at a time
+  // changes one thing at a time, but text can bring a new program
   router.patch("/:id", async (req, res) => {
-    const { text, vote, muted, hidden } = req.body ?? {}, person = await userId(req) ?? "";
-    const run = async (sql: string, ...more: (string | number)[]) => (await db.prepare(sql).bind(req.params.id, person, ...more).run()).meta.changes > 0;
+    const { text, program, vote, muted, hidden } = req.body ?? {}, person = await userId(req) ?? "";
+    const run = async (sql: string, ...more: (string | number | null)[]) => (await db.prepare(sql).bind(req.params.id, person, ...more).run()).meta.changes > 0;
     const real = "FROM posts w JOIN people o ON o.id = ?2 WHERE w.id = ?1";
     const put = async (table: "muted_posts" | "hidden_posts", on: boolean) => on
       ? run(`INSERT INTO ${table} (person, post) SELECT o.id, w.id ${real} ON CONFLICT DO UPDATE SET post = excluded.post`)
@@ -62,7 +62,10 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     let done: boolean;
     if (text !== undefined) {
       if (!textFrom(text)) return void res.status(400).json({ error: badText("Posts") });
-      done = await run("UPDATE posts SET text = ?3, edited = ?4 WHERE id = ?1 AND author = ?2", textFrom(text), Date.now());
+      if (program !== undefined && program !== null && typeof program !== "string") return void res.status(400).json({ error: "That request doesn't look right." });
+      // null takes the program off. One that's already on it can stay, even if you aren't a developer on it anymore
+      done = await run(`UPDATE posts SET text = ?3, edited = ?4, program = iif(?5, ?6, program) WHERE id = ?1 AND author = ?2
+        AND (?6 IS NULL OR ?6 = program OR EXISTS (SELECT 1 FROM developers WHERE program = ?6 AND person = ?2))`, textFrom(text)!, Date.now(), +(program !== undefined), program ?? null);
     } else if (flag(muted)) done = await put("muted_posts", muted);
     else if (flag(hidden)) done = await put("hidden_posts", hidden);
     else if (vote === 1 || vote === -1) {
