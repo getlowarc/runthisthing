@@ -44,6 +44,8 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     event("when_frame", "every frame"),
     event("when_key", "when %1 is pressed", key),
     event("when_click", "when clicked"),
+    event("when_key_up", "when %1 is let go", key),
+    event("when_mouse_up", "when the mouse is let go"),
 
     draw("draw_background", "background %1", color("#ffffff")),
     draw("draw_rect", "rectangle x %1 y %2 width %3 height %4", ...["X", "Y", "W", "H"].map(number)),
@@ -54,6 +56,12 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     draw("draw_fill", "fill %1", color("#0078ff")),
     draw("draw_outline", "outline %1 thickness %2", color("#000000"), number("SIZE")),
     draw("draw_no_outline", "no outline"),
+    draw("draw_round_rect", "rounded rectangle x %1 y %2 width %3 height %4 corners %5", ...["X", "Y", "W", "H", "R"].map(number)),
+    draw("draw_arc", "arc x %1 y %2 width %3 height %4 from %5 to %6", ...["X", "Y", "W", "H", "A", "B"].map(number)),
+    draw("draw_see_through", "%1 %2 opacity %3", { type: "field_dropdown", name: "DO", options: [["fill", "fill"], ["outline", "stroke"]] }, color("#0078ff"), number("OPACITY")),
+    draw("draw_numbers", "%1 red %2 green %3 blue %4", { type: "field_dropdown", name: "DO", options: [["fill", "fill"], ["outline", "stroke"], ["background", "background"]] }, ...["R", "G", "B"].map(number)),
+    draw("draw_align", "align text %1", { type: "field_dropdown", name: "TO", options: [["center", "CENTER"], ["left", "LEFT"], ["right", "RIGHT"]] }),
+    draw("draw_at", "move to x %1 y %2 turn %3 size %4 % %5 %6", ...["X", "Y", "TURN", "SIZE"].map(number), { type: "input_dummy" }, inside()),
 
     control("if", "if %1 %2", yes("IF"), inside()),
     control("if_else", "if %1 %2 else %3", yes("IF"), inside(), inside("ELSE")),
@@ -66,6 +74,9 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     input("mouse_y", "mouse y", "Number"),
     input("mouse_down", "mouse is down", "Boolean"),
     input("key_down", "%1 is down", "Boolean", key),
+    input("mouse_moved", "mouse moved %1", "Number", { type: "field_dropdown", name: "WAY", options: [["x", "X"], ["y", "Y"]] }),
+    input("timer", "timer", "Number"),
+    { ...draw("timer_reset", "reset timer"), style: "input" },
 
     lists("list_set", "set %1 to %2", list, { ...any("TO"), check: "Array" }),
     lists("list_add", "add %1 to %2", any("ITEM"), list),
@@ -79,6 +90,9 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
 
     { type: "words", message0: "%1", args0: [{ type: "field_input", name: "TEXT", text: "" }], output: "String", style: "words" },
     { type: "join", message0: "join %1 %2", args0: ["A", "B"].map(name => ({ type: "input_value", name })), inputsInline: true, output: "String", style: "words" },
+    { ...math("words_length", "length of %1", any("TEXT")), style: "words" },
+    { ...math("words_letter", "letter %1 of %2", number("AT"), any("TEXT")), output: "String", style: "words" },
+    { ...math("words_contain", "%1 contains %2", any("TEXT"), any("PART")), output: "Boolean", style: "words" },
     math("number", "%1", { type: "field_number", name: "NUM", value: 0 }),
     math("math", "%1 %2 %3", number("A"), { type: "field_dropdown", name: "OP", options: [["+", "+"], ["-", "-"], ["×", "*"], ["÷", "/"]] }, number("B")),
     math("math_do", "%1 %2", { type: "field_dropdown", name: "DO", options: [["round", "round"], ["round down", "floor"], ["round up", "ceil"], ["square root of", "sqrt"], ["absolute value of", "abs"], ["sin", "sin"], ["cos", "cos"]] }, number("A")),
@@ -92,7 +106,7 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
   ]);
   // making variables, functions and new lists comes with Blockly. These are the names our own code uses
   js.INDENT = "    ";
-  js.addReservedWords("background,rect,ellipse,triangle,line,textSize,text,fill,stroke,strokeWeight,noStroke,round,floor,ceil,sqrt,abs,sin,cos,constrain,dist,random,println,mouseX,mouseY,mouseIsPressed,keyIsPressed,keyCode,keys,UP,DOWN,LEFT,RIGHT,ENTER,draw,keyPressed,keyReleased,mouseClicked,i");
+  js.addReservedWords("background,rect,ellipse,triangle,line,textSize,text,fill,stroke,strokeWeight,noStroke,round,floor,ceil,sqrt,abs,sin,cos,constrain,dist,random,println,mouseX,mouseY,mouseIsPressed,keyIsPressed,keyCode,keys,UP,DOWN,LEFT,RIGHT,ENTER,draw,keyPressed,keyReleased,mouseClicked,mouseReleased,arc,textAlign,CENTER,translate,rotate,scale,pushMatrix,popMatrix,pmouseX,pmouseY,millis,timerStart,String,i");
 
   const value = (block, name) => js.valueToCode(block, name, Order.NONE) || "0";
   const call = (name, ...inputs) => block => `${name}(${inputs.map(i => value(block, i)).join(", ")});\n`;
@@ -106,6 +120,10 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     const n = js.valueToCode(block, "AT", Order.BITWISE_SHIFT) || "0";
     return /^\d+$/.test(n) ? `${n - 1}` : n + " - 1";
   };
+  /** a / by, or worked out already when it's only a number */
+  const part = (block, name, by) => { const n = js.valueToCode(block, name, Order.DIVISION) || "0"; return isNaN(n) ? `${n} / ${by}` : String(+(n / by).toFixed(2)); };
+  // a number can go where the words do
+  const wordsOf = (block, name) => { const text = js.valueToCode(block, name, Order.NONE) || '""'; return text[0] === '"' && block.getInputTargetBlock(name)?.type !== "join" ? text : `String(${text})`; };
   const test = (block, name = "IF", order = Order.NONE) => js.valueToCode(block, name, order) || "false";
   const both = (block, order, empty) => [`${js.valueToCode(block, "A", order) || empty} ${block.getFieldValue("OP")} ${js.valueToCode(block, "B", order) || empty}`, order];
   const orders = { "+": Order.ADDITION, "-": Order.SUBTRACTION, "*": Order.MULTIPLICATION, "/": Order.DIVISION };
@@ -119,6 +137,21 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     draw_fill: block => `fill(${rgb(block)});\n`,
     draw_outline: block => `stroke(${rgb(block)});\nstrokeWeight(${value(block, "SIZE")});\n`,
     draw_no_outline: () => "noStroke();\n",
+    draw_round_rect: call("rect", "X", "Y", "W", "H", "R"),
+    draw_arc: call("arc", "X", "Y", "W", "H", "A", "B"),
+    draw_see_through: block => `${block.getFieldValue("DO")}(${rgb(block)}, ${part(block, "OPACITY", 100 / 255)});\n`,
+    draw_numbers: block => call(block.getFieldValue("DO"), "R", "G", "B")(block),
+    draw_align: block => `textAlign(${block.getFieldValue("TO")});\n`,
+    draw_at: block => {
+      const turn = value(block, "TURN"), size = part(block, "SIZE", 100);
+      return `pushMatrix();\ntranslate(${value(block, "X")}, ${value(block, "Y")});\n${turn === "0" ? "" : `rotate(${turn});\n`}${size === "1" ? "" : `scale(${size});\n`}${js.statementToCode(block, "DO")}popMatrix();\n`;
+    },
+    words_length: block => [wordsOf(block, "TEXT") + ".length", Order.MEMBER],
+    words_letter: block => {
+      const n = js.valueToCode(block, "AT", Order.BITWISE_SHIFT) || "0";
+      return [`${wordsOf(block, "TEXT")}.charAt(${/^\d+$/.test(n) ? n - 1 : n + " - 1"})`, Order.FUNCTION_CALL];
+    },
+    words_contain: block => [`${wordsOf(block, "TEXT")}.includes(${js.valueToCode(block, "PART", Order.NONE) || '""'})`, Order.FUNCTION_CALL],
     words: block => [JSON.stringify(block.getFieldValue("TEXT")), Order.ATOMIC],
     join: block => {
       const isWords = name => block.getInputTargetBlock(name)?.outputConnection.getCheck()?.includes("String");
@@ -147,13 +180,20 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
       return `${before}for (${name} = ${value(block, "A")}; ${name} ${way === "+" ? "<=" : ">="} ${end}; ${name}${way}${way}) {\n${js.statementToCode(block, "DO")}}\n`;
     },
     stop: block => {
-      for (let b = block; b = b.getSurroundParent();) if (loops.includes(b.type)) return "break;\n";
+      let code = "break;\n";
+      for (let b = block; b = b.getSurroundParent();) {
+        if (loops.includes(b.type)) return code;
+        if (b.type === "draw_at") code = "popMatrix();\n" + code; // or the rest would stay moved
+      }
       return "";
     },
     mouse_x: () => ["mouseX", Order.ATOMIC],
     mouse_y: () => ["mouseY", Order.ATOMIC],
     mouse_down: () => ["mouseIsPressed", Order.ATOMIC],
     key_down: block => { const key = block.getFieldValue("KEY"); return key ? [`keys[${key}]`, Order.MEMBER] : ["keyIsPressed", Order.ATOMIC]; },
+    mouse_moved: block => { const way = block.getFieldValue("WAY"); return [`mouse${way} - pmouse${way}`, Order.SUBTRACTION]; },
+    timer: block => [block.workspace.getBlocksByType("timer_reset").length ? "(millis() - timerStart) / 1000" : "millis() / 1000", Order.DIVISION],
+    timer_reset: () => "timerStart = millis();\n",
     print: block => `println(${js.valueToCode(block, "TEXT", Order.NONE) || '""'});\n`,
     math_do: block => get(block.getFieldValue("DO"), "A")(block),
     remainder: block => [`${js.valueToCode(block, "A", Order.MODULUS) || "0"} % ${js.valueToCode(block, "B", Order.MODULUS) || "0"}`, Order.MODULUS],
@@ -199,17 +239,19 @@ globalThis.setUpBlocks = (Blockly, js, Order) => {
     const all = new Set(workspace.getAllBlocks(true).filter(b => b.getField("LIST")).map(listOf));
     const functions = top.filter(isFunction).map(makeFunction), start = under("when_start").map(b => inside(b, "")).join("");
     const draw = when("draw", under("when_frame").map(b => inside(b)).join("")), clicked = when("mouseClicked", under("when_click").map(b => inside(b)).join(""));
-    let pressed = under("when_key").map(b => {
+    const mouseUp = when("mouseReleased", under("when_mouse_up").map(b => inside(b)).join(""));
+    const onKey = type => under(type).map(b => {
       const key = b.getFieldValue("KEY");
       return key ? `    if (keyCode === ${key}) {\n${inside(b, "        ")}    }\n` : inside(b);
     }).join("");
-    const holds = [...functions, start, draw, clicked, pressed].some(code => /\bkeys\[/.test(code)); // keeps track of what's down
-    if (holds) pressed = "    keys[keyCode] = true;\n" + pressed;
+    let pressed = onKey("when_key"), released = onKey("when_key_up");
+    const holds = [...functions, start, draw, clicked, mouseUp, pressed, released].some(code => /\bkeys\[/.test(code)); // keeps track of what's down
+    if (holds) [pressed, released] = ["    keys[keyCode] = true;\n" + pressed, "    keys[keyCode] = false;\n" + released];
 
     // let and not var, or a variable called width would change the real one
     const code = [
-      [...names].map(name => `let ${name} = 0;\n`).join("") + [...all].map(name => `let ${name} = [];\n`).join("") + (holds ? "let keys = {};\n" : ""),
-      ...functions, start, draw, when("keyPressed", pressed), holds && when("keyReleased", "    keys[keyCode] = false;\n"), clicked,
+      [...names].map(name => `let ${name} = 0;\n`).join("") + [...all].map(name => `let ${name} = [];\n`).join("") + (holds ? "let keys = {};\n" : "") + (workspace.getBlocksByType("timer_reset").length ? "let timerStart = 0;\n" : ""),
+      ...functions, start, draw, when("keyPressed", pressed), when("keyReleased", released), clicked, mouseUp,
     ].filter(Boolean).join("\n");
     js.STATEMENT_PREFIX = null;
     const lines = [], blocks = [];

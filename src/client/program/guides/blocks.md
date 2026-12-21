@@ -18,6 +18,11 @@ The canvas is 400 by 400. `0, 0` is the top left corner, x goes right and y goes
 
 Pick your colors before you draw. "fill" and "outline" change everything after them, until you change them again. Click a color to pick a new one.
 
+- Opacity goes from 0, which you can't see, to 100.
+- Red, green and blue go from 0 to 255. Put variables in them to make colors that change.
+- An arc is part of an ellipse. 0 is on the right, and it goes clockwise to 360.
+- "move to" moves, turns and resizes everything inside it. In there, `0, 0` is the spot you moved to, so a rectangle at `-50, -50` that's 100 wide spins around its middle.
+
 ## Making things move
 
 1. Click Variables, then "Make a variable", and call it `x`.
@@ -27,9 +32,17 @@ Pick your colors before you draw. "fill" and "outline" change everything after t
 
 The background goes first so it covers up the last frame.
 
+## The mouse, keys and time
+
+- "is down" is for holding something, and the "let go" events run once when you stop.
+- "mouse moved" is how far it went since the last frame.
+- "timer" counts seconds from when the program started, or from the last "reset timer".
+
 ## Words
 
 "join" puts two things together, like `Score: ` and your score. Variables can hold words too. Drop a words block where the number goes, or use the "set" block that already has words in it.
+
+"length of" counts the letters, "letter 1 of" gets the first one, and "contains" checks if some words are in there. Capital letters count as different ones.
 
 ## If and repeat
 

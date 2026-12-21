@@ -52,6 +52,18 @@ test("blocks turn into PJS", () => {
   assert.equal(withList(is("list_each", { ...dots, VAR: { id: "o" } }, { DO: is("list_add", dots, { ITEM: get("o") }) })), "let dot = 0;\nlet dots = [];\n\nfor (dot of dots.slice()) {\n    dots.push(dot);\n}\n");
   assert.equal(all.$at(2, [7, 8]), 1);
   for (const bad of [0, 3, 1.5, -1]) assert.throws(() => all.$at(bad, [7, 8], "x"), { block: "x" });
+  // the rest of drawing, input and words
+  const at = (DO: object, TURN: object = n(0), SIZE: object = n(100)) => is("draw_at", {}, { X: n(5), Y: n(6), TURN, SIZE, DO });
+  assert.equal(go(at(is("draw_round_rect", {}, { W: n(9), R: n(3) }))), "pushMatrix();\ntranslate(5, 6);\n    rect(0, 0, 9, 0, 3);\npopMatrix();\n");
+  assert.equal(go(is("repeat_while", {}, { DO: at(is("stop"), n(45), is("mouse_x")) })), "while (false) {\n    pushMatrix();\n    translate(5, 6);\n    rotate(45);\n    scale(mouseX / 100);\n        popMatrix();\n        break;\n    popMatrix();\n}\n");
+  assert.equal(go(is("draw_see_through", { DO: "stroke", COLOR: "#ff0080" }, { OPACITY: n(50) })), "stroke(255, 0, 128, 127.5);\n");
+  assert.equal(go(is("draw_numbers", { DO: "background" }, { R: n(1), B: n(3) })), "background(1, 0, 3);\n");
+  assert.equal(go(print(math("*", is("mouse_moved", { WAY: "Y" }), is("timer")))), "println((mouseY - pmouseY) * (millis() / 1000));\n");
+  assert.equal(code({ type: "when_start", next: print(is("timer")) }, { type: "when_mouse_up", next: is("timer_reset") }), "let timerStart = 0;\n\nprintln((millis() - timerStart) / 1000);\n\nmouseReleased = function() {\n    timerStart = millis();\n};\n");
+  assert.equal(go(print(math("+", is("words_length", {}, { TEXT: w("abc") }), is("words_length", {}, { TEXT: join(w("a"), n(1)) })))), 'println("abc".length + String("a" + 1).length);\n');
+  assert.equal(go(print(is("words_letter", {}, { AT: is("mouse_x"), TEXT: is("words_letter", {}, { AT: n(2), TEXT: w("abc") }) }))), 'println("abc".charAt(1).charAt(mouseX - 1));\n');
+  assert.equal(go(print(is("words_contain", {}, { TEXT: n(12), PART: w("1") }))), 'println(String(12).includes("1"));\n');
+  assert.equal(code({ type: "when_key_up", fields: { KEY: "UP" }, next: print(down("LEFT")) }), "let keys = {};\n\nkeyPressed = function() {\n    keys[keyCode] = true;\n};\n\nkeyReleased = function() {\n    keys[keyCode] = false;\n    if (keyCode === UP) {\n        println(keys[LEFT]);\n    }\n};\n");
   // held keys work next to a key event
   assert.equal(code({ type: "when_frame", next: is("if", {}, { IF: down("LEFT") }) }, { type: "when_key", fields: { KEY: "" }, next: print(n(1)) }),
     "let keys = {};\n\ndraw = function() {\n    if (keys[LEFT]) {\n    }\n};\n\nkeyPressed = function() {\n    keys[keyCode] = true;\n    println(1);\n};\n\nkeyReleased = function() {\n    keys[keyCode] = false;\n};\n");
