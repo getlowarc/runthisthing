@@ -170,8 +170,7 @@ const runLua = async (main, list) => {
   const from = "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/", root = "/program";
   const page = location.href.split(/[?#]/)[0], base = page.slice(0, page.length - main.split("/").map(encodeURIComponent).join("/").length);
   const address = file => location.protocol === "blob:" ? file : base + file.split("/").map(encodeURIComponent).join("/");
-  const note = document.body.appendChild(document.createElement("p"));
-  note.textContent = "Loading Lua";
+  const note = $loading("Lua");
 
   // the console only keeps 200 lines, so a program that prints nonstop doesn't send them all
   let lines = [], timer;

@@ -83,7 +83,7 @@ const runSql = (main, list) => {
     to.append(e);
     return e;
   };
-  const note = add("p", "Loading SQL"), worker = new Worker(origin + "/sql.js?start");
+  const note = $loading("SQL"), worker = new Worker(origin + "/sql.js?start");
   worker.onmessage = ({ data: { type, columns, rows, more, text, file, line } }) => {
     if (type === "offline") return void (note.textContent = "Couldn't load SQL. Check your internet, then try again.");
     if (type === "done") return document.querySelector("table") ? note.remove() : void (note.textContent = "No results");

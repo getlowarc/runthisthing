@@ -2,6 +2,8 @@
 import { call } from "../account/account.ts";
 import { createRunner, type Program } from "../runner.ts";
 
+declare const loaded: () => void; // from theme.js
+
 const id = location.pathname.split("/")[2]!, box = document.getElementById("program")!;
 let program: Program | undefined;
 try { program = window.opener?.playing?.[id]?.(); } catch {} // the other tab could be on another site by now
@@ -10,6 +12,7 @@ if (!program) {
   if (error) box.textContent = error;
   else program = { name: p.name, by: p.by, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img, console: p.settings.console };
 }
+loaded();
 if (program) {
   document.title = program.name;
   createRunner(box, { pane: true }).load(program);
