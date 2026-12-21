@@ -79,7 +79,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
   let next: HTMLIFrameElement | undefined; // starting up, swapped in once it's ready
   let waiting: HTMLIFrameElement | undefined; // hasn't said it's ready yet
   let wantsFocus = false;
-  let ranBefore = false, stuck: ReturnType<typeof setTimeout> | undefined;
+  let ranBefore = false, stuck: ReturnType<typeof setTimeout> | undefined, soon: typeof stuck;
   let errors = 0;
 
   const setErrors = (n: number) => {
@@ -154,6 +154,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
 
   const stop = () => {
     clearTimeout(stuck);
+    clearTimeout(soon);
     quiet();
     play.disabled = false;
     play.classList.remove("is-loading");
@@ -177,6 +178,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
   };
 
   const run = (focus = true, waited = false) => {
+    clearTimeout(soon);
     clear();
     onBlock?.();
     note.hidden = true;
@@ -325,6 +327,8 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
       showThumb();
       fit();
     },
+    /** Runs again once you stop typing, unless something else runs or stops it first */
+    runSoon() { clearTimeout(soon); soon = setTimeout(run, 1000, false); },
     get running() { return !!(frame || next); },
     destroy() {
       stop();
