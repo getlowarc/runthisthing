@@ -1,7 +1,7 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { report } from "../things.ts";
+import { effectOf, report } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
@@ -17,7 +17,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         UNION ALL SELECT id FROM posts WHERE created > ?4 AND author IN (SELECT ?1 UNION ALL SELECT follows FROM follows WHERE person = ?1)
         UNION ALL SELECT id FROM posts WHERE created > ?4 AND team IN (SELECT team FROM team_members WHERE person = ?1)`;
     const { results } = await db.prepare(`
-      SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
+      SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, ${effectOf("o")} AS byEffect, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
         p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, ${type.replace("AS type", "AS programType")}, (SELECT name FROM people WHERE id = p.owner) AS programBy, (SELECT nick FROM people WHERE id = p.owner) AS programNick,
         (SELECT count(*) FROM comments WHERE post = w.id AND deleted = 0) AS count,
@@ -28,7 +28,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         coalesce((SELECT 1 + best FROM follows WHERE person = ?1 AND follows = w.author), 0) AS you,
         coalesce((SELECT 1 + best FROM follows WHERE person = w.author AND follows = ?1), 0) AS them,
         (SELECT name FROM teams WHERE id = w.team) AS team, EXISTS (SELECT 1 FROM team_members WHERE team = w.team AND person = ?1) AS yourTeam
-      FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program
+      FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program AND p.private = 0
       WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR w.id IN (${which})
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
@@ -49,8 +49,8 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     const as = team === undefined ? null : await db.prepare("SELECT t.id FROM teams t JOIN team_members m ON m.team = t.id WHERE t.name = ? AND m.person = ? AND m.role IN ('leader', 'captain')").bind(String(team), person).first<{ id: number }>();
     if (team !== undefined && !as) return void res.status(403).json({ error: "Only the leader and captains can post as the team." });
     const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team) SELECT ?1, ?2, ?3, ?4, ?5
-      WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) RETURNING id, created`).bind(person, program, text, now, as?.id ?? null).first();
-    if (!made) return void res.status(403).json({ error: "You can only add programs you're a developer on." });
+      WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) AND ?2 IN (SELECT id FROM programs WHERE private = 0) RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null).first();
+    if (!made) return void res.status(403).json({ error: "You can only add public programs you're a developer on." });
     res.status(201).json(made);
   });
 
@@ -69,7 +69,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
       if (program !== undefined && program !== null && typeof program !== "string") return void res.status(400).json({ error: "That request doesn't look right." });
       // null takes the program off. One that's already on it can stay, even if you aren't a developer on it anymore
       done = await run(`UPDATE posts SET text = ?3, edited = ?4, program = iif(?5, ?6, program) WHERE id = ?1 AND author = ?2
-        AND (?6 IS NULL OR ?6 = program OR EXISTS (SELECT 1 FROM developers WHERE program = ?6 AND person = ?2))`, textFrom(text)!, Date.now(), +(program !== undefined), program ?? null);
+        AND (?6 IS NULL OR ?6 = program OR EXISTS (SELECT 1 FROM developers WHERE program = ?6 AND person = ?2) AND ?6 IN (SELECT id FROM programs WHERE private = 0))`, textFrom(text)!, Date.now(), +(program !== undefined), program ?? null);
     } else if (flag(muted)) done = await put("muted_posts", muted);
     else if (flag(hidden)) done = await put("hidden_posts", hidden);
     else if (vote === 1 || vote === -1) {

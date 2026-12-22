@@ -12,7 +12,7 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main data-page="upgrade" class="program pay-page">
+  <main data-page="upgrade" class="program pay-page" inert>
     <form class="pay">
       <h1>Upgrade</h1>
       <fieldset class="pay-picks">
@@ -20,7 +20,11 @@
         <label><input type="radio" name="every" value="year" checked><b>$10</b> a year <span class="pay-save">Save 17%</span></label>
         <label><input type="radio" name="every" value="month"><b>$1</b> a month</label>
       </fieldset>
-      <button class="btn btn-main" disabled><span>Upgrade</span></button>
+      <button class="btn btn-main can-load" disabled><span>Upgrade</span></button>
+      <div class="promo">
+        <input form="promo" name="code" maxlength="200" placeholder="Promo code" aria-label="Promo code" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <button form="promo" class="btn btn-second can-load"><span>Apply</span></button>
+      </div>
       <a href="/tip">Tip instead</a>
       <table class="compare">
         <thead><tr><td></td><th scope="col">Free</th><th scope="col">Upgraded</th></tr></thead>
@@ -40,6 +44,7 @@
         </tbody>
       </table>
     </form>
+    <form id="promo"></form>
   </main>
   </div>
 

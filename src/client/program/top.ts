@@ -3,11 +3,11 @@ import { withMenu } from "../menu.ts";
 import { $, esc, icon, personLink, short } from "../page.ts";
 import { copyLink } from "../tell.ts";
 
-const icons = { Run: "player-play", Code: "code", Docs: "book", Discussion: "message-circle", Forks: "git-fork", Suggestions: "git-pull-request", Developers: "users" };
+const icons = { Run: "player-play", Code: "code", Docs: "book", Discussion: "message-circle", Forks: "git-fork", Suggestions: "git-pull-request", Developers: "users", History: "history" };
 export type Tab = keyof typeof icons;
 type About = {
   by: string; byNick?: string; from?: { name: string; to: string }; tabs: Tab[]; to: (tab: Tab) => string; counts: Partial<Record<Tab, number>>; likes: number; liked: number;
-  canSave: boolean; isOwner?: boolean; canSuggest?: boolean; onLike: (on: boolean) => Promise<unknown>; onPost: () => unknown;
+  canSave: boolean; isOwner?: boolean; isPrivate?: boolean; canSuggest?: boolean; onLike: (on: boolean) => Promise<unknown>; onPost: () => unknown;
 };
 
 export const tabList = (tabs: Tab[], to: (tab: Tab) => string, counts: Partial<Record<Tab, number>> = {}) => `<nav class="tabs program-tabs" aria-label="Program">
@@ -15,31 +15,31 @@ export const tabList = (tabs: Tab[], to: (tab: Tab) => string, counts: Partial<R
   </nav>`;
 
 export function programTop(selected: Tab | undefined, name: string, about: About) {
-  const { by, byNick, from, counts, canSave, isOwner, canSuggest } = about;
+  const { by, byNick, from, counts, canSave, isOwner, isPrivate, canSuggest } = about, canReport = isPrivate ? !isOwner : !canSave;
   const copy = (word: string, more = "") => `<button class="btn copy ${more}"><span>${icon("share")}${word}</span></button>`;
   const post = (more = "") => `<button class="btn post-it ${more}"><span>${icon("news")}Post</span></button>`;
-  // you can only post programs you're a developer on, so for the rest Share just copies the link
-  const share = canSave ? withMenu("share-it", `class="btn"><span>${icon("share")}Share</span>`, copy("Copy link") + post()) : copy("Share");
+  // you can only post programs you're a developer on, and not private ones, so for the rest Share just copies the link
+  const share = canSave && !isPrivate ? withMenu("share-it", `class="btn"><span>${icon("share")}Share</span>`, copy("Copy link") + post()) : copy("Share");
   const forkCount = counts.Forks || "";
   const send = `<span>${icon("git-pull-request")}Suggest changes</span>`;
   $("top").innerHTML = `
   <div class="program-top">
     <div class="program-name">
       <h1 id="name"></h1>
-      <p class="quiet">by ${personLink(by, byNick)}</p>
+      <p class="quiet">${isPrivate ? `<span class="is-private">${icon("lock")}Private</span> · ` : ""}by ${personLink(by, byNick)}</p>
       ${from ? `<p class="quiet">forked from <a href="${from.to}">${esc(from.name)}</a></p>` : ""}
     </div>
     <div class="program-do">
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes"></span></span></button>
-      <button class="btn btn-second no-phone fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
+      ${isPrivate ? "" : `<button class="btn btn-second no-phone fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>`}
       ${canSuggest ? `<button class="btn btn-second no-phone suggest">${send}</button>` : ""}
-      <div class="no-phone">${share}${canSave ? "" : `<button class="btn btn-icon report" aria-label="Report" title="Report">${icon("flag")}</button>`}</div>
+      <div class="no-phone">${share}${!canReport ? "" : `<button class="btn btn-icon report" aria-label="Report" title="Report">${icon("flag")}</button>`}</div>
       ${withMenu("more-do", `class="btn btn-icon" aria-label="More">${icon("dots")}`, `
-          <button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
+          ${isPrivate ? "" : `<button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>`}
           ${canSuggest ? `<button class="btn when-small suggest">${send}</button>` : ""}
-          ${canSave ? copy("Copy link", "when-small") + post("when-small") : copy("Share", "when-small")}
+          ${canSave && !isPrivate ? copy("Copy link", "when-small") + post("when-small") : copy("Share", "when-small")}
           ${canSave ? `<button class="btn" id="program-settings"><span>${icon("settings")}Settings</span></button>` : ""}
-          ${isOwner ? `<button class="btn" id="rename"><span>${icon("pencil")}Rename</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : canSave ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}`)}
+          ${isOwner ? `<button class="btn" id="rename"><span>${icon("pencil")}Rename</span></button><button class="btn" id="hide"><span>${icon(isPrivate ? "world" : "lock")}Make ${isPrivate ? "public" : "private"}</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : !canReport ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}`)}
     </div>
   </div>
 

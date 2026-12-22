@@ -3,10 +3,12 @@ import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
 import { $, getMe, leave, picks } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
-import { sure } from "./popup.ts";
 import { showPresets } from "./presets.ts";
-import { goTo, onSend, type Get } from "./send.ts";
+import { sure } from "./popup.ts";
+import { button, make } from "./program/parts.ts";
+import { goTo, onSend, send, type Get } from "./send.ts";
 import { tell } from "./tell.ts";
+import { again as reload } from "./visit.ts";
 
 declare const setTheme: () => void; // from theme.js
 
@@ -14,7 +16,8 @@ export default async (swap: Swap) => {
   // from the emails about changing your username or email
   const query = new URLSearchParams(location.search), token = query.get("username"), oldLink = query.has("error") && !query.has("way");
   let problem = "";
-  if (token || query.has("error")) history.replaceState(null, "", location.pathname); // it's as good as a password, so don't leave it in the address
+  if (query.has("session")) await api("/upgrade/done", { session: query.get("session") });
+  if (token || query.has("error") || query.has("session")) history.replaceState(null, "", location.pathname); // it's as good as a password, so don't leave it in the address
   if (token) {
     const { data, error } = await api("/username/confirm", { token });
     if (!error) await leave(profileOf(data.name));
@@ -29,6 +32,31 @@ export default async (swap: Swap) => {
   $("username").hidden = $("profile-group").hidden = !me.name;
   $("username-now").textContent = "@" + me.name;
   if (problem || oldLink) tell(problem || "That link doesn't work anymore.");
+
+  $("plan-now").textContent = me.paid ? "Upgraded" : "Free";
+  const act = (word: string, kind: string, path: string, about: object, ask?: () => Promise<unknown>) => {
+    const b = button(word, kind, async () => {
+      if (ask && !await ask()) return;
+      const done = await send(b, async () => {
+        const said = await api("/upgrade/" + path, about);
+        return said.data.url ? goTo(said.data.url) : said;
+      });
+      if (done) reload();
+    });
+    $("plan-do").append(b);
+  };
+  const showPlan = async () => {
+    const { data: plan, error } = me.billing ? await api("/upgrade/plan") : { data: {}, error: "" };
+    const until = plan.until && new Date(plan.until).toLocaleDateString(undefined, { dateStyle: "long" });
+    if (error) tell(error);
+    if (until) $("plan-next").textContent = plan.failing ? "Your payment didn't go through." : plan.ending ? `Ends ${until}` : `$${plan.cents / 100} a ${plan.every}. Renews ${until}`;
+    if (me.billing) act(plan.failing ? "Fix payment" : "Manage", "btn-second", "manage", {});
+    if (plan.ending && !plan.failing) act("Keep it", "btn-main", "cancel", { keep: true });
+    else if (until) act("Cancel", "btn-second", "cancel", {}, () => sure("Cancel your upgrade? " + (plan.failing ? "It ends now." : `You keep it until ${until}.`), "Cancel upgrade", { no: "Keep it" }));
+    if (!me.paid) $("plan-do").append(Object.assign(make("a", "btn btn-main"), { href: "/upgrade", innerHTML: "<span>Upgrade</span>" }));
+    if (location.hash === "#plan") $("plan").scrollIntoView(); // everything above it is filled in now
+  };
+  void showPlan();
 
   const themes = ["System", "Light", "Dark"], theme = document.documentElement.dataset.theme;
   picks($("theme"), "Theme", themes, themes.find(t => t.toLowerCase() === theme) ?? "System", word => {

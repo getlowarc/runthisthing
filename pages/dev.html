@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dev</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/icon.svg">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="../src/client/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main data-page="dev" class="program settings" inert>
+    <div class="page-top"><h1>Dev</h1></div>
+    <section class="settings-group" aria-labelledby="promo-codes">
+      <h2 id="promo-codes">Promo codes</h2>
+      <form class="setting" id="add">
+        <div class="promo">
+          <input name="code" minlength="20" maxlength="200" pattern="\S+" title="No spaces" aria-label="New code" placeholder="New code" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+          <button class="btn btn-main can-load"><span>Put up</span></button>
+        </div>
+      </form>
+      <div id="promos"></div>
+    </section>
+  </main>
+  </div>
+
+  <script type="module" src="../src/client/app.ts"></script>
+</body>
+</html>

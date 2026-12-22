@@ -17,7 +17,7 @@ async function open(at: HTMLElement) {
   onLeave(close);
   const { data: p, error } = await api(`/people/${at.dataset.who}/card`);
   if (error || on !== at || !at.isConnected) return;
-  box.innerHTML = `${avatar(p.nick || p.name, p.img)}<div><div class="who-name">${personLink(p.name, p.nick)}</div>${p.bio ? `<p>${esc(p.bio)}</p>` : ""}</div>`;
+  box.innerHTML = `${avatar(p.nick || p.name, p.img)}<div><div class="who-name">${personLink(p.name, p.nick, "", p.effect)}</div>${p.bio ? `<p>${esc(p.bio)}</p>` : ""}</div>`;
   document.body.append(box);
   box.showPopover();
   const { left, top, bottom, width } = at.getBoundingClientRect(), under = top < box.offsetHeight + 18;

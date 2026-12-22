@@ -6,9 +6,12 @@ import { test } from "node:test";
 import express from "express";
 import { build } from "../src/client/editor/build.ts";
 import { filesError, list, mainOf, move, nameError, remove, sameFiles, setMain } from "../src/client/editor/files.ts";
+import { splitEmoji } from "../src/effects.ts";
 import { merge } from "../src/client/program/merge.ts";
+import { nameRule, privateId, privateName } from "../src/address.ts";
 import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
 import { comments } from "../src/server/routes/comments.ts";
+import { dev } from "../src/server/routes/dev.ts";
 import { pages } from "../src/server/routes/pages.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
@@ -52,12 +55,12 @@ async function start(wait = 0) {
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( dev(fakeD1(db), who), people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
   };
-  return { call, db, mail, close: () => server.close() };
+  return { call, db, mail, address: () => server.address() as AddressInfo, close: () => server.close() };
 }
 const files = { "index.html": "<p>hi \"there\" é</p>\n", "js/": "", "js/game.js": "1" };
 
@@ -459,6 +462,21 @@ test("your picture and programs", async () => {
   close();
 });
 
+test("the dev page is only for devs", async () => {
+  const { call, db, close } = await start(), code = "x".repeat(20);
+  db.exec("INSERT INTO devs VALUES ('a'); INSERT INTO moderators (person) VALUES ('b')");
+  for (const who of ["", "b", "c"]) for (const method of ["GET", "POST", "DELETE"]) assert.equal((await call(method, "/dev/promos", who, method === "GET" ? undefined : { code })).status, 404);
+  assert.deepEqual([(await call("GET", "/me", "a")).data.dev, (await call("GET", "/me", "b")).data.dev], [1, 0]);
+  for (const bad of ["short", "has a space in the middle of it", 5, "x".repeat(201)]) assert.equal((await call("POST", "/dev/promos", "a", { code: bad })).status, 400);
+  for (let i = 0; i < 2; i++) assert.equal((await call("POST", "/dev/promos", "a", { code })).status, 200);
+  db.exec(`UPDATE people SET promo = '${code}' WHERE id = 'c'`);
+  const list = async () => (await call("GET", "/dev/promos", "a")).data.map((p: any) => [p.code, p.used]);
+  assert.deepEqual(await list(), [[code, 1]]);
+  await call("DELETE", "/dev/promos", "a", { code });
+  assert.deepEqual(await list(), []);
+  close();
+});
+
 test("color presets", async () => {
   const { call, close } = await start();
   const side = { main: "#112233", accent: "#445566", bg: "#ffffff", card: "#eeeeee" }, one = { id: "x-1", name: "Mine", light: side, dark: side };
@@ -661,7 +679,7 @@ test("reporting programs and people", async () => {
   const { call, db, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: "x", files })).data;
   const report = async (who: string, path: string, reason?: string) => (await call("POST", path, who, { reason, details: "it's bad" })).status;
-  assert.deepEqual([await report("b", `/${id}/report`), await report("a", `/${id}/report`, "Spam"), await report("", `/${id}/report`, "Spam"), await report("b", "/nope/report", "Spam")], [400, 403, 403, 403]);
+  assert.deepEqual([await report("b", `/${id}/report`), await report("a", `/${id}/report`, "Spam"), await report("", `/${id}/report`, "Spam"), await report("b", "/nope/report", "Spam")], [400, 403, 403, 404]);
   assert.deepEqual([await report("b", `/${id}/report`, "Spam"), await report("b", `/${id}/report`, "Mean")], [200, 200]);
   assert.deepEqual([(await call("GET", "/" + id, "b")).data.reported, (await call("GET", "/" + id, "c")).data.reported], [true, false]);
 
@@ -1335,4 +1353,372 @@ test("search engines get a title, a description and a sitemap", async () => {
   assert.match(map.text, new RegExp(`<loc>https://x/program/${id}</loc><lastmod>\\d{4}-`));
   server.close();
   close();
+});
+
+test("private programs don't show up anywhere", async () => {
+  const { call, db, address, close } = await start();
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'invited'), ('m', 'moddy'); INSERT INTO moderators (person) VALUES ('m'); UPDATE people SET paid = 9e15 WHERE id = 'a'");
+  const thumb = "/9j/" + "A".repeat(40), secret = { "index.html": "secretcode" }, older = { "index.html": "secretcode 0" };
+  const make = async (who: string, body: object) => (await call("POST", "/", who, body)).data;
+  const { id, updated } = await make("a", { name: "Secretname", files: older, thumb });
+  await call("PUT", `/${id}/files`, "a", { base: updated, files: secret });
+  const version = (await call("GET", `/${id}/versions`, "a")).data.versions[0].id;
+
+  // everything that could point at it, from when it was public
+  await call("POST", `/${id}/developers`, "a", { name: "mossy" });
+  await call("POST", `/${id}/join`, "b");
+  await call("POST", `/${id}/developers`, "a", { name: "invited" });
+  await call("POST", "/teams", "a", { name: "Rockets" });
+  assert.equal((await call("PUT", `/teams/Rockets/programs/${id}`, "a")).status, 200);
+  await call("PUT", "/me", "a", { picture: id, banner: id });
+  const post = (await call("POST", "/posts", "a", { text: "look", program: id })).data.id;
+  const said = (await call("POST", `/${id}/comments`, "c", { text: "hi" })).data.id;
+  await call("POST", `/${id}/comments`, "b", { text: "hello", parent: said });
+  const fork = (await call("POST", `/${id}/fork`, "c", { files: { "index.html": "mine" }, base: secret })).data.id;
+  await call("PATCH", "/" + fork, "c", { name: "Plain" });
+  const sent = (await call("POST", `/${fork}/suggest`, "c", { note: "try this" })).data.id;
+  const back = (await call("POST", `/${fork}/fork`, "a", {})).data.id; // a private fork of something public
+  await call("PATCH", "/" + back, "a", { name: "Secretname 2" });
+
+  const hide = (who: string, on: boolean, which = id) => call("PATCH", "/" + which, who, { private: on });
+  assert.deepEqual([(await hide("b", true)).status, (await hide("", true)).status], [403, 403]);
+  db.exec("UPDATE people SET paid = 0 WHERE id = 'a'");
+  assert.equal((await hide("a", true)).status, 403);
+  assert.equal((await call("POST", "/", "a", { name: "x", files, private: true })).status, 403);
+  db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
+  assert.deepEqual([(await hide("a", true)).status, (await hide("a", true, back)).status], [200, 200]);
+  const born = await make("a", { name: "Secretname 3", files: secret, private: true });
+
+  const gets: Record<string, string[]> = {
+    "programs.ts": ["/at/orbitkid/secretname", "/", "/?q=secret", "/?sort=top", "/?sort=recent", "/invites", `/${id}`, `/${id}/thumb`, `/${id}/forks`, `/${fork}`, `/${fork}/forks`, `/${id}/suggestions`, `/${id}/suggestions/${sent}`, `/${id}/developers`, `/${id}/versions`, `/${id}/versions/${version}`, `/${back}`, `/${born.id}`],
+    "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
+    "people.ts": ["/me", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
+    "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"],
+    "pages.ts": ["/sitemap.xml"], "reports.ts": ["/reports", "/suspensions"], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
+    "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos"],
+  };
+  // a new GET route has to be added above before this passes
+  const routes = new URL("../src/server/routes/", import.meta.url);
+  for (const file of readdirSync(routes)) for (const [, path] of readFileSync(new URL(file, routes), "utf8").matchAll(/router\.get\("([^"]+)"/g)) {
+    const like = new RegExp("^" + (file === "posts.ts" ? "/posts" : "") + path!.replace(/\/$/, "/?").replace(/:\w+/g, "[^/?]+") + "(\\?.*)?$");
+    assert.ok(gets[file]?.some(g => like.test(g)), `${file} ${path} isn't checked`);
+  }
+  const look = async (who: string, at: string) => {
+    const res = await fetch(`http://127.0.0.1:${address().port}${at}`, { headers: { who }, redirect: "manual" });
+    return { status: res.status, text: await res.text() + (res.headers.get("location") ?? "") };
+  };
+  const leaks = /secretname|secretcode/i;
+  for (const who of ["", "c", "m", "d"]) for (const at of Object.values(gets).flat()) {
+    const { text, status } = await look(who, at), invited = who === "d" && /^\/(invites|notifications)$/.test(at);
+    if (invited) { assert.match(text, /Secretname/); assert.doesNotMatch(text, /secretcode|thumb|Secretname [23]/); continue; }
+    assert.ok(status < 500, `${status} ${at}`);
+    assert.doesNotMatch(text, leaks, `${who || "signed out"} ${at}`);
+    if (who !== "m" || !at.startsWith("/notes")) for (const hidden of [id, back, born.id]) assert.ok(!text.includes(hidden), `id in ${who} ${at}`);
+  }
+
+  // not in the counts either
+  const { data: forked } = await call("GET", "/" + fork, "c"), { data: list } = await call("GET", "/", "c");
+  assert.deepEqual([forked.forks, list.programs.find((p: any) => p.id === fork).forks, (await call("GET", "/people/newperson")).data.who.comments], [0, 0, 0]);
+  const held = async (which: string) => (await fetch(`http://127.0.0.1:${address().port}/${which}/thumb`, { headers: { who: "a" } })).headers.get("cache-control");
+  assert.equal(await held(id), "no-store");
+
+  // it's the same as one that was never there
+  const gone = await look("c", "/ffffffffffff");
+  for (const at of ["", "/thumb", "/forks", "/suggestions", "/developers", "/versions", "/versions/" + version]) assert.deepEqual(await look("c", `/${id}${at}`), gone);
+  const tries: [string, string, object?][] = [["PUT", "/like"], ["DELETE", "/like"], ["POST", "/report", { reason: "x" }], ["POST", "/fork", {}], ["PATCH", "", { name: "x" }], ["DELETE", ""], ["POST", "/developers", { name: "newperson" }],
+    ["PUT", "/owner", { name: "newperson" }], ["DELETE", "/owner"], ["PUT", "/files", { base: 0, files }], ["POST", `/suggestions/${sent}/close`], ["POST", `/suggestions/${sent}/report`, { reason: "x" }], ["POST", "/suggest", { note: "x" }],
+    ["POST", "/comments", { text: "x" }], ["PATCH", `/comments/${said}`, { vote: 1 }], ["POST", "/versions"], ["DELETE", `/versions/${version}`], ["DELETE", `/comments/${said}`], ["POST", `/comments/${said}/report`, { reason: "x" }]];
+  for (const [method, at, body] of tries) {
+    const [one, other] = [await call(method, `/${id}${at}`, "c", body), await call(method, `/ffffffffffff${at}`, "c", body)];
+    assert.deepEqual([one.status, one.data], [404, other.data], method + at);
+  }
+  assert.equal((await call("POST", `/${fork}/suggest`, "c", { note: "again" })).status, 400);
+
+  // its developers still have it, without comments, forks, teams or pictures of it
+  for (const who of ["a", "b"]) assert.deepEqual([(await call("GET", "/" + id, who)).data.files, (await call("GET", "/" + id, who)).data.runsAt], [secret, "private-runthisthing-" + id]);
+  assert.ok((await call("GET", "/people/orbitkid", "b")).data.programs.some((p: any) => p.id === id && p.private));
+  assert.deepEqual([(await call("GET", `/${id}/comments`, "a")).status, (await call("POST", `/${id}/comments`, "a", { text: "x" })).status, (await call("POST", `/${id}/fork`, "b", {})).status], [404, 404, 403]);
+  assert.deepEqual([(await call("PUT", `/teams/Rockets/programs/${id}`, "a")).status, (await call("POST", "/posts", "a", { text: "x", program: id })).status], [403, 403]);
+  const plain = (await call("POST", "/posts", "a", { text: "plain" })).data.id;
+  assert.equal((await call("PATCH", "/posts/" + plain, "a", { text: "plain", program: id })).status, 403);
+  await call("PUT", `/${id}/pin`, "b");
+  assert.ok(!JSON.stringify((await call("GET", "/people/mossy", "c")).data).includes(id));
+
+  // search engines get the same thing as for one that was never there
+  const server = express().use(pages(fakeD1(db), "https://x", async path => new Response("<title>RunThisThing</title>" + path))).listen(0);
+  const page = async (at: string) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${at}`); return [res.status, await res.text()]; };
+  for (const at of ["/program/", "/full/"]) assert.deepEqual(await page(at + id), await page(at + "ffffffffffff"));
+  const map = String((await page("/sitemap.xml"))[1]);
+  assert.deepEqual([map.includes(fork), ...[id, back, born.id].map(p => map.includes(p))], [true, false, false, false]);
+  server.close();
+  await call("PUT", "/me", "a", { picture: id });
+  assert.equal((await call("GET", "/me", "a")).data.img, null);
+
+  // moderators only get in while it's reported, and the owner can't report their own
+  assert.deepEqual([(await call("GET", "/" + id, "m")).status, (await call("POST", `/${id}/report`, "a", { reason: "x" })).status, (await call("POST", `/${id}/report`, "b", { reason: "x" })).status], [404, 403, 200]);
+  assert.deepEqual([(await call("GET", "/" + id, "m")).status, (await call("GET", "/" + id, "c")).status, (await call("POST", `/${id}/fork`, "m", {})).status], [200, 404, 403]);
+  await call("POST", `/reports/program/${id}`, "m", {});
+  assert.equal((await call("GET", "/" + id, "m")).status, 404);
+
+  // joining lets you in, leaving shuts you out
+  assert.deepEqual([(await call("GET", "/" + id, "d")).status, (await call("POST", `/${id}/join`, "c")).status, (await call("POST", `/${id}/join`, "d")).status, (await call("GET", "/" + id, "d")).status], [404, 403, 200, 200]);
+  assert.deepEqual([(await call("POST", `/${id}/leave`, "d")).status, (await call("GET", "/" + id, "d")).status], [200, 404]);
+
+  // it stays private when the upgrade runs out, and going public doesn't need one
+  db.exec("UPDATE people SET paid = 1 WHERE id = 'a'");
+  assert.deepEqual([(await call("GET", "/" + id, "c")).status, (await call("GET", "/" + id, "a")).status, (await call("PUT", `/${id}/files`, "a", { base: (await call("GET", "/" + id, "a")).data.updated, files })).status], [404, 200, 200]);
+  assert.deepEqual([(await hide("a", false)).status, (await call("GET", "/" + id, "c")).status, (await call("GET", `/${id}/comments`, "c")).data.length], [200, 200, 2]);
+  close();
+});
+
+test("private programs can't share an address with anyone", () => {
+  assert.ok(!nameRule.test(privateName("0123456789ab")));
+  assert.equal(privateId(privateName("0123456789ab")), "0123456789ab");
+  assert.ok(privateName("0123456789ab").length < 64);
+});
+
+test("nickname effects only show while the upgrade lasts", async () => {
+  const { call, db, close } = await start();
+  const { id } = (await call("POST", "/", "c", { name: "x", files })).data;
+  const put = async (effect?: unknown) => (await call("PUT", "/me", "a", { nick: "Orbit", effect })).status;
+  assert.deepEqual([await put("gold"), await put("")], [403, 200]);
+  db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
+  assert.deepEqual([await put("gold"), await put('x" onclick="'), await put(["gold"]), await put({}), await put()], [200, 400, 400, 400, 200]);
+  const made = [await call("POST", "/posts", "a", { text: "hi" }), await call("POST", `/${id}/comments`, "a", { text: "hi" })];
+  assert.deepEqual(made.map(m => m.data.byEffect), ["gold", "gold"]);
+  const shown = async () => {
+    const [who, card, posts, comments] = (await Promise.all(["/people/orbitkid", "/people/orbitkid/card", "/posts", `/${id}/comments`].map(at => call("GET", at, "")))).map(r => r.data);
+    return [who.who.effect, card.effect, posts[0].byEffect, comments[0].byEffect];
+  };
+  assert.deepEqual(await shown(), ["gold", "gold", "gold", "gold"]);
+  db.exec("UPDATE people SET paid = 1 WHERE id = 'a'");
+  assert.deepEqual(await shown(), ["", "", "", ""]);
+  db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
+  assert.equal((await shown())[0], "gold"); // they get it back
+  assert.deepEqual([await put(""), (await shown())[0]], [200, ""]);
+  close();
+});
+
+test("nickname effects leave emoji alone", () => assert.deepEqual(splitEmoji("a🚀👩‍🚀b7"), ["a", "🚀👩‍🚀", "b7"]));
+
+test("version history", async () => {
+  const { call, db, close } = await start();
+  const noise = (n: number) => ({ "a.js": Array.from({ length: 400 }, (_, i) => `const v${i} = ${Math.sin(i + (i === 7 ? n : 0))};`).join("\n") });
+  const count = (table: string) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!.n;
+  let { id, updated } = (await call("POST", "/", "a", { name: "x", files: noise(0) })).data;
+  const save = async (files: object, who = "a") => { const { status, data } = await call("PUT", `/${id}/files`, who, { base: updated, files }); updated = data.updated; return status; };
+  const list = async (who = "a") => (await call("GET", `/${id}/versions`, who)).data.versions, has = async (who: string) => (await call("GET", "/" + id, who)).data.history;
+  const point = async (who = "a") => (await call("POST", `/${id}/versions`, who, {})).status;
+  const open = async (n: number) => (await call("GET", `/${id}/versions/${(await list())[n].id}`, "a")).data.files;
+
+  // nothing's kept without the upgrade
+  await save(noise(1));
+  assert.deepEqual([await point(), await list(), await has("a"), count("blobs")], [403, [], false, 1]);
+
+  db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
+  await call("POST", `/${id}/developers`, "a", { name: "mossy" });
+  await call("POST", `/${id}/join`, "b");
+  const first = updated;
+  assert.deepEqual([await point("b"), await point(), await point("c"), await point("")], [201, 409, 403, 403]); // only once for the same thing
+  await save(noise(2), "b");
+  await save(noise(2)); // the same thing again
+  let all = await list("b");
+  assert.deepEqual(all.map((v: any) => [v.by, v.checkpoint]), [["orbitkid", 0], ["mossy", 1]]);
+  assert.equal(all[0].created, first);
+  await save(noise(3));
+  assert.deepEqual([(await list()).length, await open(0), await open(1)], [2, noise(2), noise(1)]); // just the last one, and the checkpoint
+  assert.deepEqual([await has("a"), await has("b"), await has("c"), await has("")], [true, true, false, false]);
+  const sizes = db.prepare("SELECT length(data) AS n FROM blobs ORDER BY id").all().map(b => Number(b.n));
+  assert.ok(sizes.length === 3 && sizes[1]! < sizes[0]! / 20 && sizes[2]! < sizes[0]! / 20, String(sizes)); // only what's different
+
+  // going back to the last one swaps them, over and over
+  for (const [back, was] of [[2, 3], [3, 2], [2, 3]] as const) {
+    assert.equal(await save(await open(0)), 200);
+    assert.deepEqual([(await call("GET", "/" + id)).data.files, await open(0), (await list()).length], [noise(back), noise(was), 2]);
+  }
+
+  // only developers see them, only the owner and whoever saved it delete them, and not through another program
+  const other = (await call("POST", "/", "c", { name: "y", files })).data.id;
+  all = await list();
+  const at = (n: number, of = id) => `/${of}/versions/${all[n].id}`;
+  for (const who of ["", "c"]) assert.deepEqual([(await call("GET", `/${id}/versions`, who)).status, (await call("GET", at(0), who)).status, (await call("DELETE", at(0), who)).status], [403, 403, 403]);
+  assert.deepEqual([(await call("GET", at(0, other), "c")).status, (await call("DELETE", at(0, other), "c")).status], [404, 403]);
+  await point("a");
+  all = await list();
+  assert.deepEqual([(await call("GET", at(1), "b")).data.canDelete, (await call("DELETE", at(1), "b")).status, (await call("DELETE", at(2), "b")).status, (await call("DELETE", at(1), "a")).status], [0, 403, 200, 200]);
+  assert.equal((await list()).length, 1);
+
+  // a save that loses to someone else's doesn't change the last one
+  assert.equal((await call("PUT", `/${id}/files`, "a", { base: 1, files })).status, 409);
+  assert.deepEqual(await open(0), noise(3));
+
+  // ten checkpoints, and they don't push each other out
+  const made: number[] = [];
+  for (let i = 0; i < 11; i++) { await save({ a: String(i) }); made.push(await point()); }
+  assert.deepEqual([made, (await list()).length, await open(0), await open(10)], [[...Array(10).fill(201), 409], 11, { a: "9" }, { a: "0" }]);
+
+  // checkpoints stay when the upgrade runs out, but there aren't new ones
+  db.exec("UPDATE people SET paid = 1 WHERE id = 'a'");
+  await save(noise(5));
+  all = await list();
+  assert.deepEqual([all.length, all.every((v: any) => v.checkpoint), await has("a"), await open(9), await point()], [10, true, true, { a: "0" }, 403]);
+
+  await call("DELETE", "/" + id, "a");
+  await call("DELETE", "/" + other, "c");
+  assert.deepEqual([count("versions"), count("blobs")], [0, 0]); // nothing left behind
+  close();
+});
+
+test("upgrading through Stripe", async () => {
+  const { cancelLeft, payments, signed, webhook } = await import("../src/server/routes/payments.ts");
+  const { createHmac } = await import("node:crypto");
+  const db = new DatabaseSync(":memory:"), d1 = fakeD1(db);
+  for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
+  db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('a', '', 'a@x', 1, 0, 0), ('b', '', 'b@x', 1, 0, 0)`);
+  db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy')");
+  // a pretend Stripe
+  const subs = new Map<string, any>(), asked: string[] = [], realFetch = globalThis.fetch;
+  let down = false;
+  const sub = (id: string, status: string, person: string | undefined, end = 2000000000) => subs.set(id, { id, status, customer: "cus_" + person, metadata: person ? { person } : {}, items: { data: [{ current_period_end: end, price: { unit_amount: 1000, recurring: { interval: "year" } } }] } });
+  globalThis.fetch = async (url, init) => {
+    const to = String(url);
+    if (!to.startsWith("https://api.stripe.com/v1/")) return realFetch(url, init);
+    const path = to.slice(26), method = init?.method ?? "GET", body = Object.fromEntries(new URLSearchParams(String(init?.body ?? "")));
+    asked.push(`${method} ${path}` + (init?.body ? " " + JSON.stringify(body) : ""));
+    if (down) return Response.json({ error: { message: "down" } }, { status: 500 });
+    if (path.startsWith("prices?")) return Response.json({ data: path.includes("upgrade_month") ? [{ id: "price_m" }] : [{ id: "price_y" }] });
+    if (path === "checkout/sessions") return Response.json({ url: "https://checkout.stripe.com/c/1" });
+    if (path.startsWith("checkout/sessions/")) return Response.json({ client_reference_id: "a", subscription: "sub_1" });
+    if (path === "billing_portal/sessions") return Response.json({ url: "https://billing.stripe.com/p/1" });
+    if (path.startsWith("subscriptions?customer=")) return Response.json({ data: [...subs.values()].filter(s => s.customer === path.split("=")[1] && s.status !== "canceled") });
+    if (path.startsWith("charges/")) return Response.json({ customer: "cus_a" });
+    const s = subs.get(path.split("/")[1]!);
+    if (!s) return Response.json({ error: { message: "No such subscription" } }, { status: 404 });
+    if (method === "DELETE") s.status = "canceled";
+    if (body.cancel_at_period_end) Object.assign(s, body.cancel_at_period_end === "true" ? { cancel_at_period_end: true, cancel_at: s.items.data[0].current_period_end } : { cancel_at_period_end: false, cancel_at: null });
+    if (body.cancel_at === "") s.cancel_at = null;
+    return Response.json(s);
+  };
+  const who = async (req: express.Request) => req.get("who") || undefined, setup = { site: "http://x", key: "sk_test", hook: "whsec_x" };
+  const server = express().post("/stripe", express.raw({ type: "*/*" }), webhook(d1, setup)).use("/upgrade", express.json(), payments(d1, who, setup)).use("/closed", express.json(), payments(d1, who, { site: "http://x" })).listen(0);
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = async (path: string, who = "", body: object = {}) => { const r = await fetch(at + path, { method: "POST", headers: { who, "Content-Type": "application/json" }, body: JSON.stringify(body) }); return { status: r.status, data: await r.json() as any }; };
+  const sign = (body: string, t = Math.floor(Date.now() / 1000), secret = "whsec_x") => `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")},v0=00`;
+  const event = async (type: string, object: object, signature?: string) => {
+    const body = JSON.stringify({ type, data: { object } });
+    return (await fetch(at + "/stripe", { method: "POST", headers: { "Stripe-Signature": signature ?? sign(body), "Content-Type": "application/json" }, body })).status;
+  };
+  const person = (id: string) => ({ ...db.prepare("SELECT paid, customer, subscription FROM people WHERE id = ?").get(id) }) as any;
+
+  const open = async (path: string) => (await (await fetch(at + path)).json() as any).open;
+  assert.deepEqual([await open("/upgrade"), await open("/closed")], [true, false]); // the notice stays up until there is a key
+  assert.equal((await call("/upgrade")).status, 401);
+  assert.equal((await call("/closed", "a")).status, 503);
+  assert.equal((await call("/upgrade", "nameless")).status, 403);
+  const started = await call("/upgrade", "a", { every: "month" });
+  assert.equal(started.data.url, "https://checkout.stripe.com/c/1");
+  const sent = JSON.parse(asked.find(a => a.startsWith("POST checkout/sessions"))!.slice(23));
+  assert.deepEqual([sent["line_items[0][price]"], sent["managed_payments[enabled]"], sent["subscription_data[metadata][person]"], sent.customer_email, sent.mode], ["price_m", "true", "a", "a@x", "subscription"]);
+  assert.equal((await call("/upgrade/manage", "a")).status, 404); // nothing paid yet
+
+  // only Stripe can say someone paid
+  sub("sub_1", "active", "a");
+  assert.equal(await event("customer.subscription.created", { id: "sub_1" }, "t=1,v1=" + "0".repeat(64)), 400);
+  assert.equal(await event("customer.subscription.created", { id: "sub_1" }, sign("{}")), 400);
+  const late = JSON.stringify({ type: "customer.subscription.created", data: { object: { id: "sub_1" } } });
+  assert.equal(await signed(late, sign(late, Math.floor(Date.now() / 1000) - 301), "whsec_x"), false);
+  assert.equal(await signed(late, sign(late, undefined, "whsec_other"), "whsec_x"), false);
+  assert.equal(person("a").paid, 0);
+  // coming back from paying before the event does, and only for your own payment
+  assert.equal((await call("/upgrade/done", "a", { session: "../charges" })).status, 400);
+  await call("/upgrade/done", "b", { session: "cs_test_1" });
+  assert.deepEqual([person("a").paid, person("b").paid], [0, 0]);
+  await call("/upgrade/done", "a", { session: "cs_test_1" });
+  assert.equal(person("a").paid, 2000000000000);
+  db.exec("UPDATE people SET paid = 0, customer = NULL, subscription = NULL");
+  assert.equal(await event("checkout.session.completed", { subscription: "sub_1" }), 200);
+  assert.deepEqual(person("a"), { paid: 2000000000000, customer: "cus_a", subscription: "sub_1" });
+  assert.equal((await call("/upgrade", "a")).status, 409);
+  assert.equal((await call("/upgrade/manage", "a")).data.url, "https://billing.stripe.com/p/1");
+
+  // canceling keeps the time that's paid for, and it can be undone, even if it was done on Stripe's page
+  const plan = async (who: string) => await (await fetch(at + "/upgrade/plan", { headers: { who } })).json() as any;
+  const now = { cents: 1000, every: "year", until: 2000000000000, ending: false, failing: false };
+  assert.deepEqual([await plan("a"), await plan("b"), await plan("")], [now, {}, {}]);
+  assert.equal((await call("/upgrade/cancel", "b")).status, 404);
+  assert.equal((await call("/upgrade/cancel")).status, 404);
+  assert.equal((await call("/upgrade/cancel", "a")).status, 200);
+  assert.deepEqual([await plan("a"), person("a").paid], [{ ...now, ending: true }, 2000000000000]);
+  await call("/upgrade/cancel", "a", { keep: true });
+  assert.deepEqual(await plan("a"), now);
+  subs.get("sub_1").cancel_at = 2000000000;
+  assert.equal((await plan("a")).ending, true);
+  await call("/upgrade/cancel", "a", { keep: true });
+  assert.deepEqual(await plan("a"), now);
+
+  // with a payment failing it ends right away, so Stripe stops trying the card
+  sub("sub_1", "past_due", "a");
+  assert.equal((await plan("a")).failing, true);
+  await call("/upgrade/cancel", "a");
+  assert.deepEqual([subs.get("sub_1").status, person("a"), await plan("a")], ["canceled", { paid: 0, customer: "cus_a", subscription: null }, {}]);
+
+  // tips: one time, and only sensible amounts
+  assert.equal((await call("/closed/tip", "", { amount: 5 })).status, 503);
+  for (const amount of [0.5, 501, "x", undefined, -5]) assert.equal((await call("/upgrade/tip", "", { amount })).status, 400);
+  assert.equal((await call("/upgrade/tip", "", { amount: "7.29" })).data.url, "https://checkout.stripe.com/c/1");
+  const tip = JSON.parse(asked.findLast(a => a.startsWith("POST checkout/sessions"))!.slice(23));
+  assert.deepEqual([tip.mode, tip["line_items[0][price_data][unit_amount]"], tip["managed_payments[enabled]"]], ["payment", "729", undefined]);
+
+  // promo codes work without Stripe, and last through whatever Stripe says and the code being taken down
+  const code = "a-very-long-pretend-code-1", promo = (who: string, code: string) => call("/closed/promo", who, { code });
+  db.exec(`INSERT INTO promos VALUES ('${code}', 0)`);
+  assert.deepEqual([(await promo("", code)).status, (await promo("b", "nope")).status, (await promo("b", code.toUpperCase())).status, person("b").paid], [401, 404, 404, 0]);
+  sub("sub_1", "active", "a");
+  await event("customer.subscription.updated", { id: "sub_1" });
+  assert.equal((await promo("a", code)).status, 409); // or they'd keep paying
+  assert.equal((await promo("b", ` ${code} `)).status, 200);
+  db.exec("DELETE FROM promos");
+  sub("sub_b", "active", "b");
+  await event("customer.subscription.created", { id: "sub_b" });
+  assert.equal(person("b").paid, 8.64e15);
+  subs.get("sub_b").status = "canceled";
+  await event("customer.subscription.deleted", { id: "sub_b" });
+  assert.deepEqual(person("b"), { paid: 8.64e15, customer: "cus_b", subscription: null });
+
+  // renewing moves the date. The event's own copy is ignored, so an old event can't undo a newer one
+  sub("sub_1", "past_due", "a", 2100000000);
+  await event("customer.subscription.updated", { id: "sub_1", status: "canceled" });
+  assert.equal(person("a").paid, 2100000000000);
+  sub("sub_old", "canceled", "a");
+  await event("customer.subscription.deleted", { id: "sub_old" });
+  assert.equal(person("a").paid, 2100000000000);
+  sub("sub_dash", "active", undefined); // made in the Dashboard
+  await event("customer.subscription.created", { id: "sub_dash" });
+  assert.equal(subs.get("sub_dash").status, "active");
+
+  // a partial refund changes nothing, a full one or a dispute ends it
+  await event("charge.refunded", { customer: "cus_a", refunded: false });
+  assert.equal(subs.get("sub_1").status, "past_due");
+  await event("charge.dispute.created", { charge: "ch_1" });
+  assert.equal(subs.get("sub_1").status, "canceled");
+  await event("customer.subscription.deleted", { id: "sub_1" });
+  assert.deepEqual(person("a"), { paid: 0, customer: "cus_a", subscription: null });
+
+  // paying, then deleting the account, stops the subscription
+  sub("sub_2", "active", "b");
+  await event("customer.subscription.created", { id: "sub_2" });
+  db.exec(`DELETE FROM "user" WHERE id = 'b'`);
+  down = true;
+  await cancelLeft(d1, "sk_test");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM cancels").get()!.n, 1); // tries again later
+  down = false;
+  await cancelLeft(d1, "sk_test");
+  assert.equal(subs.get("sub_2").status, "canceled");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM cancels").get()!.n, 0);
+  sub("sub_3", "active", "b"); // and one that shows up after
+  await event("customer.subscription.created", { id: "sub_3" });
+  assert.equal(subs.get("sub_3").status, "canceled");
+
+  globalThis.fetch = realFetch;
+  server.close();
 });

@@ -1,4 +1,4 @@
-// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions and developers are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
+// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions, developers and history are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
 import type { Settings } from "../../programSettings.ts";
 import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
@@ -11,7 +11,7 @@ import { createRunner } from "../runner.ts";
 import { askReport } from "../popup.ts";
 import { tell } from "../tell.ts";
 import { again, changed, here, leavePage, onLeave, turn, untilLeave } from "../visit.ts";
-import { askSettings, fork, remove, rename, suggest } from "./manage.ts";
+import { askSettings, fork, hide, remove, rename, suggest } from "./manage.ts";
 import { docsTab, pickTab, programTop, tabList, type Tab } from "./top.ts";
 
 const address = (id: string, tab: Tab) => `/program/${id}${tab === "Run" ? "" : "/" + tab.toLowerCase()}`;
@@ -40,7 +40,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     box.className = "run-area";
     return p => {
       const runner = createRunner(box.appendChild(document.createElement("section")));
-      const load = (settings: Settings) => runner.load({ name: p.name, by: p.by, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img, console: settings.console });
+      const load = (settings: Settings) => runner.load({ name: p.name, by: p.runsAt, owner: p.since, files: new Map(Object.entries(p.files)), thumb: p.img, console: settings.console });
       load(p.settings);
       addEventListener("settings", e => load((e as CustomEvent).detail), { signal: untilLeave() });
       onLeave(runner.destroy);
@@ -53,7 +53,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
-      signedIn: !!me.name, open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
+      signedIn: !!me.name, paid: !!me.paid, open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.runsAt, owner: p.since, thumb: p.img }),
     });
   }],
   ["docs", async (box, id, path) => {
@@ -76,7 +76,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     return p => {
       if (error) return void tell(error);
       box.innerHTML = `
-        ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by ${personLink(p.fromBy, p.fromNick)}</p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
+        ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by ${personLink(p.fromBy, p.fromNick)}</p>` : p.isFork ? `<p class="quiet">Forked from a program that isn't here anymore</p>` : ""}
         ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="none">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
       if (forks.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere((forks as any[]).map(toCard), { Top: (a, b) => b.likes - a.likes, Recent: () => 0 }, 12));
       else $("first-fork").onclick = () => document.querySelector<HTMLElement>(".fork")!.click();
@@ -90,6 +90,11 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
   ["developers", async (box, id) => {
     const [{ openDevelopers }, { data: p, error }, me] = await Promise.all([here(import("./developers.ts")), getProgram(id), getMe()]);
     if (!error) await openDevelopers(box, p, me.name, to(id));
+  }],
+  ["history", async (box, id, n) => {
+    const [{ listVersions, openVersion }, { data: p, error }] = await Promise.all([here(import("./history.ts")), getProgram(id)]);
+    const to = { version: (n: number) => address(id, "History") + "/" + n, person: profileOf, list: () => location.href = address(id, "History"), code: () => open(id) };
+    if (!error) await (n ? openVersion(box, p, n, to) : listVersions(box, id, to));
   }],
 ]);
 
@@ -151,18 +156,18 @@ export default async (swap: Swap) => {
 
 function drawTop(p: any, me: Me, tab: string) {
   const id: string = p.id;
-  const tabs: Tab[] = ["Run", "Code", "Docs", "Discussion", "Forks", ...(p.everSuggested ? ["Suggestions" as const] : []), "Developers"];
+  const tabs: Tab[] = ["Run", "Code", "Docs", ...(p.private ? [] : ["Discussion" as const, "Forks" as const]), ...(p.everSuggested ? ["Suggestions" as const] : []), "Developers", ...(p.history ? ["History" as const] : [])];
   const onLike = async (on: boolean) => {
     if (!me.name) return void (location.href = "/account");
     return !tell((await call(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
   };
   const onPost = async () => {
     const { askPost, postTeams } = await here(import("../news/PostForm.tsx")), url = address(id, "Run");
-    const programs = (me.programs ?? []).map((o: any) => ({ ...o, url: address(o.id, "Run") }));
+    const programs = (me.programs ?? []).filter(o => !o.private).map((o: any) => ({ ...o, url: address(o.id, "Run") }));
     if (!programs.some((o: any) => o.id === id)) programs.unshift({ id, name: p.name, by: p.by, byNick: p.byNick, img: p.img, url });
     if (await askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()), start: url, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) tell("Posted.", "good");
   };
-  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
+  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, canSuggest: p.canSave && p.fromId });
   let forking = -1;
   const forkIt = async () => {
     if (forking === turn()) return; // a double click would make two
@@ -197,5 +202,9 @@ function drawTop(p: any, me: Me, tab: string) {
   };
   if (!p.isOwner) return;
   $("rename").onclick = async () => { if (await rename(id, p.name)) again(); };
+  $("hide").onclick = async () => {
+    if (!p.private && !me.paid) return void (location.href = "/upgrade");
+    if (await hide(id, p.name, !p.private)) again();
+  };
   $("delete").onclick = () => remove(id, p.name);
 }
