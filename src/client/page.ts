@@ -75,7 +75,7 @@ export const handle = (name: string, nick?: string) => nick && nick !== name ? `
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
 export const personLink = (name: string, nick?: string, kind = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${esc(nick || name)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null }[] };
+export type Me = { name?: string; agree?: boolean; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
@@ -178,6 +178,8 @@ export const show = (me: Me, page = on) => {
     link.classList.toggle("is-selected", here);
     link.ariaCurrent = here ? "page" : null;
   }
+  const ask = !!me.agree && page !== "legal" && page !== "settings"; // so you can read them, or delete your account instead
+  if (ask || $("agree")) void import("./agree.ts").then(m => m.default(ask));
 };
 /** closed is for pages that start without the sidebar */
 export const setSide = (closed?: string) => {
