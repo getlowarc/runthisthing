@@ -1464,7 +1464,7 @@ test("private programs don't show up anywhere", async () => {
   assert.deepEqual([(await call("GET", "/" + id, "d")).status, (await call("POST", `/${id}/join`, "c")).status, (await call("POST", `/${id}/join`, "d")).status, (await call("GET", "/" + id, "d")).status], [404, 403, 200, 200]);
   assert.deepEqual([(await call("POST", `/${id}/leave`, "d")).status, (await call("GET", "/" + id, "d")).status], [200, 404]);
 
-  // it stays private when the upgrade runs out, and going public is always free
+  // it stays private when the upgrade runs out, and going public doesn't need one
   db.exec("UPDATE people SET paid = 1 WHERE id = 'a'");
   assert.deepEqual([(await call("GET", "/" + id, "c")).status, (await call("GET", "/" + id, "a")).status, (await call("PUT", `/${id}/files`, "a", { base: (await call("GET", "/" + id, "a")).data.updated, files })).status], [404, 200, 200]);
   assert.deepEqual([(await hide("a", false)).status, (await call("GET", "/" + id, "c")).status, (await call("GET", `/${id}/comments`, "c")).data.length], [200, 200, 2]);
