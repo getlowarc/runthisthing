@@ -4,6 +4,9 @@ import { addressOf } from "../address.ts";
 import { build } from "./editor/build.ts";
 import { isFolder, mainKey, mainOf, type Files } from "./editor/files.ts";
 import * as icons from "./icons.ts";
+import { button } from "./program/parts.ts";
+import { send } from "./send.ts";
+import { tell } from "./tell.ts";
 
 export type Program = {
   name: string;
@@ -31,16 +34,11 @@ frames.content = "frame-src blob: *." + domain;
 
 /** Asks moderators to let programs load from a site */
 function requestButton(url: string) {
-  const b = document.createElement("button");
-  b.className = "btn btn-second can-load";
-  b.innerHTML = "<span>Request</span>";
-  b.onclick = async () => {
-    b.classList.add("is-loading");
-    const { error } = await api("/sites", { url });
-    b.classList.remove("is-loading");
-    b.disabled = !error;
-    b.firstElementChild!.textContent = error || "Requested";
-  };
+  const b = button("Request", "btn-second", async () => {
+    if (!await send(b, () => api("/sites", { url }))) return;
+    b.disabled = true;
+    b.firstElementChild!.textContent = "Requested";
+  });
   return b;
 }
 
@@ -51,7 +49,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
   root.innerHTML = `
     <div class="stage">
       <div class="screen">
-        <div class="cover"><img alt="" hidden><button class="btn btn-main can-load" aria-label="Run">${icons.play}</button><p role="alert" hidden></p></div>
+        <div class="cover"><img alt="" hidden><button class="btn btn-main can-load" aria-label="Run">${icons.play}</button></div>
       </div>
     </div>
     <div class="run-bar">
@@ -67,7 +65,8 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     </div>`;
 
   const get = <T extends HTMLElement>(css: string) => root.querySelector<T>(css)!;
-  const stage = get(".stage"), screen = get(".screen"), cover = get(".cover"), badge = get(".badge"), note = get(".cover p");
+  const stage = get(".stage"), screen = get(".screen"), cover = get(".cover"), badge = get(".badge");
+  let said = false; // something is wrong with running it
   const panel = get(".console"), lines = get(".console-lines"), thumb = get<HTMLImageElement>("img");
   const play = get<HTMLButtonElement>(".cover .btn"), clearButton = get(".console-top .btn"), askForm = get<HTMLFormElement>(".console-ask"), answer = get<HTMLInputElement>(".console-ask input");
   type B = HTMLButtonElement;
@@ -161,7 +160,6 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     frame?.remove();
     next?.remove();
     frame = next = waiting = undefined;
-    note.hidden = true;
     cover.hidden = false;
     stopButton.disabled = restartButton.disabled = true;
     fit();
@@ -173,19 +171,17 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     const online = await fetch("/icon.svg", { method: "HEAD", cache: "no-store" }).then(r => r.ok, () => false);
     if (waiting !== from) return;
     stop();
-    note.textContent = online ? `It looks like ${domain} is blocked on this device or network. Programs need it to run. Ask whoever manages it to allow ${domain} and *.${domain}.` : "Can't connect. Check your internet.";
-    note.hidden = false;
+    said = tell(online ? `It looks like ${domain} is blocked on this device or network. Programs need it to run. Ask whoever manages it to allow ${domain} and *.${domain}.` : "Can't connect. Check your internet.");
   };
 
   const run = (focus = true, waited = false) => {
     clearTimeout(soon);
     clear();
     onBlock?.();
-    note.hidden = true;
+    if (said) said = tell("");
     if (!mainOf(program.files)) {
       stop();
-      note.textContent = "There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby, C, GLSL or blocks file's menu." : "");
-      note.hidden = false;
+      said = tell("There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby, C, GLSL or blocks file's menu." : ""));
       return;
     }
     if (program.console && !frame && !next) openConsole(true);

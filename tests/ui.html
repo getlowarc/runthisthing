@@ -51,8 +51,8 @@
     <div class="row" id="tabs"></div>
     <p><button class="btn btn-main can-load" id="load"><span><svg><use href="#player-play"/></svg>Run</span></button></p>
 
-    <h2>Notice</h2>
-    <p class="notice">Not ready yet. This opens soon.</p>
+    <h2>Messages</h2>
+    <p class="row" id="toasts"></p>
 
     <h2>Cards</h2>
     <div class="cards" id="cards"></div>
@@ -82,6 +82,11 @@
 
     $("tabs").innerHTML = ["Run", "Code", "Docs", "Discussion", "Forks", "Developers"]
       .map((t, i) => `<button class="btn ${i ? "" : "is-selected"}"><span>${t}</span></button>`).join("");
+
+    const { tell } = await import("/src/client/tell.ts");
+    const says = { good: "Posted.", info: "Check your email.", caution: "Save your changes first.", bad: "Something broke on our end. Try again." };
+    $("toasts").innerHTML = Object.keys(says).map(k => `<button class="btn btn-second" value="${k}"><span>${k}</span></button>`).join("");
+    $("toasts").onclick = e => { const k = e.target.closest("button")?.value; if (k) tell(says[k], k); };
 
     $("cards").innerHTML = programs.map(p => card(p)).join("");
     $("card-states").innerHTML = states.map(s => `<div><p class="quiet">${s}</p>${card(programs[0], s)}</div>`).join("");

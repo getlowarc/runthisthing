@@ -14,8 +14,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "../../../sandbox/blocks.js";
 import * as icons from "../icons.ts";
+import { esc } from "../page.ts";
 import { askName } from "../program/manage.ts";
-import { ask, sure } from "../program/parts.ts";
+import { ask, sure } from "../popup.ts";
 import "./blocks.css";
 import { languageFor, loadLanguage } from "./Editor.tsx";
 import { linked } from "./build.ts";
@@ -47,7 +48,7 @@ Blockly.setLocale({
 });
 Blockly.dialog.setPrompt(async (label, start, done) => done(await askName(label.replace(/:$/, ""), start) ?? null));
 Blockly.dialog.setConfirm(async (question, done) => done(!!await sure(question, "Delete")));
-Blockly.dialog.setAlert(async (text, done) => { await ask(`<p class="ask-name"></p><button class="btn btn-main" value="yes"><span>OK</span></button>`, box => box.querySelector("p")!.textContent = text); done?.(); });
+Blockly.dialog.setAlert(async (text, done) => { await ask(`<p>${esc(text)}</p><button class="btn btn-main" value="yes"><span>OK</span></button>`); done?.(); });
 Blockly.ContextMenuRegistry.registry.unregister("blockInline");
 // new items in a list start as 0 instead of a hole, and undoing the gear puts every number back where it was
 const listBlock = Blockly.Blocks.lists_create_with, { compose, saveExtraState, loadExtraState } = listBlock;
@@ -271,12 +272,12 @@ export default function Blocks({ path, files, wrong, onChange, onRun }: Props) {
     if (at) space.current!.centerOnBlock(at.id);
   }, [wrong]);
 
-  if (bad) return <p className="quiet none">This file has a mistake in it.</p>;
+  if (bad) return <p className="none">This file has a mistake in it.</p>;
   return (
     <div className="blocks" onKeyDownCapture={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); onRun(); } }}>
       <div className="block-space" ref={box} inert={code} />
       {code && <Code text={text} path={path} files={files} />}
-      <button className={"btn btn-second" + (code ? " is-selected" : "")} aria-pressed={code} onClick={() => setCode(!code)}><span>Code</span></button>
+      <button className="btn btn-second" aria-pressed={code} onClick={() => setCode(!code)}><span>Code</span></button>
     </div>
   );
 }

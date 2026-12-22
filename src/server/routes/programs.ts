@@ -100,7 +100,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.get("/invites", async (req, res) => {
-    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, ${type}, o.name AS by, o.nick AS byNick, EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = i.person) AS owning FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
+    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, ${type}, o.name AS by, o.nick AS byNick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS byImg, EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = i.person) AS owning FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
       .bind(await userId(req) ?? "").all();
     res.json(results);
   });

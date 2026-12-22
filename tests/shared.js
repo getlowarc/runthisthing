@@ -25,4 +25,12 @@ const example = {
 };
 const programTop = (selected, name) => top.programTop(selected, name, example);
 
-Object.assign(globalThis, page, cards, { art, square, programs, mine, show, programTop });
+const pick = (row, then) => row.onclick = e => {
+  const b = e.target.closest(".btn");
+  if (!b) return;
+  row.querySelector(".is-selected")?.classList.remove("is-selected");
+  b.classList.add("is-selected");
+  then?.(b);
+};
+
+Object.assign(globalThis, page, cards, { pick, art, square, programs, mine, show, programTop });

@@ -1,9 +1,11 @@
 // The file tree. Works like the one in VS Code
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import * as icons from "../icons.ts";
-import { Menu, type Item } from "../Menu.tsx";
+import { openMenu, type Item } from "../menu.ts";
 import { isFolder, isIn, isPage, list, mainOf, movePath, nameError, nameOf, outermost, parentOf, type Files } from "./files.ts";
 import { FileIcon, Icon } from "./Icon.tsx";
+import { sure } from "../popup.ts";
+import { tell } from "../tell.ts";
 
 type Props = {
   files: Files;
@@ -26,15 +28,18 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number }>();
   const boxed = useRef(false);
   const [edit, setEdit] = useState<Edit>();
-  const [menu, setMenu] = useState<{ x: number; y: number; path: string }>();
   const [drop, setDrop] = useState<string>();
-  const [deleting, setDeleting] = useState<string[]>();
   const dragged = useRef<string[]>([]);
   const tree = useRef<HTMLDivElement>(null);
 
   const expand = (...folders: string[]) => setOpen(old => new Set([...old, ...folders]));
   const close = (folder: string) => setOpen(old => new Set([...old].filter(f => f !== folder)));
   const focus = () => tree.current?.focus();
+  const askDelete = async (paths: string[]) => {
+    const many = paths.length > 1;
+    if (await sure(`Delete ${many ? `these ${paths.length}` : nameOf(paths[0]!)}${paths.some(isFolder) ? ` and everything in ${many ? "them" : "it"}` : ""}? You can't undo this.`, "Delete")) onDelete(paths);
+    focus();
+  };
 
   useEffect(() => {
     if (!active) return;
@@ -133,21 +138,28 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
       " ": () => picked && act(picked),
       F2: () => picked && rename(picked),
       Escape: () => setPicked(picked),
-      Delete: () => picked && setDeleting(withIt(picked)),
+      Delete: () => picked && askDelete(withIt(picked)),
     };
     if (!keys[e.key]) return;
     e.preventDefault();
     keys[e.key]!();
   };
 
-  const showMenu = (e: MouseEvent, path: string) => {
-    e.preventDefault();
+  const menuFor = (path: string): Item[] => chosen.length > 1 && isChosen(path) ? [["Delete", () => askDelete(withIt(path))]] : [
+    ["New file", () => create("file", path)],
+    ["New folder", () => create("folder", path)],
+    ...(isPage(path) && path !== main ? [["Set as main file", () => onMain(path)]] satisfies Item[] : []),
+    ...(path ? [["Rename", () => rename(path)], ["Delete", () => askDelete([path])]] satisfies Item[] : []),
+  ];
+  const showMenu = (e: MouseEvent<HTMLElement>, path: string) => {
     e.stopPropagation();
+    if (path && !isChosen(path)) setPicked(path);
+    focus(); // so you're back here when it closes
+    if (e.type === "click") return openMenu(e.currentTarget as HTMLButtonElement, menuFor(path));
+    e.preventDefault();
     // the keyboard's menu key has no mouse position, so use the row
     const row = document.getElementById("file " + path)?.getBoundingClientRect();
-    const mouse = e.button === 2 || e.type === "click";
-    if (path && !isChosen(path)) setPicked(path);
-    setMenu({ x: mouse ? e.clientX : (row?.left ?? 0) + 40, y: mouse ? e.clientY : row?.bottom ?? 0, path });
+    openMenu(e.button === 2 ? { x: e.clientX, y: e.clientY } : { x: (row?.left ?? 0) + 40, y: row?.bottom ?? 0 }, menuFor(path));
   };
 
   const canDrop = (to: string) => {
@@ -246,28 +258,9 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
             </div>
           );
         })}
-        {!rows.length && <p className="quiet">No files yet.</p>}
+        {!rows.length && <p className="none">No files yet.</p>}
         {box && <div className="select-box" style={box} />}
       </div>
-
-      {menu && (
-        <Menu x={menu.x} y={menu.y} onClose={() => { setMenu(undefined); focus(); }} items={chosen.length > 1 && isChosen(menu.path) ? [["Delete", () => setDeleting(withIt(menu.path))]] : [
-          ["New file", () => create("file", menu.path)],
-          ["New folder", () => create("folder", menu.path)],
-          ...(isPage(menu.path) && menu.path !== main ? [["Set as main file", () => onMain(menu.path)]] satisfies Item[] : []),
-          ...(menu.path ? [["Rename", () => rename(menu.path)], ["Delete", () => setDeleting([menu.path])]] satisfies Item[] : []),
-        ]} />
-      )}
-
-      {deleting && (
-        <dialog className="ask" ref={d => { if (d && !d.open) d.showModal(); }} aria-labelledby="ask" onClose={() => { setDeleting(undefined); focus(); }}>
-          <p id="ask">Delete {deleting.length > 1 ? `these ${deleting.length}` : nameOf(deleting[0]!)}{deleting.some(isFolder) && " and everything in " + (deleting.length > 1 ? "them" : "it")}? You can't undo this.</p>
-          <form method="dialog">
-            <button className="btn btn-second"><span>Cancel</span></button>
-            <button className="btn btn-danger" onClick={() => onDelete(deleting)}><span>Delete</span></button>
-          </form>
-        </dialog>
-      )}
     </div>
   );
 }
@@ -280,6 +273,7 @@ function NameInput({ edit, files, pad, onDone }: InputProps) {
   const input = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const error = nameError(files, edit.folder, name, edit.path);
+  const wrong = name && error;
   const folder = edit.kind === "folder" || (!!edit.path && isFolder(edit.path));
 
   useEffect(() => {
@@ -287,6 +281,8 @@ function NameInput({ edit, files, pad, onDone }: InputProps) {
     input.current!.focus();
     input.current!.setSelectionRange(0, dot > 0 && !folder ? dot : old.length);
   }, []);
+
+  useEffect(() => { if (tell(wrong)) return () => void tell(""); }, [wrong]);
 
   const end = (name?: string, backToTree = false) => {
     if (done.current) return;
@@ -299,7 +295,7 @@ function NameInput({ edit, files, pad, onDone }: InputProps) {
       <span className="arrow" />
       <FileIcon path={folder ? "x/" : name || "x"} />
       <input
-        ref={input} value={name} aria-label={folder ? "Folder name" : "File name"} aria-invalid={!!(name && error)} spellCheck={false} autoComplete="off"
+        ref={input} value={name} aria-label={folder ? "Folder name" : "File name"} aria-invalid={!!wrong} spellCheck={false} autoComplete="off"
         onChange={e => setName(e.target.value)}
         onBlur={() => end(error ? undefined : name)}
         onKeyDown={e => {
@@ -308,7 +304,6 @@ function NameInput({ edit, files, pad, onDone }: InputProps) {
           if (e.key === "Enter" && !error) end(name, edit.kind !== "file");
         }}
       />
-      {name && error && <p className="file-error" role="alert">{error}</p>}
     </div>
   );
 }

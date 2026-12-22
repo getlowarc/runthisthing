@@ -8,6 +8,7 @@ import { unread } from "./notifications.ts";
 import { by, card, img, likeFrom, type } from "./programs.ts";
 import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
+import { colorsFrom } from "../../colors.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
 
@@ -33,7 +34,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.json({ signedIn: false });
-    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
+    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, colors, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
       iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
         + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?`).bind(id).first(),
       db.prepare(`SELECT p.id, p.name, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
@@ -49,6 +50,15 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     if (!id) return void res.status(401).json({ error: "Sign in first." });
     if (req.body?.terms !== terms) return void res.status(409).json({ error: "Reload the page, then try again." }); // an old tab
     await db.prepare(`UPDATE "user" SET terms = ? WHERE id = ?`).bind(terms, id).run();
+    res.json({});
+  });
+
+  router.put("/me/colors", async (req, res) => {
+    const id = await userId(req), colors = colorsFrom(req.body?.colors);
+    if (!id) return void res.status(401).json({ error: "Sign in first." });
+    if (!colors) return void res.status(400).json({ error: "That request doesn't look right." });
+    const { meta } = await db.prepare("UPDATE people SET colors = ? WHERE id = ?").bind(colors, id).run();
+    if (!meta.changes) return void res.status(403).json({ error: "Pick a username first." });
     res.json({});
   });
 

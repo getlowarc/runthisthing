@@ -1,6 +1,8 @@
 // Cards and grids of them, for the pages that aren't React
 import { api } from "./account/account.ts";
-import { $, esc, icon, personLink, pick, short, typeIcon } from "./page.ts";
+import { $, esc, icon, personLink, picks, short, typeIcon } from "./page.ts";
+import { send } from "./send.ts";
+import { tell } from "./tell.ts";
 
 /** icon is for when there's no picture. counts go at the bottom */
 export type Card = { name: string; url: string; icon: string; img?: string; by?: string; byNick?: string; counts?: string; newTab?: boolean };
@@ -23,10 +25,8 @@ export const cardGrid = <C extends Card>(row: HTMLElement, box: HTMLElement, sor
   let sort: string, page = 0, seen = new Set<string>(), latest: object;
   const next = async () => {
     const mine = latest = {};
-    more.classList.add("is-loading");
     const got = await load(sort, page);
     if (latest !== mine) return; // you picked another sort since
-    more.classList.remove("is-loading");
     if (!got) return;
     more.hidden = !got.more;
     if (!page) { grid.replaceChildren(); seen = new Set(); }
@@ -38,12 +38,8 @@ export const cardGrid = <C extends Card>(row: HTMLElement, box: HTMLElement, sor
     if (page++) grid.children[from]?.querySelector("a")!.focus({ preventScroll: true }); // keyboards carry on from the new ones
   };
   const start = (by: string) => { sort = by; page = 0; return next(); };
-  row.innerHTML = sorts.map((by, i) => `<button class="btn${i ? "" : " is-selected"}" value="${by}" aria-pressed="${!i}"><span>${by}</span></button>`).join("");
-  pick(row, b => {
-    for (const other of row.children) other.ariaPressed = String(other === b);
-    start(b.value);
-  });
-  more.onclick = next;
+  picks(row, "Sort", sorts, sorts[0], start);
+  more.onclick = () => send(more, next);
   return start(sorts[0]!);
 };
 export const sortHere = <C extends Card>(all: C[], sorts: Record<string, (a: C, b: C) => number>, step: number) => (by: string, page: number) => ({ cards: all.toSorted(sorts[by]).slice(page * step, (page + 1) * step), more: all.length > (page + 1) * step });
@@ -56,12 +52,11 @@ export const toCard = (p: any): Card & { likes: number } => ({
 export const findPrograms = (sort: string, page = 0, q = "") => api(`/programs?sort=${sort.toLowerCase()}&page=${page}&q=${encodeURIComponent(q)}`);
 /** The grid on Community and Search. first is its first page, already loaded */
 export const programGrid = (sorts: string[], first: Awaited<ReturnType<typeof findPrograms>>, q = "") => {
-  const problem = document.querySelector("main [role=alert]")!;
   let ready: typeof first | undefined = first;
   return cardGrid($("sort"), $("page"), sorts, async (sort, page) => {
     const { data, error } = ready ?? await findPrograms(sort, page, q);
     ready = undefined;
-    problem.textContent = error;
+    tell(error);
     return error ? undefined : { cards: data.programs.map(toCard), more: data.more };
   });
 };

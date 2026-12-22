@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, call } from "../account/account.ts";
 import { askName, fork } from "../program/manage.ts";
+import { ask, buttons, sure } from "../popup.ts";
+import { tell } from "../tell.ts";
 import { again } from "../visit.ts";
 import { keyFor, readDraft, type Draft } from "./draft.ts";
 import { sameFiles, type Files } from "./files.ts";
@@ -17,7 +19,6 @@ export type Saved = {
   signedIn: boolean;
   canSave: boolean;
   settings?: object;
-  signUp: string;
   open: (id: string) => void;
   onFiles?: (paths: Iterable<string>) => void;
 };
@@ -26,9 +27,6 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
   const [saved, setSaved] = useState<Files | undefined>(() => theirs && draft?.from ? new Map(Object.entries(draft.from)) : start?.files);
   const [base, setBase] = useState(draft?.base ?? start?.updated ?? 0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [newer, setNewer] = useState(draft && start && !theirs && draft.base !== start.updated ? start.updated : 0);
-  const [restored, setRestored] = useState(!!draft);
   const key = keyFor(start?.id ?? start?.kind);
   const changed = !!saved && !sameFiles(files, saved);
   const [cooling, setCooling] = useState(false);
@@ -55,9 +53,11 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
   const save = async (over = base) => {
     if (!start) return;
     if (busy || cooling) return void (wanted.current = changed);
-    if (!start.signedIn) return setError("no account");
+    if (!start.signedIn) {
+      if (await sure("You need to sign in first.", "Sign in", { kind: "btn-main" })) location.href = "/account?next=" + encodeURIComponent(location.pathname);
+      return;
+    }
     setBusy(true);
-    setError("");
     const thumb = (await picture()).split("base64,")[1];
     const name = start.id ? "" : await askName("Name your program");
     if (!start.id && !name) return setBusy(false);
@@ -72,12 +72,12 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     }
     if (error) {
       setBusy(false);
-      if (data.updated) setNewer(data.updated);
-      else setError(error);
+      if (data.updated) void askNewer(data.updated);
+      else tell(error);
       return;
     }
-    setNewer(0);
-    setRestored(false);
+    tell("");
+    tell("", "caution");
     if (!start.id || theirs) {
       now.current.over = true;
       keep();
@@ -118,27 +118,32 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     return () => { gone.current = true; keep(); removeEventListener("keydown", onKey); removeEventListener("pagehide", keep); removeEventListener("beforeunload", onLeave); };
   }, []);
 
-  if (!start) return {};
-
   const throwAway = () => {
     now.current.over = true;
     keep();
     again();
   };
+  const askNewer = async (at: number) => {
+    if (document.querySelector("dialog.ask")) return;
+    let newer = false;
+    const box = await ask(`<p>A newer version was saved after you opened this.</p>${buttons("Save mine", "btn-main", "Cancel", `<button class="btn btn-second" value="yes"><span>Open newest</span></button>`)}`, {
+      fill: box => box.querySelector<HTMLElement>(".btn-second[value]")!.onclick = () => { newer = true; },
+    });
+    if (box) newer ? throwAway() : void latest.current(at);
+  };
+  useEffect(() => { // you left with changes here
+    if (!start || !draft) return;
+    if (!changed) return setBase(start.updated);
+    if (!theirs && draft.base !== start.updated) void askNewer(start.updated);
+    else tell("Unsaved changes.", "caution", { word: start.id ? "Go back to the saved version" : "Start over", go: throwAway });
+  }, []);
+
+  if (!start) return {};
   return {
     button: (
       <button className={"btn can-load save" + (changed ? " is-changed" : "") + (changed || !start.id ? " btn-main" : " btn-second") + (busy ? " is-loading" : "")} disabled={cooling} title={theirs ? "Fork (Ctrl+S)" : "Save (Ctrl+S)"} onClick={() => save()}>
         <span>{theirs ? "Fork" : cooling && !changed ? "Saved" : "Save"}</span>
       </button>
     ),
-    note: <>
-      {newer ? (
-        <p className="save-note" role="alert">A newer version was saved after you opened this. <button className="link" onClick={throwAway}>Open the newer one</button> <button className="link" onClick={() => save(newer)}>Save mine over it</button></p>
-      ) : error ? (
-        <p className="save-note" role="alert">{error === "no account" ? <><a href={start.signUp}>Sign in</a> to save.</> : error}</p>
-      ) : restored && changed && (
-        <p className="save-note">Unsaved changes. <button className="link" onClick={throwAway}>{start.id ? "Go back to the saved version" : "Start over"}</button></p>
-      )}
-    </>,
   };
 }

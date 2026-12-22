@@ -8,5 +8,5 @@ export default async (swap: Swap) => {
   await programGrid(["Trending", "Recent", "Top"], first);
   if (first.error || first.data.programs.length) return;
   $("sort").hidden = true;
-  $("page").innerHTML = `<p class="quiet">No programs yet.</p><a class="btn btn-main" href="/program/new"><span>${icon("plus")}New program</span></a>`;
+  $("page").innerHTML = `<p class="none">No programs yet.</p><a class="btn btn-main" href="/program/new"><span>${icon("plus")}New program</span></a>`;
 };

@@ -459,6 +459,20 @@ test("your picture and programs", async () => {
   close();
 });
 
+test("color presets", async () => {
+  const { call, close } = await start();
+  const side = { main: "#112233", accent: "#445566", bg: "#ffffff", card: "#eeeeee" }, one = { id: "x-1", name: "Mine", light: side, dark: side };
+  const save = async (colors: unknown, who = "a") => (await call("PUT", "/me/colors", who, { colors: typeof colors === "string" ? colors : JSON.stringify(colors) })).status;
+  const mine = async (who = "a") => (await call("GET", "/me", who)).data.colors;
+  assert.equal(await mine(), null);
+  assert.equal(await save({ on: "x-1", mine: [{ ...one, extra: 1 }] }), 200);
+  assert.deepEqual([JSON.parse(await mine()), await mine("b")], [{ on: "x-1", mine: [one] }, null]);
+  const bad = [{ ...side, bg: "red;}" }, { ...side, bg: '#fff"><b' }, {}].map(light => ({ on: "x-1", mine: [{ ...one, light }] }));
+  for (const colors of [...bad, "nope", "null", { on: "x-1" }, { on: '"', mine: [] }, { on: "x-1", mine: Array(11).fill(one) }, { on: "x-1", mine: [{ ...one, name: " " }] }]) assert.equal(await save(colors), 400);
+  assert.deepEqual([await save({ on: "x-1", mine: Array(10).fill({ ...one, name: "w".repeat(30), id: "x".repeat(36) }) }), await save({ on: "sunset", mine: [] }, ""), await save({ on: "sunset", mine: [] }, "nameless")], [200, 401, 403]);
+  close();
+});
+
 test("agreeing again when the Terms change", async () => {
   const { terms } = await import("../src/terms.ts"), { call, db, close } = await start();
   db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, terms) VALUES ('a', '', 'a@x', 1, 0, 0, '2020-01-01'), ('b', '', 'b@x', 1, 0, 0, '${terms}'), ('c', '', 'c@x', 1, 0, 0, NULL)`);

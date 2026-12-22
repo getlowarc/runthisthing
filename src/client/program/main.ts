@@ -8,6 +8,7 @@ import { isBlocks, mainKey } from "../editor/files.ts";
 import { $, esc, getMe, icon, personLink, show, typeIcon, type Me } from "../page.ts";
 import { profileOf } from "../people/bond.ts";
 import { createRunner } from "../runner.ts";
+import { askReport } from "../popup.ts";
 import { tell } from "../tell.ts";
 import { again, changed, here, leavePage, onLeave, turn, untilLeave } from "../visit.ts";
 import { askSettings, fork, remove, rename, suggest } from "./manage.ts";
@@ -52,7 +53,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
-      signedIn: !!me.name, signUp: "/account", open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
+      signedIn: !!me.name, open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.by, owner: p.since, thumb: p.img }),
     });
   }],
   ["docs", async (box, id, path) => {
@@ -63,7 +64,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { loadComments, openDiscussion } = await here(import("../comments/Discussion.tsx"));
     const saveTo = `/programs/${id}/comments`, { comments, error } = await loadComments(saveTo);
     return (p, me) => {
-      if (error) box.textContent = error;
+      if (error) tell(error);
       else openDiscussion(box, {
         user: me.name, nick: me.nick, img: me.img, owner: p.by, developers: p.canSave ? [me.name!] : [], start: comments, saveTo,
         onCount: n => { document.querySelector('.program-tabs [title="Discussion"] .quiet')!.textContent = n ? " " + n : ""; },
@@ -73,10 +74,10 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
   ["forks", async (box, id) => {
     const { data: forks, error } = await api(`/programs/${id}/forks`);
     return p => {
-      if (error) return void (box.textContent = error);
+      if (error) return void tell(error);
       box.innerHTML = `
         ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by ${personLink(p.fromBy, p.fromNick)}</p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
-        ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="quiet">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
+        ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="none">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
       if (forks.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere((forks as any[]).map(toCard), { Top: (a, b) => b.likes - a.likes, Recent: () => 0 }, 12));
       else $("first-fork").onclick = () => document.querySelector<HTMLElement>(".fork")!.click();
     };
@@ -127,7 +128,7 @@ export default async (swap: Swap) => {
   const [me, { data: p, error }, draw] = await Promise.all([getMe(), id === "new" ? startNew(asked, starter) : getProgram(id), screens.get(tab)!(box, starter ? "new/" + asked : id, (starter ? more.slice(1) : more).join("/"))]);
   if (error) {
     swap(me);
-    return void ($("screen").textContent = error);
+    return void tell(error);
   }
   if (staying) { leavePage(); show(me); }
   else swap(me);
@@ -159,7 +160,7 @@ function drawTop(p: any, me: Me, tab: string) {
     const { askPost, postTeams } = await here(import("../news/PostForm.tsx")), url = address(id, "Run");
     const programs = (me.programs ?? []).map((o: any) => ({ ...o, url: address(o.id, "Run") }));
     if (!programs.some((o: any) => o.id === id)) programs.unshift({ id, name: p.name, by: p.by, byNick: p.byNick, img: p.img, url });
-    askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()) }, url, () => tell("Posted."));
+    if (await askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()), start: url, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) tell("Posted.", "good");
   };
   programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
   let forking = -1;
@@ -184,26 +185,17 @@ function drawTop(p: any, me: Me, tab: string) {
   if (p.reported) reported();
   for (const b of document.querySelectorAll<HTMLElement>("#top .report")) b.onclick = async () => {
     if (!me.name) return location.href = "/account";
-    const { askReport } = await here(import("../comments/parts.tsx"));
-    askReport("program", p.byNick || p.by, async (reason, details) => { if (!tell((await api(`/programs/${id}/report`, { reason, details })).error)) reported(); });
+    if (await askReport("program", p.byNick || p.by, async (reason, details) => (await api(`/programs/${id}/report`, { reason, details })).error)) reported();
   };
   for (const b of document.querySelectorAll<HTMLElement>(".suggest")) b.onclick = async () => {
-    if (p.canSave && document.querySelector(".save.is-changed")) return tell("Save your changes first.");
-    const done = await suggest(id, p.fromName, p.suggested);
-    if (done && !tell(done.error)) location.href = address(done.data.program, "Suggestions") + "/" + done.data.id;
+    if (p.canSave && document.querySelector(".save.is-changed")) return tell("Save your changes first.", "caution");
+    await suggest(id, p.fromName, p.suggested, sent => address(sent.program, "Suggestions") + "/" + sent.id);
   };
   if (p.canSave) $("program-settings").onclick = async () => {
-    $("more-do").open = false;
-    const done = await askSettings(id, p.settings);
-    if (done && !tell(done.error)) dispatchEvent(new CustomEvent("settings", { detail: p.settings = done.data }));
+    const saved = await askSettings(id, p.settings);
+    if (saved) dispatchEvent(new CustomEvent("settings", { detail: p.settings = saved }));
   };
   if (!p.isOwner) return;
-  $("rename").onclick = async () => {
-    const done = await rename(id, p.name);
-    if (done && !tell(done.error)) again();
-  };
-  $("delete").onclick = async () => {
-    const done = await remove(id, p.name);
-    if (done && !tell(done.error)) location.href = "/profile";
-  };
+  $("rename").onclick = async () => { if (await rename(id, p.name)) again(); };
+  $("delete").onclick = () => remove(id, p.name);
 }

@@ -1,19 +1,22 @@
 // The News page: posts and activity, mostly from people you follow
-import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, PersonLink, Picture, type CardInfo } from "../Card.tsx";
+import { Avatar, PersonLink, Picks, Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
-import { Ask, Text, Votes } from "../comments/parts.tsx";
+import { Text, Votes } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
-import { Menu, type Item as MenuItem } from "../Menu.tsx";
+import { openMenu, type Item as MenuItem } from "../menu.ts";
+import { copyLink } from "../tell.ts";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
-import { PickProgram, PostForm } from "./PostForm.tsx";
+import { askPost, PickProgram } from "./PostForm.tsx";
+import { askReport, sure } from "../popup.ts";
 import { mount } from "../mount.ts";
+import { send } from "../send.ts";
 import { again } from "../visit.ts";
 
 export type Post = Item & {
@@ -60,8 +63,6 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   // only sorted when you pick one, so posts don't jump around when you follow someone
   const [all, setAll] = useState(() => plain ? start : sorted(start, sort));
   const [max, setMax] = useState(step);
-  const [writing, setWriting] = useState(false);
-  const [asking, setAsking] = useState<{ what: "delete" | "report"; post: Post }>();
   const [hash, setHash] = useState(location.hash);
   const [, tick] = useReducer((n: number) => n + 1, 0);
 
@@ -98,31 +99,31 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   };
   const remove = async (p: Post) => {
     const { error } = await save("/" + p.id, {}, "DELETE");
-    if (error) tell(error);
-    else setAll(old => old.filter(o => o.id !== p.id));
+    if (!error) setAll(old => old.filter(o => o.id !== p.id));
+    return error;
   };
   const report = async (p: Post, reason: string, details: string) => {
     const { error } = await save(`/${p.id}/report`, { reason, details }, "POST");
-    if (error) tell(error);
-    else set(p.id, { hidden: "reported" });
+    if (!error) set(p.id, { hidden: "reported" });
+    return error;
+  };
+  const ask = async (what: "delete" | "report", p: Post) => {
+    if (what === "report") await askReport("post", p.byNick || p.by, (reason, details) => report(p, reason, details));
+    else await sure("Delete this post? You can't undo this.", "Delete", { save: () => remove(p) });
   };
 
   const picker = all.length > 1 && (
-    <div className="tabs">
-      {sorts.map(s => (
-        <button key={s} type="button" className={"btn" + (s === sort ? " is-selected" : "")} aria-pressed={s === sort} onClick={() => { setSort(s); setAll(old => sorted(old, s)); }}><span>{s}</span></button>
-      ))}
-    </div>
+    <Picks label="Sort" words={sorts} now={sort} onPick={s => { setSort(s); setAll(old => sorted(old, s)); }} />
   );
 
   return (
     <div className="discussion feed">
       {!plain && createPortal(<div className="feed-do">
         {picker}
-        {user && <button className="btn btn-main" aria-haspopup="dialog" onClick={() => setWriting(true)}><span><Icon svg={icons.plus} />New post</span></button>}
+        {user && <button className="btn btn-main" aria-haspopup="dialog" onClick={() => askPost({ user, nick, programs, teams, onSend: send })}><span><Icon svg={icons.plus} />New post</span></button>}
       </div>, document.querySelector(".page-top")!)}
       {!plain && !user && <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p></div>}
-      {!all.length && <p className="quiet">No posts yet.</p>}
+      {!all.length && <p className="none">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
         ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
@@ -131,16 +132,9 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
             setBonds(all => ({ ...all, [p.by]: b }));
             const error = await follow?.(p.by, b);
             if (error) { setBonds(all => ({ ...all, [p.by]: before })); tell(error); }
-          }} ask={what => setAsking({ what, post: p })} />)}
+          }} ask={what => ask(what, p)} />)}
       {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
 
-      {writing && <PostForm user={user!} nick={nick} programs={programs} teams={teams} onSend={send} onClose={() => setWriting(false)} />}
-      {asking && (
-        <Ask
-          what={asking.what} thing="post" by={asking.post.byNick || asking.post.by} onClose={() => setAsking(undefined)}
-          onDelete={() => remove(asking.post)} onReport={(reason, details) => report(asking.post, reason, details)}
-        />
-      )}
     </div>
   );
 }
@@ -154,9 +148,9 @@ const Thumb = ({ name, by, byNick, img, type, url }: CardInfo) => (
 
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
 
-const Activity = ({ by, byNick, did, program, where, text, at, answer, owning, gone }: Post & { gone: () => void }) => (
+const Activity = ({ by, byNick, img, did, program, where, text, at, answer, owning, gone }: Post & { gone: () => void }) => (
   <div className="comment activity">
-    <Avatar name={byNick || by} who={by} />
+    <Avatar name={byNick || by} img={img} who={by} />
     <div className="comment-body">
       <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} type={program.type} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
@@ -166,20 +160,15 @@ const Activity = ({ by, byNick, did, program, where, text, at, answer, owning, g
 );
 
 function Answer({ answer, owning, gone }: { answer: NonNullable<Post["answer"]>; owning?: boolean; gone: () => void }) {
-  const [busy, setBusy] = useState<boolean>();
-  const [said, setSaid] = useState("");
-  const send = async (yes: boolean) => {
-    setBusy(yes);
-    const error = await answer(yes);
-    if (error || yes) setSaid(error || (owning ? "You're the owner" : "Joined"));
-    else gone();
+  const reply = async (b: Element, yes: boolean) => {
+    if (!await send(b, async () => ({ error: await answer(yes) }))) return;
+    if (yes) tell(owning ? "You're the owner." : "Joined.", "good");
+    gone();
   };
-  if (said) return <p className="quiet" role="status">{said}</p>;
-  const loading = (yes: boolean) => busy === yes ? " is-loading" : "";
   return (
     <div className="program-do">
-      <button className={"btn btn-main can-load" + loading(true)} disabled={busy !== undefined} onClick={() => send(true)}><span>{owning ? "Accept" : "Join"}</span></button>
-      <button className={"btn btn-second can-load" + loading(false)} disabled={busy !== undefined} onClick={() => send(false)}><span>Decline</span></button>
+      <button className="btn btn-main can-load" onClick={e => reply(e.currentTarget, true)}><span>{owning ? "Accept" : "Join"}</span></button>
+      <button className="btn btn-second can-load" onClick={e => reply(e.currentTarget, false)}><span>Decline</span></button>
     </div>
   );
 }
@@ -202,10 +191,8 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(p.count ?? p.comments?.filter(c => !c.deleted).length);
   const [comments, setComments] = useState(p.comments);
-  const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState("");
-  const [menu, setMenu] = useState<{ x: number; y: number }>();
   const opened = useRef(open); // comments load the first time, then stay so nothing you wrote is lost
   opened.current ||= open;
   const box = useRef<HTMLElement>(null);
@@ -230,8 +217,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
 
   useEffect(() => {
     if (!open || comments || !saveTo) return;
-    setError("");
-    void loadComments(saveTo).then(got => got.error ? setError(got.error) : setComments(got.comments));
+    void loadComments(saveTo).then(got => tell(got.error) || setComments(got.comments));
   }, [open]);
 
   if (p.hidden) return (
@@ -246,11 +232,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
     history.replaceState(null, "", location.pathname + location.search); // so the same link works again
     dispatchEvent(new HashChangeEvent("hashchange"));
   };
-  const showMenu = (e: MouseEvent) => {
-    const at = e.currentTarget.getBoundingClientRect();
-    setMenu({ x: at.right - 170, y: at.bottom + 4 });
-  };
-  const items: MenuItem[] = [["Copy link", () => navigator.clipboard.writeText(location.origin + "/#post-" + p.id)]];
+  const items: MenuItem[] = [["Copy link", () => copyLink(location.origin + "/#post-" + p.id)]];
   if (user) {
     if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute post" : "Mute post", () => change({ muted: !p.muted })]);
@@ -277,7 +259,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
             {p.muted && " · Muted"}
           </span>
           {p.from && <span className="badge">official</span>}
-          <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
+          <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
         </div>
         {editing && choices.length > 0 && <div className="post-picks"><PickProgram programs={choices} url={picked} onPick={setPicked} /></div>}
         {program && <Thumb {...program} />}
@@ -296,12 +278,10 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
         </div>
         {opened.current && (
           <div className="thread" hidden={!open}>
-            {error && <p className="quiet">{error}</p>}
             {comments && <Discussion user={user} nick={nick} img={img} owner={p.by} ownerIs="author" developers={[]} start={comments} onCount={setCount} saveTo={saveTo} />}
           </div>
         )}
       </div>
-      {menu && <Menu {...menu} items={items} onClose={() => setMenu(undefined)} />}
     </article>
   );
 }

@@ -3,6 +3,9 @@ import { oldEnough } from "../../age.ts";
 import { terms } from "../../terms.ts";
 import { api, call } from "./account.ts";
 import { botCheck } from "./bots.ts";
+import { take } from "../presets.ts";
+import { goTo, onSend, send as sendIt, type Get } from "../send.ts";
+import { tell } from "../tell.ts";
 
 const field = (label: string, input: string) => `<label>${label} <input ${input} required></label>`;
 const email = field("Email", 'name="email" type="email" autocomplete="email"');
@@ -25,7 +28,7 @@ const checked = async (path: string, body: object, pass: string) => {
   return ["VERIFICATION_FAILED", "MISSING_RESPONSE"].includes(code) ? notSure : error;
 };
 
-type Step = { title: string; inside: string; bots?: boolean; button?: string; links?: [string, () => void][]; send?: (get: (key: string) => string, pass: string) => Promise<string | void> | string | void };
+type Step = { title: string; inside: string; bots?: boolean; button?: string; links?: [string, () => void][]; send?: (get: Get, pass: string) => Promise<string | void> | string | void };
 
 export function openAccount(box: HTMLElement, { here, done }: { here: string; done: string }) {
   let born = "", check: ReturnType<typeof botCheck> | undefined;
@@ -33,43 +36,36 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const show = ({ title, inside, bots, button, links = [], send }: Step) => {
     check?.stop();
-    box.innerHTML = `<form class="account"><h1 tabindex="-1">${title}</h1>${inside}${bots ? `<div class="account-bots"></div>` : ""}<p class="account-error" role="alert"></p>
+    tell("");
+    box.innerHTML = `<form class="account"><h1 tabindex="-1">${title}</h1>${inside}${bots ? `<div class="account-bots"></div>` : ""}
       ${button ? `<button class="btn btn-main can-load"><span>${button}</span></button>` : ""}
       ${links.map(([words]) => `<button type="button" class="link">${words}</button>`).join("")}</form>`;
     const spot = box.querySelector<HTMLElement>(".account-ways");
     if (spot) void turnedOn.then(on => {
       spot.hidden = !on.length;
-      spot.insertAdjacentHTML("afterbegin", on.map(w => `<button type="button" class="btn btn-second" value="${w}">${logos[w]}<span>Continue with ${wayNames[w]}</span></button>`).join(""));
-      for (const b of spot.querySelectorAll("button")) b.onclick = () => goTo(b.value, spot);
+      spot.insertAdjacentHTML("afterbegin", on.map(w => `<button type="button" class="btn btn-second can-load" value="${w}"><span>${logos[w]}Continue with ${wayNames[w]}</span></button>`).join(""));
+      for (const b of spot.querySelectorAll("button")) b.onclick = () => void sendIt(b, () => useWay(b.value));
     });
     const mine = check = bots ? botCheck(box.querySelector<HTMLElement>(".account-bots")!) : undefined;
-    const form = box.querySelector("form")!, error = box.querySelector(".account-error")!, main = box.querySelector<HTMLButtonElement>(".btn-main");
+    const form = box.querySelector("form")!;
     box.querySelectorAll<HTMLElement>(".link").forEach((b, i) => b.onclick = links[i]![1]);
-    form.onsubmit = async e => {
-      e.preventDefault();
-      if (!main || main.classList.contains("is-loading")) return;
-      error.textContent = "";
-      main.classList.add("is-loading");
-      const data = new FormData(form);
+    onSend(form, async get => {
       const pass = await mine?.pass();
       if (check !== mine) return; // went to another step while it was checking
-      const problem = pass === "" ? notSure : await send?.(key => String(data.get(key) ?? ""), pass ?? "");
-      if (problem && pass) mine?.again();
-      main.classList.remove("is-loading");
-      if (problem) error.textContent = problem;
-    };
+      const error = (pass === "" ? notSure : await send?.(get, pass ?? "")) || "";
+      if (error && pass) mine?.again();
+      return { error };
+    });
     (form.querySelector<HTMLElement>("input, select") ?? box.querySelector("h1"))!.focus();
   };
 
   // off to Google or GitHub, and back here after
-  const goTo = async (way: string, spot: HTMLElement) => {
+  const useWay = async (way: string) => {
     const agree = box.querySelector<HTMLInputElement>("[name=terms]"), up = !!agree;
     if (agree && !agree.reportValidity()) return;
     const again = here + location.search;
     const { data, error } = await api("/auth/sign-in/social", { provider: way, callbackURL: again, newUserCallbackURL: again, errorCallbackURL: here, disableRedirect: true, ...up && { requestSignUp: true, born, terms } });
-    if (data.url) location.href = data.url;
-    else box.querySelector(".account-error")!.textContent = error;
-    spot.hidden = false;
+    return data.url ? goTo(data.url) : { error };
   };
   const orWays = `<div class="account-ways" hidden><p class="account-or">or</p></div>`;
 
@@ -123,7 +119,8 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
       links: [["Use a different email", signUp]],
       async send() {
         const { error } = await api("/auth/send-verification-email", { email: to, callbackURL: here });
-        return error || "Sent!";
+        if (error) return error;
+        tell("Sent!", "good");
       },
     });
     box.querySelector("b")!.textContent = to;
@@ -162,7 +159,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
       const { error } = await api("/auth/reset-password", { token, newPassword: get("password") });
       if (error) return error;
       signIn();
-      box.querySelector(".account-error")!.textContent = "Saved. Sign in with your new password.";
+      tell("Saved. Sign in with your new password.", "good");
     },
   });
 
@@ -186,24 +183,26 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const next = async () => {
     const { data, error } = await api("/me");
     if (error) return error;
-    if (data.name) location.href = done;
-    else if (data.signedIn) pickName();
-    else signIn();
+    if (data.name) return goTo(done);
+    if (data.signedIn) pickName();
+    else {
+      take(""); // you might have just signed out
+      signIn();
+    }
   };
 
   const query = new URLSearchParams(location.search);
   const token = query.get("token");
   if (token) history.replaceState(null, "", here + "/reset"); // it's as good as a password, so don't leave it in the address
   // what Google and GitHub sign-ins come back with when something's wrong
-  const said = (words: string) => box.querySelector("form")!.insertAdjacentHTML("afterbegin", `<p class="notice" role="alert">${words}</p>`);
   const error = query.get("error") ?? "";
   if (error) history.replaceState(null, "", location.pathname);
-  if (error === "signup_disabled") { askAge(); said("You don't have an account yet."); }
-  else if (error === "account_not_linked") { signIn(); said("That email already has an account. Sign in with it, then connect it in Settings."); }
-  else if (error === "unconfirmed") { signIn(); said("Confirm your email there first."); }
+  if (error === "signup_disabled") { askAge(); tell("You don't have an account yet.", "caution"); }
+  else if (error === "account_not_linked") { signIn(); tell("That email already has an account. Sign in with it, then connect it in Settings.", "caution"); }
+  else if (error === "unconfirmed") { signIn(); tell("Confirm your email there first.", "caution"); }
   else if (error === "closed") void signUp();
   else if (error === "access_denied") signIn();
-  else if (/state|oauth|code|provider|user_info|email/.test(error)) { signIn(); said("That didn't work. Try again."); }
+  else if (/state|oauth|code|provider|user_info|email/.test(error)) { signIn(); tell("That didn't work. Try again."); }
   else if (query.has("error")) oldLink();
   else if (token) reset(token);
   else if (location.pathname.endsWith("/sign-up")) void signUp();

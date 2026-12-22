@@ -6,7 +6,7 @@ import { $, getMe, icon } from "./page.ts";
 export default async (swap: Swap) => {
   const [me, finished] = await Promise.all([getMe(), getFinished()]);
   swap(me);
-  if (!courses.length) return void ($("courses").outerHTML = `<p class="quiet">Coming soon.</p>`);
+  if (!courses.length) return void ($("courses").outerHTML = `<p class="none">Coming soon.</p>`);
   $("courses").innerHTML = courses.map(c => {
     const img = picture(c), videos = c.lessons.filter(l => l.video).length, articles = c.lessons.length - videos, done = finished(c).size;
     return card({
