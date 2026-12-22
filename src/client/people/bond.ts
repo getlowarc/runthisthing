@@ -1,6 +1,6 @@
 // How you and someone else follow each other. 2 means best friend, and it only counts when you both do it
 import { api } from "../account/account.ts";
-import type { Item } from "../Menu.tsx";
+import type { Item } from "../menu.ts";
 
 type Level = 0 | 1 | 2;
 export type Bond = { you: Level; them: Level };

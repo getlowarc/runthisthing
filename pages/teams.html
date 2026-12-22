@@ -14,9 +14,8 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main data-page="teams" class="program settings">
+  <main data-page="teams" class="program settings" inert>
     <div class="page-top"><h1>Teams</h1></div>
-    <p class="account-error" role="alert" id="problem"></p>
     <section id="invites-box" hidden>
       <div class="page-top"><h2>Invites</h2></div>
       <ul class="person-list" id="invites"></ul>
@@ -26,7 +25,6 @@
       <h2>New team</h2>
       <label>Name <input name="name" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,29}" title="2 to 30 letters, numbers, - and _" maxlength="30" autocomplete="off" required></label>
       <label>Bio <input name="bio" maxlength="200" autocomplete="off"></label>
-      <p class="account-error" role="alert"></p>
       <button class="btn btn-main can-load"><span>Make team</span></button>
     </form>
   </main>

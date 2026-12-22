@@ -4,6 +4,7 @@ import { $, getMe } from "../page.ts";
 import { saveFollow } from "../people/bond.ts";
 import { loadPosts, openNews } from "./News.tsx";
 import { postTeams } from "./PostForm.tsx";
+import { tell } from "../tell.ts";
 
 // index.html asks for this early, but a link to a post doesn't use it. This uses it up, or News would show it later when it's old
 if (/^#(post|comment)-/.test(location.hash)) void fetch("/api/posts?team=&by=&sort=").catch(() => {});
@@ -11,11 +12,11 @@ if (/^#(post|comment)-/.test(location.hash)) void fetch("/api/posts?team=&by=&so
 export default async (swap: Swap) => {
   const [me, { posts, error }, { data: invites }, teams] = await Promise.all([getMe(), loadPosts(), api("/programs/invites"), postTeams()]);
   if (Array.isArray(invites)) for (const i of invites) posts.push({
-    id: "i" + i.id, by: i.by, byNick: i.byNick, at: new Date(i.created), text: "", up: 0, down: 0, did: i.owning ? "wants you to be the owner of" : "invited you to", owning: !!i.owning, toYou: true, program: { name: i.name, by: i.by, byNick: i.byNick, img: i.img, type: i.type, url: "/program/" + i.id },
+    id: "i" + i.id, by: i.by, byNick: i.byNick, img: i.byImg, at: new Date(i.created), text: "", up: 0, down: 0, did: i.owning ? "wants you to be the owner of" : "invited you to", owning: !!i.owning, toYou: true, program: { name: i.name, by: i.by, byNick: i.byNick, img: i.img, type: i.type, url: "/program/" + i.id },
     answer: async yes => (await (!yes && i.owning ? api(`/programs/${i.id}/owner`, undefined, "DELETE") : api(`/programs/${i.id}/${yes ? "join" : "leave"}`, {}))).error,
   });
   swap(me);
-  if (error) $("feed").textContent = error;
+  if (error) tell(error);
   else openNews($("feed"), {
     user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.flatMap(p => p.bond ? [[p.by, p.bond]] : [])), follow: saveFollow,
     programs: (me.programs ?? []).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, saves: true, teams,

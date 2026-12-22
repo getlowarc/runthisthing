@@ -1,8 +1,10 @@
 // The header, sidebar and small helpers every page shares. Icons are from tabler/tabler-icons (MIT)
 
+import { isMenuOpen, withMenu } from "./menu.ts";
 import { api, call } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { profileOf } from "./people/bond.ts";
+import { goTo, send } from "./send.ts";
 import { tell } from "./tell.ts";
 import { changed, here } from "./visit.ts";
 
@@ -68,14 +70,14 @@ export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : t
 /** Someone's avatar. Usually their nickname's first letter. With who, their username, pointing at it shows more about them */
 export const avatar = (name: string, img?: string, who = "") => {
   const about = `class="avatar"${who && ` data-who="${who}"`}`;
-  return img ? `<img ${about} src="${img}" alt="">` : `<span ${about} aria-hidden="true">${esc([...name][0]!.toUpperCase())}</span>`;
+  return img ? `<img ${about} src="${img}" alt="">` : `<span ${about} aria-hidden="true">${esc([...name][0]?.toUpperCase() ?? "")}</span>`;
 };
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
 export const personLink = (name: string, nick?: string, kind = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${esc(nick || name)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; agree?: boolean; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null }[] };
+export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
@@ -89,32 +91,29 @@ const header = (user?: Me) => `<header class="header">
     <a class="btn btn-icon phone" href="/search" aria-label="Search">${icon("search")}</a>
     <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="/program/new"><span>${icon("plus")}New program</span></a>
     ${user ? `<a class="btn btn-main btn-icon phone" href="/program/new" aria-label="New program">${icon("plus")}</a>
-    <details class="more notes" id="notes">
-      <summary class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${Math.min(user.unread, 99)}</span>` : ""}</summary>
-      <div id="notes-list" aria-live="polite"></div>
-    </details>
-    <details class="more" id="you">
-      <summary class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img, user.name)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}</summary>
-      <div>
+    ${withMenu("notes", `class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${Math.min(user.unread, 99)}</span>` : ""}`, `<div id="notes-list" aria-live="polite"></div>`, "notes")}
+    ${withMenu("you", `class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img, user.name)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}`, `
         <a class="btn" href="${profileOf(user.name!)}"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
         <a class="btn" href="/teams"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="/settings"><span>${icon("settings")}Settings</span></a>
         <a class="btn" href="/upgrade"><span>${icon("star")}Upgrade</span></a>
         ${user.moderator ? `<a class="btn" href="/reports"><span>${icon("shield")}Reports${user.reports ? ` (${user.reports})` : ""}</span></a>` : ""}
-        <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>
-      </div>
-    </details>` :
+        <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>`)}` :
     `<a class="btn" href="/account"><span>Sign in</span></a>
     <a class="btn btn-main" href="/account/sign-up"><span>Sign up</span></a>`}
   </div>
 </header>`;
 
-export const pick = (row: HTMLElement, then?: (b: HTMLButtonElement) => void) => row.onclick = e => {
-  const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-  if (!b) return;
-  row.querySelector(".is-selected")?.classList.remove("is-selected");
-  b.classList.add("is-selected");
-  then?.(b);
+/** A row of buttons where one is picked, like Recent and Top. React pages use Picks in Card.tsx */
+export const picks = (row: HTMLElement, label: string, words: string[], now: string | undefined, then: (word: string) => unknown) => {
+  Object.assign(row, { className: "tabs", role: "group", ariaLabel: label });
+  row.innerHTML = words.map(w => `<button type="button" class="btn" value="${w}" aria-pressed="${w === now}"><span>${w}</span></button>`).join("");
+  row.onclick = e => {
+    const b = (e.target as Element).closest("button");
+    if (!b) return;
+    for (const other of row.children) other.ariaPressed = String(other === b);
+    then(b.value);
+  };
 };
 export const short = new Intl.NumberFormat("en", { notation: "compact" });
 /** Sends you to another page and never finishes, so nothing after it runs */
@@ -133,7 +132,7 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
   <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="/program/new" aria-label="New program">${icon("plus")}</a></div>
   ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
   <ul id="mine"></ul>
-  <p class="quiet" id="none" hidden></p>
+  <p class="none" id="none" hidden></p>
   <div class="side-row">
     <button class="btn" id="more"><span>Show more</span></button>
     ${programs.length ? `<a class="btn" href="${profileOf(name)}"><span>View all</span></a>` : ""}
@@ -155,7 +154,12 @@ const askMe = (): Promise<Me> => asking ??= (async () => {
   const at = changed(), { data, error } = await call("/me");
   asking = undefined;
   if (at !== changed()) return askMe(); // something changed while it was loading
-  if (!error) { known = data; asOf = at; askedAt = performance.now(); }
+  if (!error) {
+    known = data; asOf = at; askedAt = performance.now();
+    const colors = data.colors ?? "";
+    if (colors !== (localStorage.getItem("presets") ?? "")) void import("./presets.ts").then(m => m.follow(colors, !!data.name)).catch(() => {});
+    else localStorage.removeItem("presets unsaved");
+  }
   return data;
 })();
 /** You. If it already knows, it uses that and checks for anything new in the background */
@@ -172,14 +176,14 @@ let on: string | undefined, shown = "";
 export const show = (me: Me, page = on) => {
   on = page;
   const now = JSON.stringify(me);
-  if (now !== shown && !(me.name && menus.some(m => $(m)?.open))) { shown = now; draw(me); }
+  if (now !== shown && !(me.name && isMenuOpen())) { shown = now; draw(me); }
   for (const link of $("pages").children) {
     const here = link.textContent.trim().toLowerCase() === page;
-    link.classList.toggle("is-selected", here);
     link.ariaCurrent = here ? "page" : null;
   }
   const ask = !!me.agree && page !== "legal" && page !== "settings"; // so you can read them, or delete your account instead
-  if (ask || $("agree")) void import("./agree.ts").then(m => m.default(ask));
+  if (ask) void import("./agree.ts").then(m => m.default());
+  else $("agree")?.remove();
 };
 /** closed is for pages that start without the sidebar */
 export const setSide = (closed?: string) => {
@@ -195,20 +199,21 @@ const draw = (me: Me) => {
   $("header").innerHTML = header(user);
   if (typed) $("q").value = typed;
   side.innerHTML = sidebar(programs, me.name);
-  if ($("notes")) $("notes").ontoggle = async () => {
-    if (!$("notes").open) return;
+  if ($("notes")) $("notes-menu").ontoggle = async (e: ToggleEvent) => {
+    if (e.newState !== "open") return;
     const { data: list, error } = await api("/notifications");
-    if (error) return void ($("notes-list").innerHTML = `<p>${esc(error)}</p>`);
-    $("notes-list").innerHTML = list.length ? list.map(note).join("") : `<p class="quiet">Nothing yet.</p>`;
+    if (error) return void tell(error);
+    $("notes-list").innerHTML = list.length ? list.map(note).join("") : `<p class="none">No notifications yet.</p>`;
     if (!user?.unread) return;
     user.unread = 0;
     $("notes").querySelector(".badge")?.remove();
-    $("notes").firstElementChild.ariaLabel = "Notifications";
+    $("notes").ariaLabel = "Notifications";
     api("/notifications/seen", {});
   };
-  if ($("sign-out")) $("sign-out").onclick = async () => {
-    if (!tell((await api("/auth/sign-out", {})).error)) location.href = "/account";
-  };
+  if ($("sign-out")) $("sign-out").onclick = () => send($("sign-out"), async () => {
+    const { error } = await api("/auth/sign-out", {});
+    return error ? { error } : goTo("/account");
+  });
 
   $("menu").onclick = () => {
     if (small.matches) { side.close(); side.showModal(); }
@@ -249,10 +254,6 @@ const note = (n: any) => {
   const link = to ?? (n.program ? `/program/${n.program}/discussion#comment-${n.comment}` : `/#comment-${n.comment}`);
   return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text && n.removedKind !== "suspended" ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
 };
-
-const menus = ["you", "notes"];
-addEventListener("click", e => menus.forEach(m => { if ($(m) && (!$(m).contains(e.target) || (e.target as Element).closest("a"))) $(m).open = false; }));
-addEventListener("keydown", e => menus.forEach(m => { if (e.key === "Escape" && $(m)?.open) { $(m).open = false; $(m).firstElementChild.focus(); } }));
 
 side.onclose = sync;
 side.onclick = (e: Event) => { if (side.matches(":modal") && (e.target === side || (e.target as Element).closest("a"))) side.close(); }; // without the braces it gives back false, which stops links

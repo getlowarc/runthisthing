@@ -1,6 +1,6 @@
 import { Icon } from "./editor/Icon.tsx";
 import * as icons from "./icons.ts";
-import { typeIcon } from "./page.ts";
+import { avatar, typeIcon } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 
 export type CardInfo = { id?: string; name: string; by: string; byNick?: string; img: string; type?: string | null; url: string; likes?: number; forks?: number; developers?: number };
@@ -15,9 +15,14 @@ export const Picture = ({ img, type, kind }: { img: string; type?: string | null
   : <span className={kind + " card-empty"}><Icon svg={icons[typeIcon(type)]} /></span>;
 
 /** With who, their username, pointing at it shows more about them */
-export const Avatar = ({ name, img, who }: { name: string; img?: string; who?: string }) => img
-  ? <img className="avatar" data-who={who} src={img} alt="" />
-  : <span className="avatar" data-who={who} aria-hidden="true">{[...name][0]?.toUpperCase()}</span>;
+export const Avatar = ({ name, img, who }: { name: string; img?: string; who?: string }) => <span className="icon-box" dangerouslySetInnerHTML={{ __html: avatar(name, img, who) }} />;
+
+/** A row of buttons where one is picked, like Recent and Top */
+export const Picks = <T extends string>({ label, words, now, onPick }: { label: string; words: readonly T[]; now: T; onPick: (word: T) => void }) => (
+  <div className="tabs" role="group" aria-label={label}>
+    {words.map(w => <button key={w} type="button" className="btn" aria-pressed={w === now} onClick={() => onPick(w)}><span>{w}</span></button>)}
+  </div>
+);
 
 export const PersonLink = ({ name, nick, className }: { name: string; nick?: string; className?: string }) => <>
   <a className={className} href={profileOf(name)} title={"@" + name}>{nick || name}</a>

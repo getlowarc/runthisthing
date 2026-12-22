@@ -22,12 +22,12 @@
       <div class="setting">
         <div class="setting-top">
           <h3>Theme</h3>
-          <div class="tabs" id="theme" role="group" aria-label="Theme">
-            <button class="btn" value=""><span>System</span></button>
-            <button class="btn" value="light"><span>Light</span></button>
-            <button class="btn" value="dark"><span>Dark</span></button>
-          </div>
+          <div class="tabs" id="theme"></div>
         </div>
+      </div>
+      <div class="setting">
+        <h3 id="presets-name">Color presets</h3>
+        <div class="presets" id="presets" role="group" aria-labelledby="presets-name"></div>
       </div>
     </section>
 
@@ -40,7 +40,6 @@
         </div>
         <div class="setting-fold" hidden>
           <label>New username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-          <p class="account-error" role="alert"></p>
           <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Change username</span></button></div>
         </div>
       </form>
@@ -52,7 +51,6 @@
         <div class="setting-fold" hidden>
           <label>Username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
           <label>Why do you want it? <textarea name="why" rows="3" maxlength="500" required></textarea></label>
-          <p class="account-error" role="alert"></p>
           <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Request</span></button></div>
         </div>
       </form>
@@ -67,7 +65,6 @@
         </div>
         <div class="setting-fold" hidden>
           <label>New email <input name="email" type="email" autocomplete="email" required></label>
-          <p class="account-error" role="alert"></p>
           <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Change email</span></button></div>
         </div>
       </form>
@@ -79,14 +76,13 @@
         <div class="setting-fold" hidden>
           <label id="password-now">Current password <input name="now" type="password" autocomplete="current-password" required></label>
           <label>New password (at least 8 characters) <input name="new" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
-          <p class="account-error" role="alert"></p>
           <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-main can-load"><span>Change password</span></button></div>
         </div>
       </form>
       <div id="ways"></div>
       <form class="setting" id="others">
         <div class="setting-top">
-          <div><h3>Devices</h3><p class="quiet account-error" role="alert"></p></div>
+          <h3>Devices</h3>
           <button class="btn btn-second can-load"><span>Sign out everywhere else</span></button>
         </div>
       </form>
@@ -101,18 +97,10 @@
         </div>
         <div class="setting-fold" hidden>
           <label id="delete-password">Password <input name="password" type="password" autocomplete="current-password" required></label>
-          <p class="account-error" role="alert"></p>
           <div class="setting-do"><button type="button" class="btn setting-cancel"><span>Cancel</span></button><button class="btn btn-danger can-load"><span>Delete account</span></button></div>
         </div>
       </form>
     </section>
-    <dialog class="ask" id="sure" aria-labelledby="sure-text">
-      <p id="sure-text">Delete your account, with your profile, programs and posts? You can't undo this.</p>
-      <form method="dialog">
-        <button class="btn btn-second"><span>Cancel</span></button>
-        <button class="btn btn-danger" value="yes"><span>Delete</span></button>
-      </form>
-    </dialog>
   </main>
   </div>
 

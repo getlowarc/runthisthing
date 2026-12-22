@@ -1,6 +1,15 @@
-// Light or dark, if you picked one in Settings. It's on its own so it runs before anything shows up, or the page would flash
-const setTheme = () => { try { document.documentElement.dataset.theme = localStorage.getItem("theme") ?? ""; } catch {} };
+// Light or dark, and your color preset, if you picked them in Settings. It's on its own so it runs before anything shows up, or the page would flash
+const night = matchMedia("(prefers-color-scheme: dark)");
+const setTheme = () => {
+  try {
+    const root = document.documentElement, theme = root.dataset.theme = localStorage.getItem("theme") ?? "";
+    const colors = JSON.parse(localStorage.getItem("colors"))?.[theme || (night.matches ? "dark" : "light")];
+    root.style.cssText = colors ?? "";
+    root.toggleAttribute("data-colors", !!colors);
+  } catch {}
+};
 setTheme();
+night.addEventListener("change", setTheme);
 addEventListener("storage", setTheme); // your other tabs change too
 
 // The logo runs while something loads, if that takes a while. where gives nothing once it's done

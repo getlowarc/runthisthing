@@ -26,7 +26,7 @@ export default async (swap: Swap) => {
     ${lesson.video ? `<div class="video"><div class="cover">${img ? `<img src="${img}" alt="">` : ""}<button class="btn btn-main" id="play" aria-label="Play">${icon("player-play")}</button></div></div>` : ""}
     ${text ? `<article class="doc">${renderLesson(text, course.id, file => picture(course, file))}</article>` : ""}
     <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>${go(course.lessons[at + 1], "Next", "btn-main")}</nav>`;
-  const finish = $("finish"), setFinished = (on: boolean) => { finish.ariaPressed = String(on); finish.classList.toggle("is-selected", on); };
+  const finish = $("finish"), setFinished = (on: boolean) => finish.ariaPressed = String(on);
   setFinished(done.has(lesson.id));
   let waiting = false;
   finish.onclick = async () => {

@@ -24,11 +24,14 @@ const pages = new Map<string | undefined, () => Promise<Page>>([
   ["settings", () => import("./settings.ts")],
   ["team", () => import("./team.ts")],
   ["teams", () => import("./teams.ts")],
+  ["tip", () => import("./upgrade.ts")],
+  ["upgrade", () => import("./upgrade.ts")],
 ]);
 const start = async (name: string | undefined, swap: Swap) => {
   const script = pages.get(name)?.();
   if (script) await (await here(script)).default(swap);
   else swap(await getMe());
+  document.querySelector("main")!.inert = false; // sending a form before this would put what you typed in the address
 };
 
 const isPage = (path: string) => /^\/([a-z]*|(profile|team|account)\/[^/]+|(program|course)\/.+)$/.test(path);

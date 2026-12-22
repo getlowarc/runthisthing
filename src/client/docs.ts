@@ -1,7 +1,8 @@
 // The Docs screen: every .md file in a program, as safe HTML
 import MarkdownIt from "markdown-it";
 import { listParts } from "./parts.ts";
-import { onLeave, untilLeave } from "./visit.ts";
+import { withMenu } from "./menu.ts";
+import { onLeave } from "./visit.ts";
 
 // these come first and have their own icons, so phones can show only the icon
 const known: Record<string, string> = { "readme.md": "info-circle", "contributing.md": "heart-handshake", "changelog.md": "history", "license.md": "scale" };
@@ -70,34 +71,33 @@ export function showDocs(box: HTMLElement, files: Record<string, string>, at: st
   const button = (d: string, on: boolean) => {
     const name = esc(d.replace(/\.md$/i, ""));
     const sign = known[d.toLowerCase()];
-    return `<a class="btn ${sign ? "is-known" : ""} ${on ? "is-selected" : ""}" ${on ? 'aria-current="page"' : ""} href="${esc(at + address(d))}" title="${esc(d)}" aria-label="${name}"><span>${icon(sign ?? "file-text")}<span class="cut">${name}</span></span></a>`;
+    return `<a class="btn ${sign ? "is-known" : ""}" ${on ? 'aria-current="page"' : ""} href="${esc(at + address(d))}" title="${esc(d)}" aria-label="${name}"><span>${icon(sign ?? "file-text")}<span class="cut">${name}</span></span></a>`;
   };
 
   // one line of buttons. The ones that don't fit go in the menu at the end
   const fit = () => {
     const nav = box.querySelector(".doc-tabs");
     if (!nav) return;
-    const more = nav.querySelector("details")!;
-    const [summary, menu] = more.children as unknown as [HTMLElement, HTMLElement];
-    more.open = false;
+    const more = nav.querySelector<HTMLElement>("#docs-more")!, menu = more.nextElementSibling as HTMLElement;
+    menu.hidePopover();
     more.hidden = true;
     more.before(...menu.children);
-    while (nav.scrollWidth > nav.clientWidth && nav.children.length > 2) {
+    while (nav.scrollWidth > nav.clientWidth && nav.children.length > 3) {
       menu.prepend(more.previousElementSibling!);
       more.hidden = false;
-      const open = menu.querySelector(".is-selected > span");
-      summary.classList.toggle("is-selected", !!open);
-      summary.innerHTML = `<span>${open?.innerHTML ?? `${menu.children.length} more`}${icon("chevron-down")}</span>`;
+      const open = menu.querySelector("[aria-current] > span");
+      more.ariaCurrent = open ? "true" : null;
+      more.innerHTML = `<span>${open?.innerHTML ?? `${menu.children.length} more`}${icon("chevron-down")}</span>`;
     }
   };
 
   const show = () => {
     const path = docs.find(d => address(d) === asked) ?? docs[0];
-    if (!path) return box.innerHTML = `<p class="quiet">This program doesn't have any docs.</p>`;
+    if (!path) return box.innerHTML = `<p class="none">This program doesn't have any docs.</p>`;
     const text = files[path]!;
     box.innerHTML = `
-      ${docs.length > 1 ? `<nav class="tabs doc-tabs" aria-label="Docs">${docs.map(d => button(d, d === path)).join("")}<details class="more"><summary class="btn"></summary><div></div></details></nav>` : ""}
-      <div class="with-parts"><nav class="parts" aria-label="On this page" hidden></nav><article class="doc">${text.trim() ? renderDoc(text, path, docs, at) : `<p class="quiet">This file is empty.</p>`}</article></div>`;
+      ${docs.length > 1 ? `<nav class="tabs doc-tabs" aria-label="Docs">${docs.map(d => button(d, d === path)).join("")}${withMenu("docs-more", `class="btn">`, "")}</nav>` : ""}
+      <div class="with-parts"><nav class="parts" aria-label="On this page" hidden></nav><article class="doc">${text.trim() ? renderDoc(text, path, docs, at) : `<p class="none">This file is empty.</p>`}</article></div>`;
     fit();
     // the two biggest sizes, without the title
     let heads = [...box.querySelectorAll<HTMLElement>(".doc > [id]")];
@@ -107,11 +107,6 @@ export function showDocs(box: HTMLElement, files: Record<string, string>, at: st
     onLeave(listParts(box.querySelector(".parts")!, heads.length > 2 ? heads : []));
     if (location.hash) document.getElementById(md.utils.lib.mdurl.decode(location.hash.slice(1)))?.scrollIntoView(); // it wasn't here yet when the browser looked
   };
-  const signal = untilLeave();
-  addEventListener("click", e => {
-    const more = box.querySelector<HTMLDetailsElement>(".doc-tabs details");
-    if (more && !more.contains(e.target as Node)) more.open = false;
-  }, { signal });
   show();
   let width = box.clientWidth;
   const watch = new ResizeObserver(() => { if (width !== (width = box.clientWidth)) fit(); });

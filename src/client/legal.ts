@@ -24,7 +24,6 @@ export default async (swap: Swap) => {
     for (const s of sections) s.hidden = s !== section && "until-found" as any; // find in page still opens the others
     for (const a of tabs) {
       const here = a.hash === "#" + section.id;
-      a.classList.toggle("is-selected", here);
       a.ariaCurrent = here ? "page" : null;
     }
     stop?.();

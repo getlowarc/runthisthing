@@ -1,17 +1,21 @@
 // Someone's profile: who they are, their programs, posts and comments, and the people they know
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, Card, compact, PersonLink, type CardInfo } from "../Card.tsx";
+import { Avatar, Card, compact, PersonLink, Picks, type CardInfo } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
-import { Ask, showModal, Text } from "../comments/parts.tsx";
+import { Text } from "../comments/parts.tsx";
+import { ask, askReport, buttons, sure } from "../popup.ts";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
-import { Menu, type Item } from "../Menu.tsx";
+import { openMenu, type Item } from "../menu.ts";
+import { send } from "../send.ts";
+import { copyLink } from "../tell.ts";
 import { loadPosts, News, type Post } from "../news/News.tsx";
 import { best, followItems, followWord, friends, status, strangers, toggle, type Bond } from "./bond.ts";
 import { mount } from "../mount.ts";
+import { esc } from "../page.ts";
 
 export type Person = { name: string; nick?: string; bio: string; img?: string; banner?: string };
 type View = "friends" | "followers" | "following";
@@ -47,12 +51,10 @@ export function Profile({ user, nick, img, who: start, programs: startPrograms, 
   const [hash, setHash] = useState(location.hash);
   const [sort, setSort] = useState("Recent");
   const [max, setMax] = useState(step);
-  const [menu, setMenu] = useState<{ x: number; y: number }>();
-  const [asking, setAsking] = useState<"edit" | "report" | "block">();
   const [hidden, setHidden] = useState<"reported" | "blocked" | undefined>(blocked ? "blocked" : reported ? "reported" : undefined);
   const setBlock = async (on: boolean) => {
     const error = await block?.(on);
-    if (error) return tell(error);
+    if (error) return error;
     if (on) setBond(start.name, strangers);
     setHidden(on ? "blocked" : undefined);
   };
@@ -104,18 +106,18 @@ export function Profile({ user, nick, img, who: start, programs: startPrograms, 
     [who.posts, "post", "posts"], [who.comments, "comment", "comments"],
   ];
 
-  const showMenu = (e: MouseEvent) => {
-    const at = e.currentTarget.getBoundingClientRect();
-    setMenu({ x: at.right - 170, y: at.bottom + 4 });
-  };
-  const items: Item[] = [["Copy link", () => navigator.clipboard.writeText(location.href.split("#")[0]!)]];
-  if (user && !mine) items.push(...followItems(bond, b => setFollow(start.name, b)), ["Block", () => setAsking("block")]);
-  if (!mine) items.push(["Report", () => setAsking("report")]);
+  const items: Item[] = [["Copy link", () => copyLink(location.href.split("#")[0]!)]];
+  if (user && !mine) items.push(...followItems(bond, b => setFollow(start.name, b)), ["Block", () => sure(`Block ${shown}?`, "Block", { save: () => setBlock(true) })]);
+  if (!mine) items.push(["Report", () => askReport("profile", shown, async (reason, details) => {
+    const error = await report?.(reason, details);
+    if (!error) setHidden("reported");
+    return error;
+  }, reasons)]);
 
   if (hidden) return (
     <p className="quiet">
       {hidden === "blocked" ? `You blocked ${shown}.` : "You reported this profile."}{" "}
-      <button className="link" onClick={() => hidden === "blocked" ? setBlock(false) : setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show it"}</button>
+      <button className="link" onClick={e => hidden === "blocked" ? send(e.currentTarget, async () => ({ error: await setBlock(false) })) : setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show it"}</button>
     </p>
   );
 
@@ -129,9 +131,13 @@ export function Profile({ user, nick, img, who: start, programs: startPrograms, 
           <span className="quiet">@{who.name}{user && !mine && status(bond) && " · " + status(bond)}</span>
         </div>
         <div className="profile-do">
-          {mine && <button className="btn btn-second" onClick={() => setAsking("edit")}><span>Edit</span></button>}
+          {mine && <button className="btn btn-second" onClick={() => edit(who, programs, async to => {
+              const error = await save?.(to);
+              if (!error) setWho({ ...who, ...to });
+              return error;
+            })}><span>Edit</span></button>}
           {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setFollow(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
-          <button className="btn btn-icon" aria-label={"Options for " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
+          <button className="btn btn-icon" aria-label={"Options for " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
         </div>
       </div>
       {who.bio && <p className="profile-bio">{who.bio}</p>}
@@ -152,19 +158,15 @@ export function Profile({ user, nick, img, who: start, programs: startPrograms, 
         <h2>{view[0]!.toUpperCase() + view.slice(1)}</h2>
         <a className="btn" href="#programs"><span>Back to programs</span></a>
       </> : <nav className="tabs" aria-label="What they made">
-        {kinds.map(k => <a key={k} className={"btn" + (k === kind ? " is-selected" : "")} href={"#" + k} aria-current={k === kind ? "page" : undefined}><span>{k[0]!.toUpperCase() + k.slice(1)}</span></a>)}
+        {kinds.map(k => <a key={k} className="btn" href={"#" + k} aria-current={k === kind ? "page" : undefined}><span>{k[0]!.toUpperCase() + k.slice(1)}</span></a>)}
       </nav>}
       {!view && (kind === "programs" ? programs.length : who[kind]) > 1 && (
-        <div className="tabs">
-          {filters[kind].map(s => (
-            <button key={s} className={"btn" + (s === filter ? " is-selected" : "")} aria-pressed={s === filter} onClick={() => { setSort(s); setMax(step); }}><span>{s}</span></button>
-          ))}
-        </div>
+        <Picks label="Sort" words={filters[kind]} now={filter} onPick={s => { setSort(s); setMax(step); }} />
       )}
     </div>
 
     {listed ? <>
-      {!listed.length && <p className="quiet">Nobody yet.</p>}
+      {!listed.length && <p className="none">Nobody yet.</p>}
       <ul className="person-list">
         {listed.map(n => {
           const p = people.find(x => x.name === n) ?? { name: n, bio: "" } as Person;
@@ -183,38 +185,18 @@ export function Profile({ user, nick, img, who: start, programs: startPrograms, 
       </ul>
     </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={mine ? programs : []} start={start} plain saves />} />
     : kind === "comments" ? <Comments key={filter} by={who.name} sort={filter} /> : <>
-      {!sorted.length && <p className="quiet">No {filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
+      {!sorted.length && <p className="none">No {filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
       <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} onPin={mine ? () => setPin(p.id!, !p.pinned) : undefined} />)}</div>
       {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
     </>}
 
-    {menu && <Menu {...menu} items={items} onClose={() => setMenu(undefined)} />}
-    {asking === "edit" && <Edit who={who} programs={programs} onClose={() => setAsking(undefined)} onSave={async to => {
-      const error = await save?.(to);
-      if (!error) setWho({ ...who, ...to });
-      return error;
-    }} />}
-    {asking === "report" && <Ask what="report" thing="profile" by={shown} reasons={reasons} onClose={() => setAsking(undefined)} onReport={async (reason, details) => {
-      const error = await report?.(reason, details);
-      if (error) tell(error);
-      else setHidden("reported");
-    }} />}
-    {asking === "block" && (
-      <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={() => setAsking(undefined)}>
-        <p id="ask">Block {shown}?</p>
-        <form method="dialog">
-          <button className="btn btn-second"><span>Cancel</span></button>
-          <button className="btn btn-danger" onClick={() => setBlock(true)}><span>Block</span></button>
-        </form>
-      </dialog>
-    )}
   </>;
 }
 
 function Posts({ by, sort, show }: { by: string; sort: string; show: (start: Post[]) => ReactNode }) {
-  const [got, setGot] = useState<Awaited<ReturnType<typeof loadPosts>>>();
-  useEffect(() => void loadPosts({ by, sort: sort.toLowerCase() }).then(setGot), []);
-  return got && (got.error ? <p className="quiet">{got.error}</p> : show(got.posts));
+  const [got, setGot] = useState<Post[]>();
+  useEffect(() => void loadPosts({ by, sort: sort.toLowerCase() }).then(({ posts, error }) => tell(error) || setGot(posts)), []);
+  return got && show(got);
 }
 
 type Said = { id: number; text: string; created: number; edited?: number; reply: number; program?: string; programName?: string; postBy?: string; postNick?: string; score: number };
@@ -222,22 +204,18 @@ type Said = { id: number; text: string; created: number; edited?: number; reply:
 function Comments({ by, sort }: { by: string; sort: string }) {
   const [all, setAll] = useState<Said[]>();
   const [more, setMore] = useState(false);
-  const [error, setError] = useState("");
-  const page = useRef(0), busy = useRef(false);
+  const page = useRef(0);
   const load = async () => {
-    if (busy.current) return;
-    busy.current = true;
     const { data, error } = await api(`/people/${by}/comments?sort=${sort.toLowerCase()}&page=${page.current}`);
-    busy.current = false;
-    setError(error);
-    if (error) return;
+    if (error) return { error };
     page.current++;
     setAll((old = []) => [...old, ...data.comments.filter((c: Said) => !old.some(o => o.id === c.id))]);
     setMore(data.more);
+    return {};
   };
-  useEffect(() => void load(), []);
+  useEffect(() => void load().then(got => tell(got.error)), []);
   return <>
-    {all?.length === 0 && <p className="quiet">No comments yet.</p>}
+    {all?.length === 0 && <p className="none">No comments yet.</p>}
     <ul className="history discussion">
       {all?.map(c => {
         const at = new Date(c.created);
@@ -253,54 +231,24 @@ function Comments({ by, sort }: { by: string; sort: string }) {
         );
       })}
     </ul>
-    {error && <p className="quiet">{error}</p>}
-    {more && <button className="btn btn-second show-more" onClick={load}><span>Show more</span></button>}
+    {more && <button className="btn btn-second show-more can-load" onClick={e => send(e.currentTarget, load)}><span>Show more</span></button>}
   </>;
 }
 
-type EditProps = { who: Person; programs: CardInfo[]; onClose: () => void; onSave: (to: Person) => Promise<string | undefined> };
-
 // pictures come from your programs' thumbnails, so nobody can upload anything
-function Edit({ who, programs, onClose, onSave }: EditProps) {
-  const [error, setError] = useState<string>();
+const edit = (who: Person, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>) => {
   const images = [...new Set([who.img, who.banner, ...programs.map(p => p.img)])].filter(img => !!img) as string[];
-  const nameOf = (img: string) => programs.find(p => p.img === img)?.name ?? "The one you have now";
-  const choose = (name: "img" | "banner", label: string) => (
-    <fieldset>
-      <legend>{label}</legend>
-      <div className="image-picks">
-        {["", ...images].map((img, i) => (
-          <label key={img} title={i ? nameOf(img) : "None"}>
-            <input type="radio" name={name} value={img} defaultChecked={img === (who[name] ?? "")} />
-            {img ? <img src={img} alt={nameOf(img)} /> : <span>None</span>}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-  const save = async (e: FormEvent<HTMLFormElement>) => {
-    if (!(e.nativeEvent as SubmitEvent).submitter?.dataset.send) return;
-    const get = (key: string) => String(new FormData(e.currentTarget).get(key) ?? "").trim();
-    e.preventDefault();
-    const box = e.currentTarget.closest("dialog")!;
-    const problem = await onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner") });
-    if (problem) setError(problem);
-    else box.close();
-  };
-
-  return (
-    <dialog className="ask edit-profile" ref={showModal} aria-label="Edit your profile" onClose={onClose}>
-      <form method="dialog" onSubmit={save}>
-        {images.length > 0 && <>{choose("img", "Picture")}{choose("banner", "Banner")}</>}
-        <label>Nickname <input name="nick" defaultValue={who.nick} maxLength={30} placeholder={who.name} autoComplete="off" /></label>
-        <label>Bio <textarea name="bio" rows={3} maxLength={200} defaultValue={who.bio} /></label>
-        <p className="quiet">Don't share your real name, school or where you live.</p>
-        {error && <p className="account-error" role="alert">{error}</p>}
-        <button type="button" className="btn btn-second" onClick={e => e.currentTarget.closest("dialog")!.close()}><span>Cancel</span></button>
-        <button className="btn btn-main" data-send="yes"><span>Save</span></button>
-      </form>
-    </dialog>
-  );
-}
+  const nameOf = (img: string) => esc(programs.find(p => p.img === img)?.name ?? "The one you have now");
+  const pick = (name: string, value: string, now = "") => `<input type="radio" name="${name}" value="${esc(value)}" ${value === now ? "checked" : ""}>`;
+  const choose = (name: "img" | "banner", label: string) => `<fieldset><legend>${label}</legend><div class="image-picks">${["", ...images].map(img =>
+    `<label title="${img ? nameOf(img) : "None"}">${pick(name, img, who[name])}${img ? `<img src="${esc(img)}" alt="${nameOf(img)}">` : "<span>None</span>"}</label>`).join("")}</div></fieldset>`;
+  return ask(`<h2>Edit your profile</h2>${images.length ? choose("img", "Picture") + choose("banner", "Banner") : ""}
+    <label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>
+    <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
+    <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
+    wide: true,
+    save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner") }),
+  });
+};
 
 export const openProfile = (box: HTMLElement, props: Props) => mount(box, <Profile {...props} />);

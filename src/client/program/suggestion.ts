@@ -10,17 +10,24 @@ import { languageFor, loadLanguage } from "../editor/Editor.tsx";
 import "../editor/editor.css";
 import { isBlocks, isFolder, mainKey, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
-import { button, link, make, person, send } from "./parts.ts";
+import { picks } from "../page.ts";
+import { button, link, make, person } from "./parts.ts";
+import { askReport } from "../popup.ts";
+import { send } from "../send.ts";
+import { tell } from "../tell.ts";
 import { state, type Links } from "./suggestions.ts";
 import { here, onLeave } from "../visit.ts";
 
 type ToCode = (text: string, path: string, files: Files) => string;
 type Program = { id: string; updated: number; canSave: boolean; files: Record<string, string> };
 
+/** Someone saved the program after you opened this */
+export const moved = (done: Awaited<ReturnType<typeof api>>) => done.error && done.data.updated ? { error: "The program changed. Reload to see the newest code.", kind: "caution" as const } : done;
+
 export async function openSuggestion(box: HTMLElement, program: Program, n: string, to: Links) {
   const at = `/programs/${program.id}/suggestions/${encodeURIComponent(n)}`;
   const { data: s, error } = await api(at);
-  if (error) return box.replaceChildren(make("p", "quiet", error));
+  if (error) return void tell(error);
   const paths = Object.keys({ ...s.files, ...s.base, ...program.files });
   let toCode: ToCode = text => text; // blocks are easier to read as code
   if (!s.closed) await here(Promise.all(paths.map(loadLanguage)));
@@ -34,34 +41,24 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   if (s.forkId) by.append(", from ", link("their fork", to.program(s.forkId)));
   by.append(`. ${s.closed ? state(s) : "Sent"} ${ago(new Date(s.closed ?? s.updated))}.`);
   const top = [make("h2", "suggestion-note", s.note), by];
-  const problem = make("p");
-  problem.role = "alert";
   const report = button(s.reported ? "Reported" : "Report", "btn-second", async () => {
     if (!document.getElementById("you")) return location.assign("/account");
-    const { askReport } = await here(import("../comments/parts.tsx"));
-    askReport("suggestion", s.byNick || s.by, async (reason, details) => {
-      const { error } = await api(at + "/report", { reason, details });
-      problem.textContent = error;
-      if (!error) { report.disabled = true; report.firstElementChild!.textContent = "Reported"; }
-    });
+    if (!await askReport("suggestion", s.byNick || s.by, async (reason, details) => (await api(at + "/report", { reason, details })).error)) return;
+    report.disabled = true;
+    report.firstElementChild!.textContent = "Reported";
   });
   report.disabled = s.reported;
   const buttons = make("div", "program-do");
   if (s.closed) {
     if (!s.isMine) buttons.append(report);
-    return box.replaceChildren(...top, buttons, problem);
+    return box.replaceChildren(...top, buttons);
   }
 
   const map = (files: object): Files => new Map(Object.entries(files));
   const base = map(s.base), now = map(program.files), theirs = map(s.files);
   const clash = make("div"), diffs = make("div");
 
-  const answer = async (b: HTMLElement, call: () => ReturnType<typeof api>) => {
-    const done = await send(b, call);
-    if (!done) return;
-    problem.textContent = done.data.updated ? "The program changed. Reload to see the newest code." : done.error;
-    if (!done.error) to.done();
-  };
+  const answer = async (b: HTMLElement, call: () => ReturnType<typeof api>) => { if (await send(b, async () => moved(await call()))) to.done(); };
 
   const views: EditorView[] = [];
   onLeave(() => views.forEach(v => v.destroy()));
@@ -81,19 +78,12 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
 
   if (clashes.length && program.canSave) {
     accept.disabled = true;
-    const pick = (text: string, keep: "now" | "theirs") => {
-      const b = button(text, "", () => {
-        for (const other of b.parentElement!.children) { other.classList.toggle("is-selected", other === b); other.ariaPressed = String(other === b); }
-        accept.disabled = false;
-        show(keep);
-      });
-      b.ariaPressed = "false";
-      return b;
-    };
-    clash.className = "tabs";
-    clash.append(pick("Keep current", "now"), pick("Use suggested", "theirs"));
+    picks(clash, "Files you both changed", ["Keep current", "Use suggested"], undefined, word => {
+      accept.disabled = false;
+      show(word === "Keep current" ? "now" : "theirs");
+    });
   }
-  box.replaceChildren(...top, buttons, problem, clash, diffs);
+  box.replaceChildren(...top, buttons, clash, diffs);
   show("theirs");
 }
 

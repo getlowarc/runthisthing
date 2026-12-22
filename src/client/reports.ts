@@ -2,6 +2,9 @@
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { $, ago, esc, getMe, icon, leave, personLink } from "./page.ts";
+import { ask, buttons } from "./popup.ts";
+import { onSend, send } from "./send.ts";
+import { tell } from "./tell.ts";
 import { again } from "./visit.ts";
 
 export default async (swap: Swap) => {
@@ -9,8 +12,8 @@ export default async (swap: Swap) => {
   if (!me.name) await leave("/account?next=/reports");
   swap(me);
 
-  const nothing = `<p class="quiet">No reports.</p>`;
-  if (error) $("list").textContent = error;
+  const nothing = `<p class="none">No reports.</p>`;
+  if (error) tell(error);
   else if (!data.length) $("list").innerHTML = nothing;
 
   const what = (r: any) => (({
@@ -29,25 +32,19 @@ export default async (swap: Swap) => {
     const box = document.createElement("details"), at = `/notes/${kind}/${encodeURIComponent(target)}`;
     box.className = "talk";
     box.innerHTML = `<summary class="btn"><span>${icon("message-circle")}<span>Discussion${count ? " " + count : ""}</span></span></summary><div></div>
-      <form><textarea name="text" rows="2" maxlength="2000" aria-label="Comment" required></textarea><button class="btn btn-second can-load"><span>Send</span></button></form><p class="account-error" role="alert"></p>`;
-    const form = box.querySelector("form")!, b = form.querySelector("button")!, problem = box.querySelector("[role=alert]")!;
+      <form><textarea name="text" rows="2" maxlength="2000" aria-label="Comment" required></textarea><button class="btn btn-second can-load"><span>Send</span></button></form>`;
+    const form = box.querySelector("form")!;
     const load = async () => {
       const { data, error } = await api(at);
-      problem.textContent = error;
-      if (error) return;
+      if (tell(error)) return;
       box.querySelector("summary span span")!.textContent = "Discussion" + (data.length ? " " + data.length : "");
       box.querySelector("div")!.innerHTML = data.map((n: any) => `<div class="comment"><div class="comment-body"><div class="comment-top"><span>${n.by ? personLink(n.by, n.byNick) : "Deleted account"}</span><span class="quiet">${ago(new Date(n.created))}</span></div><p class="said">${esc(n.text)}</p></div></div>`).join("");
     };
     box.ontoggle = () => { if (box.open) void load(); };
-    form.onsubmit = async e => {
-      e.preventDefault();
-      if (b.classList.contains("is-loading")) return;
-      b.classList.add("is-loading");
-      const { error } = await api(at, { text: form.text.value });
-      b.classList.remove("is-loading");
-      problem.textContent = error;
-      if (!error) { form.reset(); await load(); }
-    };
+    onSend(form, get => api(at, { text: get("text") }), () => {
+      form.reset();
+      return load();
+    });
     row.querySelector(".comment-body")!.append(box);
   };
 
@@ -63,17 +60,11 @@ export default async (swap: Swap) => {
         <div class="comment-top"><span>${personLink(r.by, r.byNick)} wants ${personLink(r.name, r.nick)}</span><span class="quiet">${ago(new Date(r.created))}</span></div>
         <p class="said">${esc(r.why)}</p>
         <ul class="quiet"><li>Last used ${date(r.used)}</li><li>Joined ${date(r.joined)}</li><li>${r.programs} ${r.programs === 1 ? "program" : "programs"}</li>${r.votes.map((v: any) => `<li><b>${v.yes ? "Yes" : "No"}</b>: ${esc(v.name)}</li>`).join("")}</ul>
-        ${r.ready ? `<p>Changes hands after ${date(r.ready)}</p>` : `<div class="program-do">${[["yes", "Yes", 1], ["no", "No", 0]].map(([value, word, n]) => `<button class="btn btn-second can-load${mine === n ? " is-selected" : ""}" value="${value}" aria-pressed="${mine === n}"><span>${word}</span></button>`).join("")}</div>`}
-        <p class="account-error" role="alert"></p>
+        ${r.ready ? `<p>Changes hands after ${date(r.ready)}</p>` : `<div class="program-do">${[["yes", "Yes", 1], ["no", "No", 0]].map(([value, word, n]) => `<button class="btn btn-second can-load" value="${value}" aria-pressed="${mine === n}"><span>${word}</span></button>`).join("")}</div>`}
       </div>`;
       if (!r.ready) row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
         const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-        if (!b || row.querySelector(".is-loading")) return;
-        b.classList.add("is-loading");
-        const { error } = await api(`/usernames/${r.id}/vote`, { yes: b.value === "yes" });
-        b.classList.remove("is-loading");
-        if (error) row.querySelector("[role=alert]")!.textContent = error;
-        else await usernames();
+        if (b && await send(b, () => api(`/usernames/${r.id}/vote`, { yes: b.value === "yes" }))) await usernames();
       };
       talk(row, "username", String(r.id), r.notes);
       return row;
@@ -81,7 +72,7 @@ export default async (swap: Swap) => {
   };
 
   /** A button for something that takes 2 moderators. Pressing it again takes your vote back */
-  const voteButton = (value: string, word: string, votes: string[], kind = "btn-second") => `<button class="btn ${kind} can-load${votes.includes(me.name!) ? " is-selected" : ""}" value="${value}" aria-pressed="${votes.includes(me.name!)}"${votes.length ? ` title="${votes.join(", ")}"` : ""}><span>${word}${votes.length ? ` (${votes.length} of 2)` : ""}</span></button>`;
+  const voteButton = (value: string, word: string, votes: string[], kind = "btn-second") => `<button class="btn ${kind} can-load" value="${value}" aria-pressed="${votes.includes(me.name!)}"${votes.length ? ` title="${votes.join(", ")}"` : ""}><span>${word}${votes.length ? ` (${votes.length} of 2)` : ""}</span></button>`;
 
   const suspended = async () => {
     const { data } = await api("/suspensions");
@@ -93,16 +84,10 @@ export default async (swap: Swap) => {
       row.innerHTML = `<div class="comment-body">
         <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}</span></div>
         <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until lifted", s.forever) : ""}</div>
-        <p class="account-error" role="alert"></p>
       </div>`;
       row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
         const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-        if (!b || row.querySelector(".is-loading")) return;
-        b.classList.add("is-loading");
-        const { error } = await api(`/suspensions/${encodeURIComponent(s.id)}`, { action: b.value, yes: b.ariaPressed !== "true" });
-        b.classList.remove("is-loading");
-        if (error) row.querySelector("[role=alert]")!.textContent = error;
-        else await suspended();
+        if (b && await send(b, () => api(`/suspensions/${encodeURIComponent(s.id)}`, { action: b.value, yes: b.ariaPressed !== "true" }))) await suspended();
       };
       talk(row, "person", s.id, s.notes);
       return row;
@@ -125,7 +110,6 @@ export default async (swap: Swap) => {
         ${r.kind === "site" ? voteButton("allow", "Allow", r.votes) : ""}
         <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted || r.kind === "site" ? "Close" : "Keep it"}</span></button>
       </div>
-      <p class="account-error" role="alert"></p>
     </div>`;
     const said = row.querySelector<HTMLElement>(".said")!;
     said.textContent = r.text ?? "";
@@ -133,39 +117,33 @@ export default async (swap: Swap) => {
     talk(row, r.kind, r.target, r.notes);
     row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
       const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-      if (!b || b.classList.contains("is-loading")) return;
+      if (!b) return;
       if (b.value === "allow" || b.value === "account" && b.ariaPressed === "true") {
-        b.classList.add("is-loading");
         const yes = b.ariaPressed !== "true";
-        const { error } = await (b.value === "allow" ? api(`/sites/${encodeURIComponent(r.target)}/vote`, { yes }) : api(`/reports/person/${encodeURIComponent(r.target)}`, { remove: "account", yes }));
-        if (!error) return again();
-        b.classList.remove("is-loading");
-        row.querySelector("[role=alert]")!.textContent = error;
+        if (await send(b, () => b.value === "allow" ? api(`/sites/${encodeURIComponent(r.target)}/vote`, { yes }) : api(`/reports/person/${encodeURIComponent(r.target)}`, { remove: "account", yes }))) again();
         return;
       }
-      const remove = ["account", "name"].includes(b.value) ? b.value : b.value === "remove", only = b.value === "suspend", form = $("sure").querySelector("form"), send: Record<string, unknown> = { remove };
-      if (b.value !== "keep") {
-        $("sure-text").textContent = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `${r.votes.length ? "Delete" : "Vote to delete"} ${r.name}'s account and everything they made? You can't undo this.`
+      const remove = ["account", "name"].includes(b.value) ? b.value : b.value === "remove", only = b.value === "suspend";
+      const answer = (more = {}) => api(`/reports/${r.kind}/${encodeURIComponent(r.target)}`, { remove, ...more });
+      let did: any;
+      if (b.value === "keep") did = (await send(b, answer))?.data;
+      else {
+        const question = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `${r.votes.length ? "Delete" : "Vote to delete"} ${r.name}'s account and everything they made? You can't undo this.`
           : remove === "name" ? `Give ${r.name} a random username?` : r.kind === "person" ? `Clear ${r.name}'s nickname, picture, banner and bio?` : `Delete this ${r.kind} for everyone? You can't undo this.`;
-        $("sure-do").textContent = only ? "Suspend" : remove === "account" ? r.votes.length ? "Delete account" : "Vote" : remove === "name" ? "Reset username" : removeWord[r.kind];
-        form.reset();
-        form.suspend.required = only;
-        form.suspend.options[0].text = only ? "" : "No";
-        $("length").hidden = remove === "account" && r.votes.length > 0; // it's about to be gone
-        $("copy").hidden = !!(r.gone || r.deleted);
-        $("sure").returnValue = "";
-        $("sure").showModal();
-        const yes = await new Promise(done => $("sure").onclose = () => done($("sure").returnValue === "yes"));
-        if (!yes) return;
-        if (form.suspend.value) send.suspend = +form.suspend.value;
-        send.copy = form.copy.checked;
+        const word = only ? "Suspend" : remove === "account" ? r.votes.length ? "Delete account" : "Vote" : remove === "name" ? "Reset username" : removeWord[r.kind]!;
+        const gone = remove === "account" && r.votes.length > 0; // so there's nobody to suspend
+        await ask(`<p>${esc(question)}</p>
+          ${gone ? "" : `<label>Suspend them <select name="suspend" ${only ? "required" : ""}><option value="">${only ? "" : "No"}</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>`}
+          ${r.gone || r.deleted ? "" : `<label><input type="checkbox" name="copy"> Save a locked copy</label>`}${buttons(word, "btn-danger")}`, { save: async get => {
+          const { data, error } = await answer({ copy: !!get("copy"), ...get("suspend") && { suspend: +get("suspend") } });
+          if (!error) did = data;
+          return error;
+        } });
       }
-      b.classList.add("is-loading");
-      const { data: did, error } = await api(`/reports/${r.kind}/${encodeURIComponent(r.target)}`, send);
-      b.classList.remove("is-loading");
-      if (error) row.querySelector("[role=alert]")!.textContent = error;
-      else if (did.waiting) return again();
-      else { row.remove(); suspended(); }
+      if (!did) return;
+      if (did.waiting) return again();
+      row.remove();
+      suspended();
       if (!$("list").children.length) $("list").innerHTML = nothing;
     };
   }

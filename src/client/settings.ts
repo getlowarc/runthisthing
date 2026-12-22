@@ -1,8 +1,14 @@
 import { api } from "./account/account.ts";
 import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
-import { $, getMe, leave } from "./page.ts";
+import { $, getMe, leave, picks } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
+import { sure } from "./popup.ts";
+import { showPresets } from "./presets.ts";
+import { goTo, onSend, type Get } from "./send.ts";
+import { tell } from "./tell.ts";
+
+declare const setTheme: () => void; // from theme.js
 
 export default async (swap: Swap) => {
   // from the emails about changing your username or email
@@ -15,40 +21,32 @@ export default async (swap: Swap) => {
     problem = error;
   }
 
-  const [me, { data: session }, { data: accounts }, on] = await Promise.all([getMe(), api("/auth/get-session"), api("/auth/list-accounts"), ways()]);
-  if (!session?.user) await leave(token || oldLink ? "/account?error" : "/account?next=/settings");
-  swap(me.name ? me : { ...me, name: session.user.email, programs: [] });
+  const [me, { data: session, error }, { data: accounts, error: broke }, on, mine] = await Promise.all([getMe(), api("/auth/get-session"), api("/auth/list-accounts"), ways(), api("/usernames/mine")]);
+  if (!error && !session?.user) await leave(token || oldLink ? "/account?error" : "/account?next=/settings");
+  swap(me.name || error ? me : { ...me, name: session.user.email, programs: [] });
+  if (tell(error || broke)) return document.querySelector("main")!.replaceChildren();
   $("now").textContent = session.user.email;
   $("username").hidden = $("profile-group").hidden = !me.name;
   $("username-now").textContent = "@" + me.name;
-  $("username").querySelector("[role=alert]").textContent = problem;
-  if (oldLink) $("email").querySelector("[role=alert]").textContent = "That link doesn't work anymore.";
+  if (problem || oldLink) tell(problem || "That link doesn't work anymore.");
 
-  const theme = document.documentElement.dataset, choices = [...$("theme").children] as HTMLButtonElement[];
-  const showTheme = () => choices.forEach(b => { b.ariaPressed = String(b.value === (theme.theme ?? "")); b.classList.toggle("is-selected", b.ariaPressed === "true"); });
-  showTheme();
-  for (const b of choices) b.onclick = () => {
-    theme.theme = b.value;
-    if (b.value) localStorage.setItem("theme", b.value);
-    else localStorage.removeItem("theme");
-    showTheme();
-  };
+  const themes = ["System", "Light", "Dark"], theme = document.documentElement.dataset.theme;
+  picks($("theme"), "Theme", themes, themes.find(t => t.toLowerCase() === theme) ?? "System", word => {
+    if (word === "System") localStorage.removeItem("theme");
+    else localStorage.setItem("theme", word.toLowerCase());
+    setTheme();
+  });
+  showPresets($("presets"));
 
-  // each form shows its own error, or done words where the button was
-  type Get = (key: string) => string;
-  const form = (id: string, send: (get: Get) => Promise<{ error?: string; done?: string } | undefined>) => $(id).onsubmit = async (e: SubmitEvent) => {
-    e.preventDefault();
-    const b = $(id).querySelector(".can-load"), said = $(id).querySelector("[role=alert]");
-    if (b.classList.contains("is-loading")) return;
-    said.textContent = "";
-    b.classList.add("is-loading");
-    const get = new FormData($(id));
-    let { error, done } = await send(key => String(get.get(key) ?? "")) ?? {};
-    if (error === "Invalid password") error = "That password isn't right.";
-    b.classList.remove("is-loading");
-    said.textContent = error ?? "";
-    if (done) { said.textContent = done; $(id).reset(); }
-  };
+  type Said = { error?: string; done?: string; next?: string };
+  const form = (id: string, call: (get: Get) => Promise<Said | void>) => onSend<Said>($(id), async get => {
+    const said = await call(get);
+    return said && { ...said, error: said.error === "Invalid password" ? "That password isn't right." : said.error };
+  }, ({ done, next }) => {
+    if (!done && !next) return;
+    tell(done || next, done ? "good" : "info");
+    $(id).reset();
+  });
 
   // Change opens a setting's form, Cancel folds it back up and forgets what you typed
   const fold = (row: HTMLFormElement, open: boolean) => {
@@ -57,21 +55,21 @@ export default async (swap: Swap) => {
     box.hidden = !open;
     opener.hidden = open;
     if (open) box.querySelector<HTMLElement>("input:not(:disabled), textarea:not(:disabled)")?.focus();
-    else { row.reset(); row.querySelector("[role=alert]")!.textContent = ""; opener.focus(); }
+    else { row.reset(); tell(""); opener.focus(); }
   };
   for (const row of document.querySelectorAll<HTMLFormElement>("form.setting")) {
     row.querySelector<HTMLElement>(".setting-open")?.addEventListener("click", () => fold(row, true));
     row.querySelector<HTMLElement>(".setting-cancel")?.addEventListener("click", () => fold(row, false));
-    if (row.querySelector("[role=alert]")!.textContent) fold(row, true); // a bad link from an email
+    if (problem && row.id === "username" || oldLink && row.id === "email") fold(row, true); // a bad link from an email
   }
 
   form("username", async get => {
     const { error } = await api("/username", { name: get("name") });
-    return error ? { error } : { done: `Check ${session.user.email} to okay it.` };
+    return error ? { error } : { next: `Check ${session.user.email} to okay it.` };
   });
   // one at a time, so the boxes turn into a Cancel button while you wait
-  const showRequest = async () => {
-    const { data } = await api("/usernames/mine"), asked = !!data.name, box = $("request");
+  const showRequest = async (first?: typeof mine) => {
+    const { data } = first ?? await api("/usernames/mine"), asked = !!data.name, box = $("request");
     box.hidden = !me.name;
     for (const label of box.querySelectorAll("label")) { label.hidden = asked; label.lastElementChild.disabled = asked; }
     $("request-now").hidden = !asked;
@@ -83,7 +81,7 @@ export default async (swap: Swap) => {
     box.querySelector(".setting-open").hidden = asked;
     box.querySelector(".setting-cancel").hidden = asked;
   };
-  void showRequest();
+  void showRequest(mine); // loading it later would push the rest down while you're clicking
   form("request", async get => {
     const { error } = $("request").dataset.asked ? await api("/usernames/mine", undefined, "DELETE") : await api("/usernames", { name: get("name"), why: get("why") });
     if (error) return { error };
@@ -92,7 +90,7 @@ export default async (swap: Swap) => {
   });
   form("email", async get => {
     const { error } = await api("/auth/change-email", { newEmail: get("email"), callbackURL: location.pathname });
-    return error ? { error } : { done: `Check ${session.user.email} to okay it.` };
+    return error ? { error } : { next: `Check ${session.user.email} to okay it.` };
   });
   // people who only use Google or GitHub don't have a password, but can add one
   const has = (way: string) => Array.isArray(accounts) && accounts.some((a: { providerId: string }) => a.providerId === way);
@@ -116,15 +114,14 @@ export default async (swap: Swap) => {
   });
   const again = (error: string) => /fresh|expired/i.test(error) ? "Sign out and back in, then try again." : error;
   for (const way of on) {
-    $("ways").insertAdjacentHTML("beforeend", `<form class="setting" id="way-${way}"><div class="setting-top"><div><h3>${wayNames[way]}</h3><p class="quiet account-error" role="alert"></p></div>
+    $("ways").insertAdjacentHTML("beforeend", `<form class="setting" id="way-${way}"><div class="setting-top"><h3>${wayNames[way]}</h3>
       <button class="btn btn-second can-load"><span></span></button></div></form>`);
     const row = $("way-" + way), words = () => { row.querySelector("span").textContent = has(way) ? "Disconnect" : "Connect"; };
     words();
     form("way-" + way, async () => {
       if (!has(way)) {
         const { data, error } = await api("/auth/link-social", { provider: way, callbackURL: "/settings", errorCallbackURL: "/settings?way=" + way, disableRedirect: true });
-        if (data.url) location.href = data.url;
-        return { error };
+        return data.url ? goTo(data.url) : { error };
       }
       const { error } = await api("/auth/unlink-account", { accountId: accounts.find((a: { providerId: string }) => a.providerId === way).id });
       if (error) return { error: /last/i.test(error) ? "Add a password first." : again(error) };
@@ -133,18 +130,15 @@ export default async (swap: Swap) => {
     });
   }
   const wayError = query.get("way");
-  if (wayError && $("way-" + wayError)) $("way-" + wayError).querySelector("[role=alert]").textContent = /already|linked/.test(query.get("error") ?? "") ? "That one's already used by another account." : "That didn't work. Try again.";
+  if (wayError && $("way-" + wayError)) tell(/already|linked/.test(query.get("error") ?? "") ? "That one's already used by another account." : "That didn't work. Try again.");
   form("others", async () => {
     const { error } = await api("/auth/revoke-other-sessions", {});
     return error ? { error } : { done: "Done." };
   });
   form("delete", async get => {
-    $("sure").returnValue = "";
-    $("sure").showModal();
-    if (!await new Promise<boolean>(done => $("sure").onclose = () => done($("sure").returnValue === "yes"))) return;
-    const { error } = await api("/auth/delete-user", { ...has("credential") && { password: get("password") }, callbackURL: "/" });
-    if (error) return { error: again(error) };
-    location.href = "/account";
+    await sure("Delete your account, with your profile, programs and posts? You can't undo this.", "Delete", { save: async () => {
+      const { error } = await api("/auth/delete-user", { ...has("credential") && { password: get("password") }, callbackURL: "/" });
+      return error === "Invalid password" ? "That password isn't right." : error ? again(error) : goTo("/account");
+    } });
   });
-  document.querySelector("main")!.inert = false; // sending a form before this would put your password in the address
 };

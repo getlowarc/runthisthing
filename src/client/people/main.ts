@@ -4,6 +4,7 @@ import type { Swap } from "../app.ts";
 import { $, getMe, leave, show } from "../page.ts";
 import { profileOf, saveBlock, saveFollow, saveReport } from "./bond.ts";
 import { openProfile } from "./Profile.tsx";
+import { tell } from "../tell.ts";
 
 export default async (swap: Swap) => {
   const named = location.pathname.split("/")[2]; // already encoded
@@ -11,7 +12,7 @@ export default async (swap: Swap) => {
   if (!named && !me.name) await leave("/account");
   const { data, error } = found ?? await api("/people/" + encodeURIComponent(me.name!));
   swap(me);
-  if (error) return void ($("profile").textContent = error);
+  if (error) return void tell(error);
   const address = profileOf(data.who.name);
   if (location.pathname !== address) history.replaceState(null, "", address + location.hash);
   document.title = data.who.nick || data.who.name;

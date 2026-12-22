@@ -1,8 +1,12 @@
 // Who can change the code: the list, and inviting people
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
+import { avatar } from "../page.ts";
 import { findPeople } from "../people/find.ts";
-import { button, handle, link, make, person, send, sure } from "./parts.ts";
+import { button, handle, link, make, person } from "./parts.ts";
+import { sure } from "../popup.ts";
+import { onSend, send } from "../send.ts";
+import { tell } from "../tell.ts";
 
 type Program = { id: string; name: string; isOwner: boolean };
 type Person = { name: string; nick: string; img?: string; isOwner: number; updated: number | null; offered: number };
@@ -11,18 +15,14 @@ type Links = { person: (name: string) => string; done: () => void };
 export async function openDevelopers(box: HTMLElement, program: Program, me: string | undefined, to: Links) {
   const at = `/programs/${program.id}/developers`;
   const { data, error } = await api(at);
-  if (error) return box.replaceChildren(make("p", "quiet", error));
+  if (error) return void tell(error);
   const { people, invited, invitedYou } = data as { people: Person[]; invited: { name: string; nick: string; img?: string }[]; invitedYou: boolean };
-  const problem = make("p", "account-error");
-  problem.role = "alert";
 
   const reload = () => openDevelopers(box, program, me, to);
   const remove = (word: string, name: string, question: string, then: () => void) => {
     const b = button(word, "", async () => {
-      if (question && !await sure(question, word)) return;
-      const done = await send(b, () => word === "Leave" ? api(`/programs/${program.id}/leave`, {}) : api(`${at}/${name}`, undefined, "DELETE"));
-      if (done?.error) problem.textContent = done.error;
-      else if (done) then();
+      const call = () => word === "Leave" ? api(`/programs/${program.id}/leave`, {}) : api(`${at}/${name}`, undefined, "DELETE");
+      if (await (question ? sure(question, word, { save: async () => (await call()).error }) : send(b, call))) then();
     });
     b.ariaLabel = `${word} ${name}`;
     return b;
@@ -30,10 +30,8 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
 
   const own = (word: string, p: Person) => {
     const b = button(word, "", async () => {
-      if (word === "Make owner" && !await sure(`Make ${p.nick || p.name} the owner of ${program.name}?`, word)) return;
-      const done = await send(b, () => api(`/programs/${program.id}/owner`, { name: p.name }, word === "Make owner" ? "PUT" : "DELETE"));
-      if (done?.error) problem.textContent = done.error;
-      else if (done) reload();
+      const making = word === "Make owner", call = () => api(`/programs/${program.id}/owner`, { name: p.name }, making ? "PUT" : "DELETE");
+      if (await (making ? sure(`Make ${p.nick || p.name} the owner of ${program.name}?`, word, { save: async () => (await call()).error }) : send(b, call))) reload();
     });
     b.ariaLabel = `${word} ${p.name}`;
     return b;
@@ -43,10 +41,8 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
   const row = (name: string, nick: string, img: string | undefined, ...more: (Node | false)[]) => {
     const li = make("li"), a = Object.assign(link("", to.person(name)), { className: "btn" }), inside = make("span");
     a.title = "@" + name;
-    const face = img ? Object.assign(make("img", "avatar"), { src: img, alt: "" }) : make("span", "avatar", [...nick || name][0]!.toUpperCase());
-    if (!img) face.ariaHidden = "true";
-    face.dataset.who = name;
-    inside.append(face, make("span", "cut", nick || name), ...handle(name, nick), ...more.filter(m => m instanceof HTMLSpanElement));
+    inside.innerHTML = avatar(nick || name, img, name);
+    inside.append(make("span", "cut", nick || name), ...handle(name, nick), ...more.filter(m => m instanceof HTMLSpanElement));
     a.append(inside);
     li.append(a, ...more.filter(m => m instanceof HTMLButtonElement));
     list.append(li);
@@ -64,16 +60,14 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
   if (program.isOwner) top.append(invite());
   if (invitedYou) top.append(answer());
   top.append(updated);
-  box.replaceChildren(top, problem, list);
+  box.replaceChildren(top, list);
 
   function answer() {
     const row = make("div", "invited"), words = make("p"), owner = people.find(p => p.isOwner)!, owning = people.some(p => p.name === me);
     words.append(person(owner.name, owner.nick, to.person(owner.name)), owning ? " wants you to be the owner" : " invited you");
     const choice = (word: string, kind: string, path: string, method = "POST") => {
       const b = button(word, kind, async () => {
-        const done = await send(b, () => api(`/programs/${program.id}/${path}`, {}, method));
-        if (done?.error) problem.textContent = done.error;
-        else if (done) to.done();
+        if (await send(b, () => api(`/programs/${program.id}/${path}`, {}, method))) to.done();
       });
       return b;
     };
@@ -88,15 +82,10 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
     const input = Object.assign(document.createElement("input"), { name: "name", placeholder: "Username or nickname", required: true, maxLength: 31, autocomplete: "off", autocapitalize: "none", spellcheck: false });
     input.ariaLabel = "Username or nickname";
     const b = button("Invite", "btn-main", () => {});
-    form.onsubmit = async e => {
-      e.preventDefault();
-      const done = await send(b, async () => api(at, { name: await who() }));
-      if (done?.error) problem.textContent = done.error;
-      else if (done) {
-        await reload();
-        box.querySelector("input")?.focus();
-      }
-    };
+    onSend(form, async () => api(at, { name: await who() }), async () => {
+      await reload();
+      box.querySelector("input")?.focus();
+    });
     form.append(input, b);
     const who = findPeople(input);
     return form;

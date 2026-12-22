@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
+import { send } from "../send.ts";
 import { format } from "./format.ts";
 
 const longest = 2000;
@@ -30,10 +31,9 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
   const [text, setText] = useState(start);
   const [used, setUsed] = useState(!!onCancel);
   const [panel, setPanel] = useState<"Format" | "Preview">();
-  const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [height, setHeight] = useState<number>();
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null), main = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ y: number; height: number }>(undefined);
   const left = longest - text.length;
   const ready = !!text.trim() && left >= 0 && !sending;
@@ -58,13 +58,12 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
     addEventListener("mouseup", () => setTimeout(() => { if (!form.contains(document.activeElement)) close(); }), { once: true });
   };
 
-  const send = async () => {
+  const post = async () => {
     if (!ready) return;
     setSending(true);
-    const problem = await onSend(text.trim());
+    const done = await send(main.current!, async () => ({ error: await onSend(text.trim()) || "" }));
     setSending(false);
-    setError(problem ?? "");
-    if (problem) return;
+    if (!done) return;
     setText("");
     setPanel(undefined);
     if (document.activeElement !== input.current) close();
@@ -76,7 +75,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
     // like Discord, Enter makes a new line inside a code block
     if (text.slice(0, e.currentTarget.selectionStart).split("```").length % 2 === 0) return;
     e.preventDefault();
-    void send();
+    void post();
   };
 
   const add = ([before, example, after]: [string, string, string]) => {
@@ -94,7 +93,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
 
   return (
     <form
-      className="comment-box" onSubmit={e => { e.preventDefault(); void send(); }}
+      className="comment-box" onSubmit={e => { e.preventDefault(); void post(); }}
       onBlur={onLeave}
     >
       <div className="box-row">
@@ -118,14 +117,14 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
       {used && <>
         <div className="box-do" onMouseDown={e => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); /* keeps you in the box */ }}>
           {(["Format", "Preview"] as const).map(p => (
-            <button key={p} type="button" className={"btn" + (p === panel ? " is-selected" : "")} aria-label={p} title={p} aria-expanded={p === panel} onClick={() => setPanel(p === panel ? undefined : p)}>
+            <button key={p} type="button" className="btn" aria-label={p} title={p} aria-expanded={p === panel} onClick={() => setPanel(p === panel ? undefined : p)}>
               <span><Icon svg={p === "Format" ? icons.markdown : icons.eye} /><span className="word">{p}</span></span>
             </button>
           ))}
           {tools}
-          <span className={left < 0 || error ? "is-error" : "quiet"} role="alert">{error || (left < 200 && `${left} left`)}</span>
+          <span className={left < 0 ? "is-error" : "quiet"} role="status">{left < 200 && `${left} left`}</span>
           {onCancel && <button type="button" className="btn" onClick={onCancel}><span>Cancel</span></button>}
-          <button className="btn btn-main" disabled={!ready}><span>{button}</span></button>
+          <button ref={main} className="btn btn-main can-load" disabled={!ready}><span>{button}</span></button>
         </div>
         {panel === "Format" && (
           <div className="box-panel ways">
@@ -140,7 +139,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
         {panel === "Preview" && (
           <div className="box-panel">
             {above}
-            {text.trim() ? <div className="doc" dangerouslySetInnerHTML={{ __html: format(text) }} /> : <p className="quiet">Nothing to preview.</p>}
+            {text.trim() ? <div className="doc" dangerouslySetInnerHTML={{ __html: format(text) }} /> : <p className="none">Nothing to preview.</p>}
           </div>
         )}
       </>}

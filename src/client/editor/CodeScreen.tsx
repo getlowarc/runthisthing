@@ -3,9 +3,9 @@ import type { EditorView } from "@codemirror/view";
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { readSettings } from "../../programSettings.ts";
 import * as icons from "../icons.ts";
-import { Menu, type Item } from "../Menu.tsx";
+import { openMenu, type Item } from "../menu.ts";
 import { askName } from "../program/manage.ts";
-import { sure } from "../program/parts.ts";
+import { sure } from "../popup.ts";
 import { createRunner } from "../runner.ts";
 import { readDraft } from "./draft.ts";
 import { Editor, type States } from "./Editor.tsx";
@@ -125,7 +125,6 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
     for (const p of [...states.current.keys()]) if (gone(p)) states.current.delete(p);
   };
 
-  const [menu, setMenu] = useState<{ path: string; x: number; y: number }>();
   const menuFor = (path: string): Item[] => [
     ["Close", () => closeTab(path)],
     ...(tabs.length > 1 ? [["Close others", () => { setTabs([path]); setActive(path); }]] satisfies Item[] : []),
@@ -142,7 +141,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const hold = (path: string, x: number, y: number) => {
     letGo();
     held.current = false;
-    timer.current = window.setTimeout(() => { held.current = true; setMenu({ path, x, y }); }, 500);
+    timer.current = window.setTimeout(() => { held.current = true; openMenu({ x, y }, menuFor(path)); }, 500);
   };
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { // keeps the open one in view, also when there's less room
@@ -166,7 +165,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
                 onContextMenu={e => {
                   e.preventDefault();
                   const at = e.currentTarget.getBoundingClientRect(); // the keyboard's menu key has no mouse position
-                  setMenu({ path, x: e.button === 2 ? e.clientX : at.left, y: e.button === 2 ? e.clientY : at.bottom });
+                  openMenu(e.button === 2 ? { x: e.clientX, y: e.clientY } : { x: at.left, y: at.bottom }, menuFor(path));
                 }}
                 onPointerDown={e => e.pointerType === "touch" && hold(path, e.clientX, e.clientY)} onPointerUp={letGo} onPointerCancel={letGo}
                 onClickCapture={e => { if (held.current) e.stopPropagation(); held.current = false; }}
@@ -178,16 +177,14 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
               </div>
             ))}
           </div>
-          {menu && <Menu x={menu.x} y={menu.y} items={menuFor(menu.path)} onClose={() => setMenu(undefined)} />}
           {saving.button}
           <Toggle what="program" svg={icons.program} shown={phone ? pane === "program" : shown} onClick={toggleProgram} />
         </div>
-        {saving.note}
         {active && isBlocks(active)
-          ? <Suspense fallback={<div className="quiet none" ref={addTo}>Loading blocks</div>}><Blocks key={active + "/" + moves} path={active} files={files} wrong={active === wrong?.path ? wrong.id : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
+          ? <Suspense fallback={<div className="none" ref={addTo}>Loading blocks</div>}><Blocks key={active + "/" + moves} path={active} files={files} wrong={active === wrong?.path ? wrong.id : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
           : active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} settings={settings} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
-          : <p className="quiet none">No file open.</p>}
+          : <p className="none">No file open.</p>}
       </div>
 
       {shown && <Split label="Resize program" size={sizes.program} flip onSize={program => setSizes(s => ({ ...s, program }))} />}
@@ -225,7 +222,7 @@ function Picture({ name, text }: { name: string; text: string }) {
 const extOf = (path: string) => /.(\.[^.]+)$/.exec(nameOf(path))?.[1] ?? "";
 
 const Toggle = ({ what, svg, shown, onClick }: { what: string; svg: string; shown: boolean; onClick: () => void }) => (
-  <button className={"btn btn-icon toggle" + (shown ? " is-selected" : "")} aria-pressed={shown} aria-label={"Show " + what} title={(shown ? "Hide " : "Show ") + what} onClick={onClick}>
+  <button className="btn btn-icon toggle" aria-pressed={shown} aria-label={"Show " + what} title={(shown ? "Hide " : "Show ") + what} onClick={onClick}>
     <Icon svg={svg} />
   </button>
 );
