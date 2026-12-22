@@ -195,7 +195,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const token = query.get("token");
   if (token) history.replaceState(null, "", here + "/reset"); // it's as good as a password, so don't leave it in the address
   // what Google and GitHub sign-ins come back with when something's wrong
-  const said = (words: string) => { box.querySelector(".account-error")!.textContent = words; };
+  const said = (words: string) => box.querySelector("form")!.insertAdjacentHTML("afterbegin", `<p class="notice" role="alert">${words}</p>`);
   const error = query.get("error") ?? "";
   if (error) history.replaceState(null, "", location.pathname);
   if (error === "signup_disabled") { askAge(); said("You don't have an account yet."); }
