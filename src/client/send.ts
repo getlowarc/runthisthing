@@ -17,10 +17,13 @@ export async function send<T extends Said>(b: Element, call: () => Promise<T | v
 
 /** The same for a form. then is for when it worked */
 export const onSend = <T extends Said>(form: HTMLFormElement, call: (get: Get) => Promise<T | void>, then?: (done: T) => unknown) => {
+  let failed = false;
+  form.addEventListener("input", () => { if (failed) tell(""); failed = false; }); // it could be covering the button
   form.onsubmit = async e => {
     e.preventDefault();
     const b = e.submitter ?? [...form.elements].find(b => b.matches("button:not([type=button])")), got = new FormData(form);
     const done = b && await send(b, () => call(name => String(got.get(name) ?? "")));
+    failed = !done;
     if (done) then?.(done);
   };
 };

@@ -1,6 +1,7 @@
 import { api } from "./account/account.ts";
 import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
+import { money } from "../promos.ts";
 import { $, getMe, leave, picks } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 import { showPresets } from "./presets.ts";
@@ -47,12 +48,12 @@ export default async (swap: Swap) => {
   };
   const showPlan = async () => {
     const { data: plan, error } = me.billing ? await api("/upgrade/plan") : { data: {}, error: "" };
-    const until = plan.until && new Date(plan.until).toLocaleDateString(undefined, { dateStyle: "long" });
+    const ends = plan.until ?? me.until, until = ends && new Date(ends).toLocaleDateString(undefined, { dateStyle: "long" });
     if (error) tell(error);
-    if (until) $("plan-next").textContent = plan.failing ? "Your payment didn't go through." : plan.ending ? `Ends ${until}` : `$${plan.cents / 100} a ${plan.every}. Renews ${until}`;
+    if (until) $("plan-next").textContent = !plan.until ? `Ends ${until}` : plan.failing ? "Your payment didn't go through." : plan.ending ? `Ends ${until}` : `${money(plan.cents)} a ${plan.every}. Renews ${until}`;
     if (me.billing) act(plan.failing ? "Fix payment" : "Manage", "btn-second", "manage", {});
     if (plan.ending && !plan.failing) act("Keep it", "btn-main", "cancel", { keep: true });
-    else if (until) act("Cancel", "btn-second", "cancel", {}, () => sure("Cancel your upgrade? " + (plan.failing ? "It ends now." : `You keep it until ${until}.`), "Cancel upgrade", { no: "Keep it" }));
+    else if (plan.until) act("Cancel", "btn-second", "cancel", {}, () => sure("Cancel your upgrade? " + (plan.failing ? "It ends now." : `You keep it until ${until}.`), "Cancel upgrade", { no: "Keep it" }));
     if (!me.paid) $("plan-do").append(Object.assign(make("a", "btn btn-main"), { href: "/upgrade", innerHTML: "<span>Upgrade</span>" }));
     if (location.hash === "#plan") $("plan").scrollIntoView(); // everything above it is filled in now
   };

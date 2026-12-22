@@ -1,6 +1,8 @@
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
-import { getMe, leave } from "./page.ts";
+import { cost, deal, forHow, money, prices, type Every, type Promo } from "../promos.ts";
+import { $, esc, getMe, leave } from "./page.ts";
+import { ask, buttons } from "./popup.ts";
 import { goTo, onSend } from "./send.ts";
 import { tell } from "./tell.ts";
 
@@ -17,16 +19,41 @@ export default async (swap: Swap) => {
 
   const custom = form.querySelector<HTMLInputElement>("[name=custom]");
   if (custom) (form.onchange = () => { custom.disabled = !form.querySelector("[value=custom]:checked"); })();
+  let promo: Promo & { code: string } | undefined;
   onSend(form, async get => {
     if (!tip && !me.name) return goTo("/account?next=/upgrade");
-    const { data, error } = await (tip ? api("/upgrade/tip", { amount: get("custom") || get("amount") }) : api("/upgrade", { every: get("every") }));
+    const { data, error } = await (tip ? api("/upgrade/tip", { amount: get("custom") || get("amount") }) : api("/upgrade", { every: get("every"), code: promo?.code }));
     return data.url ? goTo(data.url) : { error };
   });
 
-  const promo = document.querySelector<HTMLFormElement>("#promo");
-  if (promo) onSend(promo, async get => {
+  if (tip) return;
+  const plans = [...form.querySelectorAll<HTMLInputElement>("[name=every]")], every = () => form.querySelector<HTMLInputElement>("[name=every]:checked")!.value as Every;
+  const show = () => {
+    for (const plan of plans) {
+      const which = plan.value as Every, price = plan.parentElement!.querySelector("b")!, off = promo && (promo.every ?? which) === which;
+      plan.disabled = !!promo && !off;
+      if (off && promo!.every) plan.checked = true;
+      price.innerHTML = off ? `<s>${money(prices[which])}</s> ${money(cost(promo!.percent, which))}` : money(prices[which]);
+    }
+    $("deal").hidden = !promo;
+    form.querySelector<HTMLElement>(".pay-save")!.hidden = $("promo-box").hidden = !!promo;
+    if (promo) $("deal").querySelector("p")!.textContent = deal(promo, every());
+  };
+  form.onchange = show;
+  $("deal").querySelector("button")!.onclick = () => { promo = undefined; show(); };
+
+  onSend($("promo") as HTMLFormElement, async get => {
     if (!me.name) return goTo("/account?next=/upgrade");
-    const { error } = await api("/upgrade/promo", { code: get("code") });
-    return error ? { error } : goTo("/settings#plan");
+    const code = get("code").trim(), { data, error } = await api("/upgrade/promo", { code });
+    if (error) return { error };
+    const free = data.percent === 100, plan = (which: Every, name: string) => data.every && data.every !== which ? "" : `<p><b>${name}:</b> ${deal(data, which)}</p>`;
+    void ask(`<h2>Promo code</h2>${free ? `<p>Free ${forHow(data.months)}</p>` : plan("year", "Yearly") + plan("month", "Monthly")}${data.note ? `<p class="promo-note">${esc(data.note)}</p>` : ""}${buttons("Use it")}`, {
+      save: async () => { if (free) return (await api("/upgrade/promo", { code, yes: true })).error; },
+    }).then(yes => {
+      if (!yes) return;
+      if (free) return void goTo("/settings#plan");
+      promo = { ...data, code };
+      show();
+    });
   });
 };

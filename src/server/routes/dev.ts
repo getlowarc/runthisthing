@@ -1,6 +1,7 @@
 // The dev page: things even moderators don't get to see
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { promoError } from "../../promos.ts";
 
 export function dev(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
@@ -12,13 +13,20 @@ export function dev(db: D1Database, userId: (req: Request) => Promise<string | u
   });
 
   router.get("/dev/promos", async (_req, res) => {
-    res.json((await db.prepare("SELECT code, created, (SELECT count(*) FROM people WHERE promo = code) AS used FROM promos ORDER BY created DESC").all()).results);
+    res.json((await db.prepare("SELECT p.*, (SELECT count(*) FROM promo_uses WHERE code = p.code) AS used FROM promos p ORDER BY created DESC").all()).results);
   });
 
   router.post("/dev/promos", async (req, res) => {
-    const code = req.body?.code;
+    const { code, percent, months = null, ends = null, uses = null, every = null, fresh = false, note = "" } = req.body ?? {}, now = Date.now();
     if (typeof code !== "string" || !/^\S{20,200}$/.test(code)) return void res.status(400).json({ error: "Codes are 20 to 200 letters, numbers and symbols, without spaces." }); // too long to guess
-    await db.prepare("INSERT OR IGNORE INTO promos VALUES (?, ?)").bind(code, Date.now()).run();
+    const error = promoError({ percent, months, every });
+    if (error) return void res.status(400).json({ error });
+    if (ends !== null && !(Number.isInteger(ends) && ends > now && ends < 8.64e15)) return void res.status(400).json({ error: "That date already went by." });
+    if (uses !== null && !(Number.isInteger(uses) && uses >= 1 && uses <= 1e6)) return void res.status(400).json({ error: "Most uses is 1 to 1,000,000." });
+    if (typeof fresh !== "boolean" || typeof note !== "string" || note.length > 300) return void res.status(400).json({ error: "Notes are up to 300 letters." });
+    const { meta } = await db.prepare("INSERT OR IGNORE INTO promos (code, created, percent, months, ends, uses, every, fresh, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(code, now, percent, months, ends, uses, percent === 100 ? null : every, +fresh, note.trim()).run();
+    if (!meta.changes) return void res.status(409).json({ error: "That code is already up." });
     res.json({});
   });
 

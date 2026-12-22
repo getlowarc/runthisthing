@@ -468,8 +468,14 @@ test("the dev page is only for devs", async () => {
   for (const who of ["", "b", "c"]) for (const method of ["GET", "POST", "DELETE"]) assert.equal((await call(method, "/dev/promos", who, method === "GET" ? undefined : { code })).status, 404);
   assert.deepEqual([(await call("GET", "/me", "a")).data.dev, (await call("GET", "/me", "b")).data.dev], [1, 0]);
   for (const bad of ["short", "has a space in the middle of it", 5, "x".repeat(201)]) assert.equal((await call("POST", "/dev/promos", "a", { code: bad })).status, 400);
-  for (let i = 0; i < 2; i++) assert.equal((await call("POST", "/dev/promos", "a", { code })).status, 200);
-  db.exec(`UPDATE people SET promo = '${code}' WHERE id = 'c'`);
+  const bad = [{ percent: 0 }, { percent: 101 }, { percent: 5.5 }, { percent: "50" }, { months: 0 }, { months: 121 }, { every: "week" }, { ends: 5 }, { uses: 0 }, { fresh: 1 }, { note: "x".repeat(301) },
+    { percent: 51 }, { percent: 51, every: "month" }, { percent: 96, every: "year" }]; // the last three are less than Stripe can charge
+  for (const b of bad) assert.equal((await call("POST", "/dev/promos", "a", { code, percent: 100, ...b })).status, 400, JSON.stringify(b));
+  const ends = Date.now() + 1e6, all = { code, percent: 95, months: 3, every: "year", ends, uses: 2, fresh: true, note: " hi " };
+  assert.deepEqual([(await call("POST", "/dev/promos", "a", all)).status, (await call("POST", "/dev/promos", "a", all)).status], [200, 409]);
+  const { created, ...row } = (await call("GET", "/dev/promos", "a")).data[0];
+  assert.deepEqual(row, { ...all, note: "hi", fresh: 1, used: 0 });
+  db.exec(`INSERT INTO promo_uses VALUES ('${code}', 'c')`);
   const list = async () => (await call("GET", "/dev/promos", "a")).data.map((p: any) => [p.code, p.used]);
   assert.deepEqual(await list(), [[code, 1]]);
   await call("DELETE", "/dev/promos", "a", { code });
@@ -1587,6 +1593,8 @@ test("upgrading through Stripe", async () => {
     asked.push(`${method} ${path}` + (init?.body ? " " + JSON.stringify(body) : ""));
     if (down) return Response.json({ error: { message: "down" } }, { status: 500 });
     if (path.startsWith("prices?")) return Response.json({ data: path.includes("upgrade_month") ? [{ id: "price_m" }] : [{ id: "price_y" }] });
+    if (path === "coupons") return Response.json(body.id === "off-50-year-12" ? { error: { message: "Coupon already exists" } } : {}, { status: body.id === "off-50-year-12" ? 400 : 200 });
+    if (path === "invoices/create_preview") return Response.json({ total_excluding_tax: 50 });
     if (path === "checkout/sessions") return Response.json({ url: "https://checkout.stripe.com/c/1" });
     if (path.startsWith("checkout/sessions/")) return Response.json({ client_reference_id: "a", subscription: "sub_1" });
     if (path === "billing_portal/sessions") return Response.json({ url: "https://billing.stripe.com/p/1" });
@@ -1671,12 +1679,13 @@ test("upgrading through Stripe", async () => {
 
   // promo codes work without Stripe, and last through whatever Stripe says and the code being taken down
   const code = "a-very-long-pretend-code-1", promo = (who: string, code: string) => call("/closed/promo", who, { code });
-  db.exec(`INSERT INTO promos VALUES ('${code}', 0)`);
+  db.exec(`INSERT INTO promos (code, created) VALUES ('${code}', 0)`);
   assert.deepEqual([(await promo("", code)).status, (await promo("b", "nope")).status, (await promo("b", code.toUpperCase())).status, person("b").paid], [401, 404, 404, 0]);
   sub("sub_1", "active", "a");
   await event("customer.subscription.updated", { id: "sub_1" });
   assert.equal((await promo("a", code)).status, 409); // or they'd keep paying
-  assert.equal((await promo("b", ` ${code} `)).status, 200);
+  assert.deepEqual([(await promo("b", ` ${code} `)).data, person("b").paid], [{ percent: 100, months: null, every: null, note: "" }, 0]); // only says what it gives
+  assert.equal((await call("/closed/promo", "b", { code: ` ${code} `, yes: true })).status, 200);
   db.exec("DELETE FROM promos");
   sub("sub_b", "active", "b");
   await event("customer.subscription.created", { id: "sub_b" });
@@ -1684,6 +1693,47 @@ test("upgrading through Stripe", async () => {
   subs.get("sub_b").status = "canceled";
   await event("customer.subscription.deleted", { id: "sub_b" });
   assert.deepEqual(person("b"), { paid: 8.64e15, customer: "cus_b", subscription: null });
+
+  // every rule a code can have
+  for (const id of ["c", "d"]) db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('${id}', '', '${id}@x', 1, 0, 0); INSERT INTO people (id, name) VALUES ('${id}', 'person-${id}')`);
+  const put = (code: string, more: object) => { const p = { created: 0, ...more }; db.prepare(`INSERT INTO promos (code, ${Object.keys(p)}) VALUES (?, ${Object.keys(p).map(() => "?")})`).run(code, ...Object.values(p)); };
+  const yes = (who: string, code: string) => call("/upgrade/promo", who, { code, yes: true }), said = async (who: string, code: string) => (await promo(who, code)).data.error;
+  put("ended", { ends: Date.now() - 1 });
+  put("once", { uses: 1, months: 3 });
+  put("fresh", { fresh: 1 });
+  put("half", { percent: 50, months: 3 });
+  put("yearly", { percent: 90, months: 18, every: "year" });
+  assert.equal(await said("c", "ended"), "That code ended.");
+  assert.equal((await yes("c", "once")).status, 200);
+  const months = (person("c").paid - Date.now()) / 86400000 / 30.4;
+  assert.ok(months > 2.8 && months < 3.2);
+  assert.equal(await said("d", "once"), "That code is all used up.");
+  db.exec("UPDATE people SET paid = 5 WHERE id = 'c'"); // it ran out
+  assert.deepEqual([await said("c", "once"), await said("c", "fresh"), await said("d", "fresh")], ["You already used that code.", "That code is only for people who haven't upgraded before.", undefined]);
+
+  // the ones that cost something go through Stripe, and count once they've paid
+  assert.equal((await promo("d", "half")).status, 503); // upgrades aren't open there
+  assert.deepEqual([(await yes("d", "half")).data.percent, person("d").paid], [50, 0]);
+  const pay = async (every: string, code: string) => {
+    const { status } = await call("/upgrade", "d", { every, code });
+    const said = asked.splice(0), body = (path: string) => JSON.parse(said.find(a => a.startsWith("POST " + path + " "))?.slice(6 + path.length) ?? "{}"), paying = body("checkout/sessions");
+    return [status, body("coupons").duration_in_months, body("coupons").percent_off, paying["discounts[0][coupon]"], paying["subscription_data[metadata][promo]"]];
+  };
+  asked.length = 0;
+  assert.deepEqual(await pay("month", "half"), [200, "3", "50", "off-50-month-3", "half"]);
+  assert.deepEqual(await pay("year", "half"), [200, "12", "50", "off-50-year-12", "half"]);
+  assert.deepEqual(await pay("year", "yearly"), [200, "24", "90", "off-90-year-24", "yearly"]);
+  for (const [every, code] of [["month", "yearly"], ["year", "nope"], ["year", "ended"], ["year", "fresh"]] as const) assert.deepEqual(await pay(every, code), [400, undefined, undefined, undefined, undefined]);
+  sub("sub_d", "active", "d");
+  subs.get("sub_d").metadata.promo = "half";
+  for (let i = 0; i < 2; i++) await event("customer.subscription.updated", { id: "sub_d" });
+  assert.deepEqual({ ...db.prepare("SELECT count(*) AS n FROM promo_uses WHERE code = 'half'").get() }, { n: 1 });
+  assert.equal((await plan("d")).cents, 50); // the next payment, not the normal price
+  subs.get("sub_d").status = "canceled";
+  await event("customer.subscription.deleted", { id: "sub_d" });
+  assert.deepEqual([person("d").paid, await said("d", "half")], [0, "You already used that code."]);
+  db.exec("DELETE FROM people WHERE id = 'd'"); // the use still counts
+  assert.equal(db.prepare("SELECT count(*) AS n FROM promo_uses WHERE code = 'half'").get()!.n, 1);
 
   // renewing moves the date. The event's own copy is ignored, so an old event can't undo a newer one
   sub("sub_1", "past_due", "a", 2100000000);
