@@ -5,12 +5,14 @@ import { $, ago, esc, getMe, icon, leave, personLink } from "./page.ts";
 import { ask, buttons } from "./popup.ts";
 import { onSend, send } from "./send.ts";
 import { tell } from "./tell.ts";
+import { needsTwoStep } from "./two-step.ts";
 import { again } from "./visit.ts";
 
 export default async (swap: Swap) => {
   const [me, { data, error }] = await Promise.all([getMe(), api("/reports")]);
   if (!me.name) await leave("/account?next=/reports");
   swap(me);
+  if (me.moderator && !me.twoStep) return needsTwoStep();
 
   const nothing = `<p class="none">No reports.</p>`;
   if (error) tell(error);

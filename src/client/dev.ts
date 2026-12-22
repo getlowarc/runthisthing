@@ -6,6 +6,7 @@ import { $, getMe, leave } from "./page.ts";
 import { ask, buttons, sure } from "./popup.ts";
 import { button, make } from "./program/parts.ts";
 import { tell } from "./tell.ts";
+import { needsTwoStep } from "./two-step.ts";
 import { again } from "./visit.ts";
 
 type Row = Promo & { code: string; created: number; used: number; ends: number | null; uses: number | null; fresh: number };
@@ -42,6 +43,7 @@ export default async (swap: Swap) => {
   if (!me.dev) await leave("/404");
   const { data, error } = await api("/dev/promos");
   swap(me);
+  if (!me.twoStep) return needsTwoStep();
 
   $("add").onclick = async () => { if (await newCode()) again(); };
   if (tell(error)) return;

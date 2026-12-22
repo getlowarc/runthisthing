@@ -52,6 +52,10 @@ async function start(wait = 0) {
   const db = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
+  // moderators and devs need two-step sign-in, so here they get it right away
+  const safe = (id: string) => `INSERT OR IGNORE INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES (${id}, '', ${id} || '@safe', 1, 0, 0); UPDATE "user" SET twoFactorEnabled = 1 WHERE id = ${id};`;
+  for (const table of ["moderators", "devs"]) db.exec(`CREATE TRIGGER safe_${table} AFTER INSERT ON ${table} BEGIN ${safe("new.person")} END`);
+  db.exec(`CREATE TRIGGER safe_user AFTER INSERT ON "user" WHEN new.id IN (SELECT person FROM moderators) BEGIN UPDATE "user" SET twoFactorEnabled = 1 WHERE id = new.id; END`);
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
@@ -462,6 +466,20 @@ test("your picture and programs", async () => {
   close();
 });
 
+test("moderators and devs need two-step sign-in", async () => {
+  const { call, db, close } = await start();
+  db.exec(`INSERT INTO devs VALUES ('a'); INSERT INTO moderators (person) VALUES ('b'); UPDATE people SET paid = 9e15 WHERE id = 'c'`);
+  const { id } = (await call("POST", "/", "c", { name: "x", files, private: true })).data;
+  db.exec(`UPDATE programs SET private = 1; INSERT INTO reports (kind, target, person, reason, created) VALUES ('program', '${id}', 'a', 'Spam', 0)`);
+  const all = async () => [await call("GET", "/dev/promos", "a"), await call("GET", "/reports", "b"), await call("GET", "/usernames", "b"), await call("GET", "/suspensions", "b"), await call("GET", `/${id}`, "b")].map(r => r.status);
+  assert.deepEqual(await all(), [200, 200, 200, 200, 200]);
+  db.exec(`UPDATE "user" SET twoFactorEnabled = 0`);
+  assert.deepEqual(await all(), [403, 403, 403, 403, 404]);
+  const me = (await call("GET", "/me", "b")).data;
+  assert.deepEqual([me.moderator, me.twoStep], [1, 0]);
+  close();
+});
+
 test("the dev page is only for devs", async () => {
   const { call, db, close } = await start(), code = "x".repeat(20);
   db.exec("INSERT INTO devs VALUES ('a'); INSERT INTO moderators (person) VALUES ('b')");
@@ -741,7 +759,7 @@ test("moderators", async () => {
   assert.equal((await call("GET", "/notifications", "b")).data.filter((n: any) => n.kind === "removed").length, 0);
 
   // under 13: the whole account goes, but never a moderator's
-  db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('b', '', 'b@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0)`);
+  db.exec(`INSERT OR REPLACE INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('b', '', 'b@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0)`);
   await report("a", "/people/mossy/report", "Under 13");
   await report("a", "/people/newperson/report", "Under 13");
   db.exec("INSERT INTO people (id, name) VALUES ('n', 'mod-2'); INSERT INTO moderators (person) VALUES ('n')");
@@ -753,7 +771,7 @@ test("moderators", async () => {
   assert.equal((await call("GET", "/people/mossy")).status, 200);
   assert.deepEqual((await call("GET", "/notes/person/b", "n")).data.map((n: any) => n.by + " " + n.text), ["newperson Voted to delete the account", "newperson Took back a vote to delete the account", "mod-2 Voted to delete the account"]);
   assert.equal(await act("c", "person", "b", "account"), 200);
-  assert.deepEqual(db.prepare('SELECT id FROM "user"').all().map((r: any) => r.id), ["c"]);
+  assert.deepEqual(db.prepare('SELECT id FROM "user"').all().map((r: any) => r.id), ["c", "n"]);
   assert.deepEqual([(await call("GET", "/people/mossy")).status, (await call("GET", "/people/newperson")).status], [404, 200]);
   close();
 });
@@ -1020,7 +1038,7 @@ test("asking for an unused username", async () => {
   const { call, db, mail, close } = await start();
   const day = 86400000, d1 = fakeD1(db), name = (id: string) => db.prepare("SELECT name FROM people WHERE id = ?").get(id)!.name;
   db.exec(`INSERT INTO people (id, name) VALUES ('m', 'mod-1'), ('n', 'mod-2'), ('o', 'mod-3'); INSERT INTO moderators (person) VALUES ('m'), ('n'), ('o');
-    INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, active) VALUES ('a', '', 'a@x', 1, 0, 0, 5), ('b', '', 'b@x', 1, 0, 0, 5), ('m', '', 'm@x', 1, 0, 0, 5), ('o', '', 'o@x', 1, 0, 0, 5)`);
+    INSERT OR REPLACE INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, active) VALUES ('a', '', 'a@x', 1, 0, 0, 5), ('b', '', 'b@x', 1, 0, 0, 5), ('m', '', 'm@x', 1, 0, 0, 5), ('o', '', 'o@x', 1, 0, 0, 5)`);
   const ask = async (who: string, name: string, why = "please") => (await call("POST", "/usernames", who, { name, why })).status;
   const vote = async (who: string, id: number, yes: unknown) => (await call("POST", `/usernames/${id}/vote`, who, { yes })).status;
   const list = async (who: string) => (await call("GET", "/usernames", who)).data;
@@ -1080,7 +1098,7 @@ test("asking for an unused username", async () => {
 test("urgent reports save a copy and email moderators, and old things get cleaned up", async () => {
   const { call, db, close } = await start();
   db.exec(`INSERT INTO moderators (person) VALUES ('c');
-    INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('a', '', 'a@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0);
+    INSERT OR REPLACE INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('a', '', 'a@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0);
     INSERT INTO session (id, expiresAt, token, createdAt, updatedAt, ipAddress, userAgent, userId) VALUES ('old', '2020-01-01T00:00:00.000Z', 't1', 0, 0, '1.1.1.1', 'x', 'a'), ('new', '2099-01-01T00:00:00.000Z', 't2', 0, 0, '2.2.2.2', 'x', 'a')`);
   const make = async (text: string) => (await call("POST", "/posts", "a", { text })).data.id;
   const copies = () => db.prepare("SELECT target, name, email, content, reason, sign_ins FROM evidence ORDER BY id").all() as any[];

@@ -1091,6 +1091,9 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .promo-note { white-space: pre-line; overflow-wrap: anywhere; }
 .pay-picks label:has(:disabled) { opacity: .5; cursor: default; }
 .pay-picks s { font-size: 16px; font-weight: 400; }
+.qr { display: block; width: 200px; height: 200px; margin: 0 auto; border-radius: 8px; }
+.two-step-key, .backup-codes { font-family: ui-monospace, monospace; }
+.backup-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; list-style: none; text-align: center; }
 .promo-code { overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
 .pay:not(:has([value="custom"]:checked)) .pay-custom { display: none; }
 

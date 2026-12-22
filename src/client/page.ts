@@ -80,7 +80,7 @@ export const handle = (name: string, nick?: string) => nick && nick !== name ? `
 export const nickname = (text: string, effect?: string) => effect ? `<span class="nick nick-${effect}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; moderator?: number; dev?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
+export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; moderator?: number; dev?: number; twoStep?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
