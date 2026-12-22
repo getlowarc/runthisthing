@@ -459,6 +459,20 @@ test("your picture and programs", async () => {
   close();
 });
 
+test("agreeing again when the Terms change", async () => {
+  const { terms } = await import("../src/terms.ts"), { call, db, close } = await start();
+  db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, terms) VALUES ('a', '', 'a@x', 1, 0, 0, '2020-01-01'), ('b', '', 'b@x', 1, 0, 0, '${terms}'), ('c', '', 'c@x', 1, 0, 0, NULL)`);
+  const asked = async () => Promise.all(["a", "b", "c"].map(async who => !!(await call("GET", "/me", who)).data.agree));
+  assert.deepEqual(await asked(), [true, false, true]);
+  assert.equal((await call("POST", "/me/agree", "a", { terms: "2020-01-01" })).status, 409); // an old tab
+  assert.equal((await call("POST", "/me/agree", "", { terms })).status, 401);
+  assert.deepEqual(await asked(), [true, false, true]);
+  db.exec("INSERT INTO suspensions (person, created) VALUES ('a', 0)"); // still gets to agree
+  assert.equal((await call("POST", "/me/agree", "a", { terms })).status, 200);
+  assert.deepEqual(await asked(), [false, false, true]);
+  close();
+});
+
 test("comments", async () => {
   const { call, db, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: "x", files })).data;

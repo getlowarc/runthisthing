@@ -7,6 +7,7 @@ import { things, report } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { by, card, img, likeFrom, type } from "./programs.ts";
 import { nameRule } from "../../address.ts";
+import { terms } from "../../terms.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
 
@@ -32,13 +33,23 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.json({ signedIn: false });
-    const [person, { results: programs }, news] = await Promise.all([db.prepare(`SELECT name, nick, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
+    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
       iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
         + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?`).bind(id).first(),
       db.prepare(`SELECT p.id, p.name, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
       unread(db, id),
+      db.prepare(`SELECT 1 FROM "user" WHERE id = ? AND terms IS NOT ?`).bind(id, terms).first(),
       db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND (coalesce(active, 0) < ?2 - 86400000 OR active < (SELECT max(approved) FROM username_requests WHERE owner = ?1 AND closed IS NULL))`).bind(id, Date.now()).run()]);
-    res.json(person ? { signedIn: true, ...person, programs, unread: news } : { signedIn: true });
+    const agree = old ? true : undefined; // they have to agree to the new Terms
+    res.json(person ? { signedIn: true, agree, ...person, programs, unread: news } : { signedIn: true, agree });
+  });
+
+  router.post("/me/agree", async (req, res) => {
+    const id = await userId(req);
+    if (!id) return void res.status(401).json({ error: "Sign in first." });
+    if (req.body?.terms !== terms) return void res.status(409).json({ error: "Reload the page, then try again." }); // an old tab
+    await db.prepare(`UPDATE "user" SET terms = ? WHERE id = ?`).bind(terms, id).run();
+    res.json({});
   });
 
   // the username only counts the first time. After that it takes an email, below
