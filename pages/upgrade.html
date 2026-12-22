@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upgrade</title>
+  <link rel="icon" href="/icon.svg">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="../src/client/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main data-page="upgrade" class="program pay-page">
+    <form class="pay">
+      <p class="notice">Not ready yet. Upgrades open soon.</p>
+      <h1>Upgrade</h1>
+      <fieldset class="pay-picks">
+        <legend class="unseen">How often</legend>
+        <label><input type="radio" name="every" value="year" checked><b>$10</b> a year <span class="pay-save">Save 17%</span></label>
+        <label><input type="radio" name="every" value="month"><b>$1</b> a month</label>
+      </fieldset>
+      <button class="btn btn-main" disabled><span>Upgrade</span></button>
+      <a href="/tip">Tip instead</a>
+      <table class="compare">
+        <thead><tr><td></td><th scope="col">Free</th><th scope="col">Upgraded</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Every kind of program</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Forks and suggestions</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Working with other developers</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Teams</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Posts and comments</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Following people</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Docs for your programs</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Pinned programs</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Color picker and number slider</th><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Private programs</th><td><span class="unseen">No</span></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Nickname effects</th><td><span class="unseen">No</span></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+          <tr><th scope="row">Version history</th><td><span class="unseen">No</span></td><td><svg role="img" aria-label="Yes"><use href="#check"/></svg></td></tr>
+        </tbody>
+      </table>
+    </form>
+  </main>
+  </div>
+
+  <script type="module" src="../src/client/app.ts"></script>
+</body>
+</html>
