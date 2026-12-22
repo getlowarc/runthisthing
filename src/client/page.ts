@@ -34,6 +34,7 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="circle-x" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M10 10l4 4m0 -4l-4 4"/></symbol>
   <symbol id="alert-triangle" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"/><path d="M12 16h.01"/></symbol>
   <symbol id="info-circle" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10"/></symbol>
   <symbol id="circle-check" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/></symbol>
   <symbol id="player-stop" viewBox="0 0 24 24"><path d="M5 7a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -10"/></symbol>
   <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
@@ -54,6 +55,7 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="users-group" viewBox="0 0 24 24"><path d="M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1"/><path d="M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M17 10h2a2 2 0 0 1 2 2v1"/><path d="M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M3 13v-1a2 2 0 0 1 2 -2h2"/></symbol>
   <symbol id="settings" viewBox="0 0 24 24"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></symbol>
   <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></symbol>
   <symbol id="logout" viewBox="0 0 24 24"><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/></symbol>
 </svg>`);
 
@@ -97,6 +99,7 @@ const header = (user?: Me) => `<header class="header">
         <a class="btn" href="${profileOf(user.name!)}"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
         <a class="btn" href="/teams"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="/settings"><span>${icon("settings")}Settings</span></a>
+        <a class="btn" href="/upgrade"><span>${icon("star")}Upgrade</span></a>
         ${user.moderator ? `<a class="btn" href="/reports"><span>${icon("shield")}Reports${user.reports ? ` (${user.reports})` : ""}</span></a>` : ""}
         <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>
       </div>
@@ -135,7 +138,8 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
     <button class="btn" id="more"><span>Show more</span></button>
     ${programs.length ? `<a class="btn" href="${profileOf(name)}"><span>View all</span></a>` : ""}
   </div>`}
-  <nav class="side-legal quiet" aria-label="Policies">
+  <nav class="side-legal quiet" aria-label="More">
+    <a href="/upgrade">Upgrade</a> <a href="/tip">Tip</a>
     ${[["terms", "Terms"], ["privacy", "Privacy"], ["guidelines", "Guidelines"], ["copyright", "Copyright"], ["parents", "Parents"]].map(([at, name]) => `<a href="/legal#${at}">${name}</a>`).join("")}
     <a href="https://github.com/getlowarc/runthisthing">Source code</a>
     <a href="/licenses">Open source</a>
