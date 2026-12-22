@@ -8,7 +8,9 @@ export function dev(db: D1Database, userId: (req: Request) => Promise<string | u
 
   // for everyone else it looks like it doesn't exist
   router.use("/dev", async (req, res, next) => {
-    if (await db.prepare("SELECT 1 FROM devs WHERE person = ?").bind(await userId(req) ?? "").first()) return next();
+    const dev = await db.prepare(`SELECT (SELECT twoFactorEnabled FROM "user" WHERE id = person) AS safe FROM devs WHERE person = ?`).bind(await userId(req) ?? "").first();
+    if (dev?.safe) return next();
+    if (dev) return void res.status(403).json({ error: "Turn on two-step sign-in first." });
     res.status(404).json({ error: "Nothing here." });
   });
 

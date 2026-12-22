@@ -9,6 +9,7 @@ import { sure } from "./popup.ts";
 import { button, make } from "./program/parts.ts";
 import { goTo, onSend, send, type Get } from "./send.ts";
 import { tell } from "./tell.ts";
+import { twoStep } from "./two-step.ts";
 import { again as reload } from "./visit.ts";
 
 declare const setTheme: () => void; // from theme.js
@@ -141,6 +142,8 @@ export default async (swap: Swap) => {
     const { error } = await api("/auth/change-password", { currentPassword: get("now"), newPassword: get("new"), revokeOtherSessions: true });
     return error ? { error } : { done: "Changed." };
   });
+  twoStep(!!session.user.twoFactorEnabled, me.name ?? "account", () => has("credential"));
+  if (location.hash === "#two-step") $("two-step").scrollIntoView({ block: "center" });
   const again = (error: string) => /fresh|expired/i.test(error) ? "Sign out and back in, then try again." : error;
   for (const way of on) {
     $("ways").insertAdjacentHTML("beforeend", `<form class="setting" id="way-${way}"><div class="setting-top"><h3>${wayNames[way]}</h3>

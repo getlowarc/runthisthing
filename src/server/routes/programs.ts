@@ -6,6 +6,7 @@ import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { report } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
+import { moderators } from "./reports.ts";
 import { readSettings } from "../../programSettings.ts";
 
 // biggest is for everyone, the server runs out of memory not far past it
@@ -21,7 +22,7 @@ export const by = "(SELECT name FROM people WHERE id = p.owner) AS by, (SELECT n
 export const canSee = (me: string) => `(p.private = 0 OR EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ${me}))`;
 /** For router.param, so a private program looks exactly like one that doesn't exist. Moderators get in while it's reported */
 export const onlyVisible = (db: D1Database, userId: (req: Request) => Promise<string | undefined>) => async (req: Request, res: Response, next: NextFunction, id: string) => {
-  const found = await db.prepare(`SELECT 1 FROM programs p WHERE p.id = ?1 AND (${canSee("?2")} OR ?2 IN (SELECT person FROM moderators) AND EXISTS (SELECT 1 FROM reports r WHERE r.closed IS NULL
+  const found = await db.prepare(`SELECT 1 FROM programs p WHERE p.id = ?1 AND (${canSee("?2")} OR ?2 IN ${moderators} AND EXISTS (SELECT 1 FROM reports r WHERE r.closed IS NULL
     AND (r.kind = 'program' AND r.target = p.id OR r.kind = 'suggestion' AND r.target IN (SELECT CAST(id AS TEXT) FROM suggestions WHERE program = p.id))))`).bind(id, await userId(req) ?? "").first();
   if (found) next();
   else res.status(404).json({ error: "There's no program here. It might have been deleted." });

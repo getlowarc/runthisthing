@@ -6,6 +6,7 @@ import { botCheck } from "./bots.ts";
 import { take } from "../presets.ts";
 import { goTo, onSend, send as sendIt, type Get } from "../send.ts";
 import { tell } from "../tell.ts";
+import { codeBox, codeError } from "../two-step.ts";
 
 const field = (label: string, input: string) => `<label>${label} <input ${input} required></label>`;
 const email = field("Email", 'name="email" type="email" autocomplete="email"');
@@ -126,15 +127,28 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     box.querySelector("b")!.textContent = to;
   };
 
-  const signIn = () => show({
+  const signIn = (): void => show({
     title: "Sign in",
     inside: orWays + email + field("Password", 'name="password" type="password" autocomplete="current-password"'),
     button: "Sign in",
     links: [["I forgot my password", forgot], ["Make an account", signUp]],
     async send(get) {
-      const { error, code } = await api("/auth/sign-in/email", { email: get("email"), password: get("password"), callbackURL: here });
+      const { data, error, code } = await api("/auth/sign-in/email", { email: get("email"), password: get("password"), callbackURL: here });
       if (code === "EMAIL_NOT_VERIFIED") return checkEmail(get("email"));
-      return error || next();
+      return error || (data.twoFactorRedirect ? askCode() : next());
+    },
+  });
+
+  // the password was right, or they came back from Google or GitHub, and two-step sign-in is on
+  const askCode = (backup = false): void => show({
+    title: "Two-step sign-in",
+    inside: backup ? field("Backup code", 'name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20"') : codeBox,
+    button: "Sign in",
+    links: [backup ? ["Use my app", () => askCode()] : ["Use a backup code", () => askCode(true)], ["Back to sign in", signIn]],
+    async send(get) {
+      const { error, code } = await api(`/auth/two-factor/verify-${backup ? "backup-code" : "totp"}`, { code: get("code").replace(/\s/g, "") });
+      if (["INVALID_TWO_FACTOR_COOKIE", "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE"].includes(code)) signIn();
+      return error ? codeError(error, code) : next();
     },
   });
 
@@ -204,6 +218,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   else if (error === "access_denied") signIn();
   else if (/state|oauth|code|provider|user_info|email/.test(error)) { signIn(); tell("That didn't work. Try again."); }
   else if (query.has("error")) oldLink();
+  else if (query.has("two-step")) askCode();
   else if (token) reset(token);
   else if (location.pathname.endsWith("/sign-up")) void signUp();
   else if (location.pathname.endsWith("/reset")) forgot();

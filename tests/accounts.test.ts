@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { createOTP } from "@better-auth/utils/otp";
 import { getMigrations } from "better-auth/db/migration";
 import { oldEnough } from "../src/age.ts";
+import { qr } from "../src/qr.ts";
 import { terms } from "../src/terms.ts";
 import { asHtml, asText } from "../src/server/email.ts";
 import { makeAuth } from "../src/server/auth.ts";
@@ -139,6 +142,71 @@ test("signing up and in with GitHub", async () => {
   assert.equal(closed.database.prepare('SELECT count(*) AS n FROM "user"').get()!.n, 0);
 });
 
+test("two-step sign-in", async () => {
+  const { call, database } = start("open"), jar = (res: Response) => res.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+  const as = (path: string, body: object | undefined, cookie: string) => (database.exec('DELETE FROM "rateLimit"'), call(path, body, { cookie }));
+  const signedIn = async (cookie: string) => !!(await (await as("/get-session", undefined, cookie)).json())?.user;
+  const live = () => database.prepare('SELECT count(*) AS n FROM "session"').get()!.n;
+  const github = async (body = {}, callbackURL = "/account?next=/dev") => {
+    const started = await as("/sign-in/social", { provider: "github", callbackURL, ...body }, ""), state = new URL((await started.json()).url).searchParams.get("state")!;
+    return as(`/callback/github?code=c&state=${state}`, undefined, jar(started));
+  };
+  // signed up with GitHub, and added a password
+  const here = jar(await github({ requestSignUp: true, born: "2000-01", terms })), elsewhere = jar(await github());
+  const { auth } = { auth: makeAuth({ database, site, signUps: "open", secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {}, send: async () => {} }) };
+  await auth.api.setPassword({ body: { newPassword: someone.password }, headers: new Headers({ cookie: here }) });
+
+  assert.equal((await as("/two-factor/enable", {}, here)).status, 400); // it takes the password
+  assert.equal((await as("/two-factor/enable", { password: "wrong horse" }, here)).status, 400);
+  const { totpURI, backupCodes } = await (await as("/two-factor/enable", { password: someone.password }, here)).json();
+  const secret = Buffer.from([...new URL(totpURI).searchParams.get("secret")!].map(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("").match(/.{8}/g)!.map(b => parseInt(b, 2))).toString();
+  const code = () => createOTP(secret).totp(), wrong = async () => String((Number(await code()) + 500000) % 1000000).padStart(6, "0");
+  assert.equal(backupCodes.length, 10);
+  const saved = database.prepare('SELECT * FROM "twoFactor"').get()!;
+  assert.ok(!JSON.stringify(saved).includes(secret) && !JSON.stringify(saved).includes(backupCodes[0]));
+
+  // it isn't on until a code works
+  assert.equal((await as("/two-factor/verify-totp", { code: await wrong() }, here)).status, 401);
+  assert.equal((await as("/sign-in/email", someone, "")).headers.getSetCookie().some(c => /session_token=[^;]/.test(c)), true);
+  const now = jar(await as("/two-factor/verify-totp", { code: await code() }, here));
+  assert.deepEqual([await signedIn(now), await signedIn(here), await signedIn(elsewhere), live()], [true, false, false, 1]); // everywhere else gets signed out
+
+  // a password only gets you to the code
+  const half = await as("/sign-in/email", someone, "");
+  assert.equal((await half.json()).twoFactorRedirect, true);
+  assert.deepEqual([await signedIn(jar(half)), live()], [false, 1]);
+  assert.equal((await as("/two-factor/verify-totp", { code: await wrong() }, jar(half))).status, 401);
+  assert.equal(await signedIn(jar(await as("/two-factor/verify-totp", { code: await code() }, jar(half)))), true);
+  assert.equal((await as("/two-factor/verify-totp", { code: await code() }, jar(half))).status, 401); // once each
+
+  // so does GitHub
+  const back = await github();
+  assert.equal(back.headers.get("location"), "/account?next=/dev&two-step");
+  assert.deepEqual([await signedIn(jar(back)), live()], [false, 2]);
+  assert.equal((await github({}, "/")).headers.get("location"), "/account?two-step");
+  assert.equal(await signedIn(jar(await as("/two-factor/verify-backup-code", { code: backupCodes[0] }, jar(back)))), true);
+  assert.equal((await as("/two-factor/verify-backup-code", { code: backupCodes[0] }, jar(await github()))).status, 401); // once each
+
+  // guessing stops working after 5, and a new password doesn't get around it
+  const guess = jar(await as("/sign-in/email", someone, ""));
+  for (let i = 0; i < 5; i++) assert.equal((await as("/two-factor/verify-totp", { code: await wrong() }, guess)).status, 401);
+  assert.equal((await as("/two-factor/verify-totp", { code: await code() }, guess)).status, 400);
+  assert.equal((await as("/update-user", { twoFactorEnabled: false }, now)).status, 400);
+
+  assert.equal((await as("/two-factor/disable", {}, now)).status, 400);
+  const off = await as("/two-factor/disable", { password: someone.password }, now);
+  assert.equal(off.status, 200);
+  assert.equal(await signedIn(jar(await as("/sign-in/email", someone, ""))), true);
+  assert.equal((await github()).headers.get("location"), "/account?next=/dev");
+});
+
+test("QR codes", () => {
+  // this one was checked against another QR maker
+  const squares = qr("otpauth://totp/orbitkid?secret=JBSWY3DPEHPK3PXP&issuer=RunThisThing").flat().map(Number).join("");
+  assert.equal(createHash("sha256").update(squares).digest("hex").slice(0, 16), "65368f942b10aac7");
+  assert.throws(() => qr("a".repeat(135)));
+});
+
 test("bots can't sign up or send password emails", async () => {
   const live = "https://runthisthing.com", good = { success: true, action: "account", hostname: "runthisthing.com" };
   const { call, database, mail } = start("open", live), people = () => database.prepare('SELECT count(*) AS n FROM "user"').get()!.n;
@@ -199,6 +267,9 @@ test("other sites can't use it, and guessing gets stopped", async () => {
   const tries = [];
   for (let i = 0; i < 22; i++) tries.push((await call("/sign-in/email", someone)).status);
   assert.equal(tries.at(-1), 429);
+  const codes = [];
+  for (let i = 0; i < 22; i++) codes.push((await call("/two-factor/verify-totp", { code: "000000" })).status);
+  assert.deepEqual([codes[10], codes.at(-1)], [401, 429]);
 });
 
 test("changing your email and deleting your account", async () => {

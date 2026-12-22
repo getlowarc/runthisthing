@@ -2,6 +2,7 @@
 import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { captcha } from "better-auth/plugins/captcha";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { oldEnough } from "../age.ts";
 import { terms } from "../terms.ts";
 import type { Email } from "./email.ts";
@@ -18,6 +19,17 @@ type Setup = {
   send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
 };
+
+// It only asks for the code after a password, so this makes it ask after Google and GitHub too
+const twoStep = twoFactor({ allowPasswordless: true }), asks = twoStep.hooks.after[0]!, cameBack = (ctx: { path?: string }) => !!ctx.path?.startsWith("/callback/");
+const twoSteps = { ...twoStep, hooks: { after: [asks, { matcher: cameBack, handler: asks.handler }, {
+  matcher: cameBack,
+  handler: createAuthMiddleware(async ctx => {
+    if (!(ctx.context.returned as { twoFactorRedirect?: boolean } | undefined)?.twoFactorRedirect) return;
+    const to = ctx.context.responseHeaders?.get("location") ?? "";
+    throw ctx.redirect(to.startsWith("/account?") ? to + "&two-step" : "/account?two-step");
+  }),
+}] } };
 
 export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, signUps, send, later }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
@@ -68,7 +80,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, si
       deleteUser: { enabled: true },
       validateUserInfo: ({ user, source }) => source.method === "oauth" && !user.emailVerified ? { error: "unconfirmed" } : undefined, // or anyone could sign in as an email they made up
     },
-    plugins: [captcha({
+    plugins: [twoSteps, captcha({
       provider: "cloudflare-turnstile",
       secretKey: botSecret,
       endpoints: ["/sign-up/email", "/request-password-reset"],
@@ -98,7 +110,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, si
       enabled: true,
       storage: "database",
       // a whole classroom can share one address, so these aren't too strict
-      customRules: { "/sign-in/email": { window: 60, max: 20 }, "/sign-in/social": { window: 60, max: 20 }, "/sign-up/email": { window: 60, max: 10 } },
+      customRules: { "/sign-in/email": { window: 60, max: 20 }, "/sign-in/social": { window: 60, max: 20 }, "/sign-up/email": { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 20 } },
     },
     advanced: {
       database: { joins: true, validateSchema: false },
