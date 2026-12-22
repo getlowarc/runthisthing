@@ -1,6 +1,7 @@
 // Upgrading. Stripe takes the money and tells us at /api/stripe, then people.paid says until when
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
+import { covers, type Every, type Promo } from "../../promos.ts";
 
 type Setup = { site: string; key?: string; hook?: string };
 type Stripe = (path: string, body?: Record<string, string>, method?: string) => Promise<any>;
@@ -35,6 +36,7 @@ const sync = async (db: D1Database, stripe: Stripe, id: string) => {
   if (!live.includes(sub.status)) return void await db.prepare("UPDATE people SET paid = iif(promo IS NULL, 0, paid), subscription = NULL WHERE subscription = ?").bind(id).run();
   const { meta } = await db.prepare("UPDATE people SET paid = iif(promo IS NULL, ?, paid), subscription = ?, customer = ? WHERE id = ?").bind(sub.items.data[0].current_period_end * 1000, id, sub.customer, sub.metadata?.person ?? "").run();
   if (!meta.changes) await stripe("subscriptions/" + id, undefined, "DELETE"); // their account is gone
+  else if (sub.metadata.promo) await db.prepare("INSERT OR IGNORE INTO promo_uses VALUES (?, ?)").bind(sub.metadata.promo, sub.metadata.person).run();
 };
 /** Refunds and disputes end it right away */
 const stop = async (stripe: Stripe, customer: unknown) => {
@@ -65,6 +67,21 @@ export async function cancelLeft(db: D1Database, key?: string) {
 export function payments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, { site, key }: Setup) {
   const router = Router(), stripe = stripeWith(key);
 
+  // ponytail: a use counts once they've paid, so people paying at the same time can go a little past the most uses
+  const promoFor = async (me: string, code: string) => {
+    const p = await db.prepare(`SELECT c.percent, c.months, c.every, c.note, c.ends <= ?3 AS ended, c.uses <= (SELECT count(*) FROM promo_uses WHERE code = c.code) AS gone,
+        EXISTS (SELECT 1 FROM promo_uses WHERE code = c.code AND person = p.id) AS used, c.fresh AND (p.paid > 0 OR p.customer IS NOT NULL OR EXISTS (SELECT 1 FROM promo_uses WHERE person = p.id)) AS old
+      FROM promos c, people p WHERE c.code = ?2 AND p.id = ?1`).bind(me, code, Date.now()).first<Promo & Record<"ended" | "gone" | "used" | "old", number>>();
+    const error = !p ? "That code doesn't work." : p.used ? "You already used that code." : p.ended ? "That code ended." : p.gone ? "That code is all used up." : p.old ? "That code is only for people who haven't upgraded before." : "";
+    return { error, promo: error ? undefined : { percent: p!.percent, months: p!.months, every: p!.every, note: p!.note } as Promo };
+  };
+  /** Codes that take off the same share one coupon. It might be there already, and that's a 400 */
+  const coupon = async ({ percent, months }: Promo, every: Every) => {
+    const n = months && covers(months, every) * (every === "year" ? 12 : 1), id = `off-${percent}-${n ? `${every}-${n}` : "forever"}`;
+    await stripe("coupons", { id, percent_off: String(percent), name: `${percent}% off`, duration: n ? "repeating" : "forever", ...n && { duration_in_months: String(n) } }).catch(error => { if (error.status !== 400) throw error; });
+    return id;
+  };
+
   router.get("/", (_req, res) => { res.json({ open: !!key }); });
 
   router.post("/", async (req, res) => {
@@ -74,12 +91,16 @@ export function payments(db: D1Database, userId: (req: Request) => Promise<strin
     const who = await db.prepare(`SELECT p.paid, p.customer, u.email FROM people p JOIN "user" u ON u.id = p.id WHERE p.id = ?`).bind(me).first<{ paid: number; customer: string | null; email: string }>();
     if (!who) return void res.status(403).json({ error: "Pick a username first." });
     if (who.paid > Date.now()) return void res.status(409).json({ error: "You're already upgraded." });
-    const every = req.body?.every === "month" ? "month" : "year";
+    const every = req.body?.every === "month" ? "month" : "year", code = req.body?.code ? String(req.body.code).trim() : "";
+    const { promo, error } = code ? await promoFor(me, code) : {};
+    if (error || promo?.percent === 100) return void res.status(400).json({ error: error || "That code doesn't need paying." });
+    if (promo?.every && promo.every !== every) return void res.status(400).json({ error: `That code only works ${promo.every}ly.` });
     const [price] = (await stripe(`prices?active=true&lookup_keys[]=upgrade_${every}`)).data;
     if (!price) throw new Error(`No upgrade_${every} price in Stripe`);
     const session = await stripe("checkout/sessions", {
       mode: "subscription", "line_items[0][price]": price.id, "line_items[0][quantity]": "1", "managed_payments[enabled]": "true",
       success_url: site + "/settings?session={CHECKOUT_SESSION_ID}", cancel_url: site + "/upgrade", client_reference_id: me, "subscription_data[metadata][person]": me,
+      ...promo && { "discounts[0][coupon]": await coupon(promo, every), "subscription_data[metadata][promo]": code },
       expires_at: String(Math.floor(Date.now() / 1000) + 1800), // half an hour, so an old tab can't pay twice
       ...who.customer ? { customer: who.customer } : { customer_email: who.email },
     });
@@ -98,15 +119,23 @@ export function payments(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({ url: session.url });
   });
 
-  // works without Stripe. Codes get put up on the dev page
+  // says what a code gives. With yes it uses it, if it's free. The rest get used when they pay. Codes get put up on the dev page
   router.post("/promo", async (req, res) => {
     const me = await userId(req), code = String(req.body?.code).trim(), now = Date.now();
     const who = await db.prepare("SELECT paid > ? OR subscription IS NOT NULL AS has FROM people WHERE id = ?").bind(now, me ?? "").first<{ has: number }>();
     if (!who) return void res.status(401).json({ error: "Sign in first." });
     if (who.has) return void res.status(409).json({ error: "You're already upgraded." });
-    const { meta } = await db.prepare("UPDATE people SET paid = 8640000000000000, promo = ?1 WHERE id = ?2 AND paid <= ?3 AND subscription IS NULL AND EXISTS (SELECT 1 FROM promos WHERE code = ?1)").bind(code, me, now).run();
-    if (!meta.changes) return void res.status(404).json({ error: "That code doesn't work." });
-    res.json({});
+    const { promo, error } = await promoFor(me!, code);
+    if (!promo) return void res.status(404).json({ error });
+    if (promo.percent < 100 && !key) return void res.status(503).json({ error: "Upgrades aren't open yet." });
+    if (promo.percent < 100 || req.body.yes !== true) return void res.json(promo);
+    const until = promo.months ? new Date(now).setMonth(new Date(now).getMonth() + promo.months) : 8640000000000000;
+    const [, { meta }] = await db.batch([
+      db.prepare("INSERT OR IGNORE INTO promo_uses SELECT code, ?2 FROM promos WHERE code = ?1 AND (uses IS NULL OR uses > (SELECT count(*) FROM promo_uses WHERE code = ?1))").bind(code, me),
+      db.prepare("UPDATE people SET paid = ?4, promo = iif(?5, ?1, promo) WHERE id = ?2 AND paid <= ?3 AND subscription IS NULL AND EXISTS (SELECT 1 FROM promo_uses WHERE code = ?1 AND person = ?2)").bind(code, me, now, until, +!promo.months),
+    ]) as [unknown, { meta: { changes: number } }];
+    if (!meta.changes) return void res.status(409).json({ error: "That code is all used up." });
+    res.json(promo);
   });
 
   // back from paying. Stripe's event might not be here yet
@@ -128,8 +157,10 @@ export function payments(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/plan", async (req, res) => {
     const sub = await mine(req);
     if (!sub) return void res.json({});
-    const { price, current_period_end } = sub.items.data[0];
-    res.json({ cents: price.unit_amount, every: price.recurring.interval, until: (sub.cancel_at ?? current_period_end) * 1000, ending: !!(sub.cancel_at || sub.cancel_at_period_end), failing: sub.status === "past_due" });
+    const { price, current_period_end } = sub.items.data[0], ending = !!(sub.cancel_at || sub.cancel_at_period_end), failing = sub.status === "past_due";
+    // with a promo the next payment can be less, and only Stripe knows
+    const cents = sub.metadata?.promo && !ending && !failing ? (await stripe("invoices/create_preview", { subscription: sub.id })).total_excluding_tax : price.unit_amount;
+    res.json({ cents, every: price.recurring.interval, until: (sub.cancel_at ?? current_period_end) * 1000, ending, failing });
   });
 
   router.post("/cancel", async (req, res) => {

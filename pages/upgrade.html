@@ -21,7 +21,11 @@
         <label><input type="radio" name="every" value="month"><b>$1</b> a month</label>
       </fieldset>
       <button class="btn btn-main can-load" disabled><span>Upgrade</span></button>
-      <div class="promo">
+      <div class="promo" id="deal" hidden>
+        <p></p>
+        <button type="button" class="btn btn-second"><span>Remove</span></button>
+      </div>
+      <div class="promo" id="promo-box">
         <input form="promo" name="code" maxlength="200" placeholder="Promo code" aria-label="Promo code" autocomplete="off" autocapitalize="none" spellcheck="false" required>
         <button form="promo" class="btn btn-second can-load"><span>Apply</span></button>
       </div>
