@@ -65,7 +65,7 @@ export default async (swap: Swap) => {
   $("invites").onclick = (e: MouseEvent) => { const b = (e.target as Element).closest<HTMLElement>(".btn"); if (b) go(b, `/invites/${encodeURIComponent(b.dataset.cancel!)}`, {}, "DELETE"); };
 
   const added = new Set(t.programs.map((p: any) => p.id));
-  const mine = (me.programs ?? []).filter((p: any) => p.by === me.name && !added.has(p.id));
+  const mine = (me.programs ?? []).filter((p: any) => p.by === me.name && !p.private && !added.has(p.id));
   $("add").hidden = !rank || !mine.length;
   $("add").program.innerHTML = mine.map((p: any) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
   onSend($("add"), get => api(at + "/programs/" + get("program"), {}, "PUT"), again);
@@ -82,6 +82,6 @@ export default async (swap: Swap) => {
   if (broke) tell(broke);
   else openNews($("posts"), {
     user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.map(p => [p.by, p.bond!])), follow: saveFollow,
-    programs: (me.programs ?? []).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, plain: true, saves: true,
+    programs: (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, plain: true, saves: true,
   });
 };

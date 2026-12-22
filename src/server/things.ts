@@ -4,6 +4,9 @@ import type { Response } from "express";
 import { saved } from "../reasons.ts";
 import { readCode, readPicture } from "./blobs.ts";
 
+/** SQL for someone's nickname effect, while their upgrade lasts */
+export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000, ${o}.effect, '')`;
+
 const number = "x.id = CAST(?1 AS INTEGER)", text = "substr(x.text, 1, 140)";
 
 // who made it, what to call it when telling them it's gone, and what goes in a locked copy. blobs get added to the copy. ?1 is its id
@@ -13,7 +16,7 @@ export const things: Record<string, { table: string; where: string; who: string;
   program: {
     table: "programs", where: "x.id = ?1", who: "x.owner", what: "x.name",
     copy: "json_object('name', x.name)", blobs: { files: "x.code", jpeg: "x.picture" },
-    yours: "EXISTS (SELECT 1 FROM developers WHERE program = x.id AND person = ?2)",
+    yours: "(x.owner IS ?2 OR x.private = 0 AND EXISTS (SELECT 1 FROM developers WHERE program = x.id AND person = ?2))",
   },
   person: { table: "people", where: "x.id = ?1", who: "x.id", what: "NULL", copy: "json_object('name', x.name, 'nick', x.nick, 'bio', x.bio)",
     blobs: { picture: "(SELECT picture FROM programs WHERE id = x.picture)", banner: "(SELECT picture FROM programs WHERE id = x.banner)" } },

@@ -14,6 +14,7 @@ const pages = new Map<string | undefined, () => Promise<Page>>([
   ["account", () => import("./account/main.ts")],
   ["community", () => import("./community.ts")],
   ["course", () => import("./course.ts")],
+  ["dev", () => import("./dev.ts")],
   ["learn", () => import("./learn.ts")],
   ["legal", () => import("./legal.ts")],
   ["news", () => import("./news/main.ts")],
@@ -23,9 +24,9 @@ const pages = new Map<string | undefined, () => Promise<Page>>([
   ["search", () => import("./search.ts")],
   ["settings", () => import("./settings.ts")],
   ["team", () => import("./team.ts")],
-  ["teams", () => import("./teams.ts")],
   ["tip", () => import("./upgrade.ts")],
   ["upgrade", () => import("./upgrade.ts")],
+  ["teams", () => import("./teams.ts")],
 ]);
 const start = async (name: string | undefined, swap: Swap) => {
   const script = pages.get(name)?.();

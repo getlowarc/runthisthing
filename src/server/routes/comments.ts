@@ -1,8 +1,8 @@
 // Comments on programs and posts: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { report } from "../things.ts";
-import { img } from "./programs.ts";
+import { effectOf, report } from "../things.ts";
+import { img, onlyVisible } from "./programs.ts";
 
 export const flag = (x: unknown) => x === true || x === false;
 export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? text.trim() : "";
@@ -17,13 +17,15 @@ const kinds = {
 export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds) {
   const router = Router();
   const { owner, team, develops } = kinds[on];
+  // no comments while it's private, not even for its developers. There aren't any private messages on here
+  if (on === "program") router.param("on", (req, res, next, id) => onlyVisible(db, async () => undefined)(req, res, next, id));
   const badges = `EXISTS (SELECT 1 FROM developers WHERE program = comments.program AND person = comments.author) AS developer,
         EXISTS (SELECT 1 FROM team_members WHERE person = comments.author AND team IN (${team})) AS team`;
 
   // TODO: load older ones as you scroll. Past 2000, the oldest threads get left out
   router.get("/:on/comments", async (req, res) => {
     const { results } = await db.prepare(`
-      SELECT c.id, c.parent, c.text, c.created, c.edited, c.pinned, c.locked, c.deleted, iif(c.deleted, NULL, o.name) AS by, iif(c.deleted, NULL, o.nick) AS byNick,
+      SELECT c.id, c.parent, c.text, c.created, c.edited, c.pinned, c.locked, c.deleted, iif(c.deleted, NULL, o.name) AS by, iif(c.deleted, NULL, o.nick) AS byNick, iif(c.deleted, NULL, ${effectOf("o")}) AS byEffect,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture AND NOT c.deleted) AS img,
         (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = 1 AND person <> ?2) AS up,
         (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = -1 AND person <> ?2) AS down,
@@ -52,7 +54,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
       SELECT p.id, t.id, ?3, ?4, ?5 FROM ${on}s p LEFT JOIN comments t ON t.id = ?2 AND t.${on} = p.id AND t.parent IS NULL
       WHERE p.id = ?1 AND (?2 IS NULL OR t.locked = 0 OR t.locked = 1 AND ${develops("p.id")})
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (p.${owner}, t.author)) -- they blocked you
-      RETURNING id, created, ${badges}`).bind(req.params.on, parent, person, text, now).first();
+      RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = comments.author) AS byEffect, ${badges}`).bind(req.params.on, parent, person, text, now).first();
     if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted." : `You can't comment here. It might have been deleted.` });
     res.status(201).json(made);
   });

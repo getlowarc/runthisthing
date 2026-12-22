@@ -29,12 +29,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   const { data: s, error } = await api(at);
   if (error) return void tell(error);
   const paths = Object.keys({ ...s.files, ...s.base, ...program.files });
-  let toCode: ToCode = text => text; // blocks are easier to read as code
-  if (!s.closed) await here(Promise.all(paths.map(loadLanguage)));
-  if (!s.closed && paths.some(isBlocks)) {
-    ({ toCode } = await here(import("../editor/Blocks.tsx")));
-    await here(loadLanguage("a.pjs"));
-  }
+  const toCode = await readyDiffs(s.closed ? [] : paths);
 
   const by = make("p", "quiet");
   by.append("By ", person(s.by, s.byNick, to.person(s.by)));
@@ -87,9 +82,17 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   show("theirs");
 }
 
-function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorView[], toCode: ToCode) {
+/** Gets what showDiffs needs for these files, and gives back its toCode */
+export async function readyDiffs(paths: string[]): Promise<ToCode> {
+  await here(Promise.all(paths.map(loadLanguage)));
+  if (!paths.some(isBlocks)) return text => text;
+  await here(loadLanguage("a.pjs"));
+  return (await here(import("../editor/Blocks.tsx"))).toCode; // blocks are easier to read as code
+}
+
+export function showDiffs(box: HTMLElement, before: Files, after: Files, views: EditorView[], toCode: ToCode, same = "The program already has all of this.") {
   const changed = [...new Set([...before.keys(), ...after.keys()])].filter(p => before.get(p) !== after.get(p)).sort();
-  if (!changed.length) return box.replaceChildren(make("p", "quiet", "The program already has all of this."));
+  if (!changed.length) return box.replaceChildren(make("p", "quiet", same));
   box.replaceChildren(...changed.map(path => {
     const read = (files: Files) => { const text = files.get(path); return text && isBlocks(path) ? toCode(text, path, files) : text; };
     const old = read(before), text = read(after);

@@ -130,7 +130,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
     ...(tabs.length > 1 ? [["Close others", () => { setTabs([path]); setActive(path); }]] satisfies Item[] : []),
     ...(isPage(path) && path !== mainOf(files) ? [["Set as main file", () => setFiles(old => setMain(old, path))]] satisfies Item[] : []),
     ["Rename", async () => {
-      const folder = parentOf(path), name = await askName("Rename " + nameOf(path), nameOf(path), name => nameError(files, folder, name, path));
+      const folder = parentOf(path), name = (await askName("Rename " + nameOf(path), nameOf(path), name => nameError(files, folder, name, path)))?.name;
       if (name && folder + name !== path) onMove(path, folder + name);
     }],
     ["Delete", async () => await sure(`Delete ${nameOf(path)}? You can't undo this.`, "Delete") && onDelete([path])],

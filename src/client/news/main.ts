@@ -19,6 +19,6 @@ export default async (swap: Swap) => {
   if (error) tell(error);
   else openNews($("feed"), {
     user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.flatMap(p => p.bond ? [[p.by, p.bond]] : [])), follow: saveFollow,
-    programs: (me.programs ?? []).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, saves: true, teams,
+    programs: (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, saves: true, teams,
   });
 };

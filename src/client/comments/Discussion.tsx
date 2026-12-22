@@ -21,6 +21,7 @@ export type Comment = Scored & {
   parent?: string;
   by: string;
   byNick?: string;
+  byEffect?: string;
   img?: string;
   at: Date;
   text: string;
@@ -82,7 +83,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
   const post = async (text: string, parent?: string) => {
     const { data, error } = await send("", { text, parent }, "POST");
     if (error) return error;
-    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0, developer: !!data.developer, team: !!data.team }]);
+    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0, developer: !!data.developer, team: !!data.team }]);
     if (!parent) setSort("Recent");
     return "";
   };
@@ -189,7 +190,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
           <p className="quiet">{hidden} {(c.reported || c.blocked) && <button className="link" onClick={() => unhide(c.id)}>Show it</button>}</p>
         ) : <>
           <div className="comment-top">
-            <PersonLink name={c.by} nick={c.byNick} className="cut" />
+            <PersonLink name={c.by} nick={c.byNick} effect={c.byEffect} className="cut" />
             <span className="quiet">
               <time dateTime={c.at.toISOString()} title={c.at.toLocaleString()}>{ago(c.at)}</time>
               {c.edited && <span title={c.edited.toLocaleString()}> (edited)</span>}

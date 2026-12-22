@@ -9,7 +9,7 @@ export const notes = `
   SELECT * FROM (
     SELECT 'follow' AS kind, f.created AS at, f.person AS who, NULL AS program, NULL AS post, NULL AS comment FROM follows f WHERE f.follows = ?1
     UNION ALL
-    SELECT 'fork', p.created, p.owner, p.id, NULL, NULL FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1
+    SELECT 'fork', p.created, p.owner, p.id, NULL, NULL FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1 AND p.private = 0
     UNION ALL
     SELECT iif(EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1), 'owner', 'invite'), i.created, p.owner, p.id, NULL, NULL FROM invites i JOIN programs p ON p.id = i.program WHERE i.person = ?1
     UNION ALL
@@ -23,6 +23,7 @@ export const notes = `
         (t.author = ?1 OR EXISTS (SELECT 1 FROM comments o WHERE o.parent = t.id AND o.author = ?1 AND o.id < c.id))
           AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = t.id))
   ) WHERE who <> ?1
+    AND (comment IS NULL OR program IS NULL OR program IN (SELECT id FROM programs WHERE private = 0))
     AND who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
     AND coalesce(post, 0) NOT IN (SELECT post FROM muted_posts WHERE person = ?1)`;
 

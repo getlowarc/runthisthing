@@ -3,12 +3,13 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
-import { things, report } from "../things.ts";
+import { effectOf, report, things } from "../things.ts";
 import { unread } from "./notifications.ts";
-import { by, card, img, likeFrom, type } from "./programs.ts";
+import { by, canSee, card, img, likeFrom, type } from "./programs.ts";
 import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
 import { colorsFrom } from "../../colors.ts";
+import { effects } from "../../effects.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
 
@@ -34,10 +35,10 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.json({ signedIn: false });
-    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, colors, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
+    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, colors, paid > ?2 AS paid, customer IS NOT NULL AS billing, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM devs WHERE person = people.id) AS dev, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
       iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
-        + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?`).bind(id).first(),
-      db.prepare(`SELECT p.id, p.name, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
+        + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?1`).bind(id, Date.now()).first(),
+      db.prepare(`SELECT p.id, p.name, p.private, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
       unread(db, id),
       db.prepare(`SELECT 1 FROM "user" WHERE id = ? AND terms IS NOT ?`).bind(id, terms).first(),
       db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND (coalesce(active, 0) < ?2 - 86400000 OR active < (SELECT max(approved) FROM username_requests WHERE owner = ?1 AND closed IS NULL))`).bind(id, Date.now()).run()]);
@@ -66,11 +67,13 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.put("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.status(401).json({ error: "Sign in first." });
-    const { name, bio = "", picture, banner } = req.body ?? {}, nick = nickFrom(req.body?.nick ?? "");
+    const { name, bio = "", picture, banner, effect } = req.body ?? {}, nick = nickFrom(req.body?.nick ?? "");
     const problem = await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(id).first() ? "" : usernameError(name);
     if (problem) return void res.status(400).json({ error: problem });
     if (nick === undefined) return void res.status(400).json({ error: "That nickname doesn't work. Try another." });
     if (typeof bio !== "string" || bio.length > 200) return void res.status(400).json({ error: "That bio is too long." });
+    if (effect && !effects.includes(effect)) return void res.status(400).json({ error: "That request doesn't look right." });
+    if (effect && !await db.prepare("SELECT 1 FROM people WHERE id = ? AND paid > ?").bind(id, Date.now()).first()) return void res.status(403).json({ error: "Upgrade to use nickname effects." });
     try {
       const { meta } = await db.prepare("UPDATE people SET nick = ?, bio = ? WHERE id = ?").bind(nick, bio.trim(), id).run();
       if (!meta.changes) await db.prepare("INSERT INTO people (id, name, nick, bio) VALUES (?, ?, ?, ?)").bind(id, name, nick, bio.trim()).run();
@@ -78,9 +81,10 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       if (!String(error).includes("UNIQUE")) throw error;
       return void res.status(409).json({ error: "That username is taken." });
     }
+    if (typeof effect === "string") await db.prepare("UPDATE people SET effect = ? WHERE id = ?").bind(effect, id).run();
     for (const [column, program] of [["picture", picture], ["banner", banner]]) {
       if (typeof program !== "string") continue;
-      await db.prepare(`UPDATE people SET ${column} = (SELECT p.id FROM programs p WHERE p.id = ?2 AND p.thumb IS NOT NULL
+      await db.prepare(`UPDATE people SET ${column} = (SELECT p.id FROM programs p WHERE p.id = ?2 AND p.private = 0 AND p.thumb IS NOT NULL
         AND (p.id = people.${column} OR EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1))) WHERE id = ?1`).bind(id, program).run();
     }
     res.json({ nick, bio: bio.trim() });
@@ -141,7 +145,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   });
 
   router.get("/people/:name/card", async (req, res) => {
-    const who = await db.prepare(`SELECT name, nick, bio, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img FROM people WHERE name = ?`).bind(req.params.name).first();
+    const who = await db.prepare(`SELECT name, nick, bio, ${effectOf("people")} AS effect, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img FROM people WHERE name = ?`).bind(req.params.name).first();
     if (!who) return void res.status(404).json({ error: "Nobody has that username." });
     res.set("Cache-Control", "private, max-age=60").json(who);
   });
@@ -152,7 +156,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       SELECT c.id, c.text, c.created, c.edited, c.parent IS NOT NULL AS reply, c.program, p.name AS programName, a.name AS postBy, a.nick AS postNick,
         1 + (SELECT coalesce(sum(vote), 0) FROM comment_votes WHERE comment = c.id) AS score
       FROM comments c LEFT JOIN programs p ON p.id = c.program LEFT JOIN posts w ON w.id = c.post LEFT JOIN people a ON a.id = w.author
-      WHERE c.author = (SELECT id FROM people WHERE name = ?1) AND c.deleted = 0
+      WHERE c.author = (SELECT id FROM people WHERE name = ?1) AND c.deleted = 0 AND (c.program IS NULL OR c.program IN (SELECT id FROM programs WHERE private = 0))
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2)
       ORDER BY ${req.query.sort === "top" ? "score DESC," : ""} c.created DESC, c.id DESC LIMIT 31 OFFSET ?3`).bind(req.params.name, await userId(req) ?? "", page * 30).all();
     res.json({ comments: results.slice(0, 30), more: results.length > 30 });
@@ -160,15 +164,15 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   router.get("/people/:name", async (req, res) => {
     const [who, me] = await Promise.all([db.prepare(`
-      SELECT id, name, nick, bio, joined,
+      SELECT id, name, nick, bio, joined, ${effectOf("people")} AS effect,
         (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img,
         (SELECT ${img} FROM programs p WHERE p.id = people.banner) AS banner,
         (SELECT count(*) FROM posts WHERE author = people.id) AS posts,
-        (SELECT count(*) FROM comments WHERE author = people.id AND deleted = 0) AS comments
+        (SELECT count(*) FROM comments c WHERE c.author = people.id AND c.deleted = 0 AND (c.program IS NULL OR c.program IN (SELECT id FROM programs WHERE private = 0))) AS comments
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>(), userId(req)]), viewer = me ?? "";
     if (!who) return void res.status(404).json({ error: "Nobody has that username." });
     const [{ results: programs }, { results: related }, blocked, reported] = await Promise.all([
-      db.prepare(`SELECT ${card}, p.is_fork AS isFork, d.pinned FROM programs p JOIN developers d ON d.program = p.id WHERE d.person = ? ORDER BY p.updated DESC`).bind(who.id!).all(),
+      db.prepare(`SELECT ${card}, p.is_fork AS isFork, d.pinned FROM programs p JOIN developers d ON d.program = p.id WHERE d.person = ?1 AND ${canSee("?2")} ORDER BY p.updated DESC`).bind(who.id!, viewer).all(),
       // TODO: page these once someone has thousands
       db.prepare(`
       SELECT o.name, o.nick, o.bio, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,

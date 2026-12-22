@@ -19,6 +19,7 @@ export type Saved = {
   signedIn: boolean;
   canSave: boolean;
   settings?: object;
+  paid?: boolean;
   open: (id: string) => void;
   onFiles?: (paths: Iterable<string>) => void;
 };
@@ -59,10 +60,10 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     }
     setBusy(true);
     const thumb = (await picture()).split("base64,")[1];
-    const name = start.id ? "" : await askName("Name your program");
-    if (!start.id && !name) return setBusy(false);
+    const named = start.id ? undefined : await askName("Name your program", "", undefined, { canHide: start.paid });
+    if (!start.id && !named?.name) return setBusy(false);
     const body = { files: Object.fromEntries(files), thumb };
-    const { data, error } = !start.id ? await api("/programs", { ...body, name })
+    const { data, error } = !start.id ? await api("/programs", { ...body, ...named })
       : theirs ? await fork(start.id, { ...body, base: Object.fromEntries(saved!) })
       : await call(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
     if (gone.current) { // you went to another page while it saved, so the copy kept here isn't needed

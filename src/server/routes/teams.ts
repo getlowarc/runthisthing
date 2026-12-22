@@ -54,7 +54,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
       db.prepare("SELECT name, bio, created FROM teams WHERE id = ?").bind(team.id).all(),
       db.prepare(`SELECT o.name, o.nick, m.role, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_members m JOIN people o ON o.id = m.person
         WHERE m.team = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'captain' THEN 1 ELSE 2 END, m.joined`).bind(team.id).all(),
-      db.prepare(`SELECT ${card} FROM team_programs t JOIN programs p ON p.id = t.program WHERE t.team = ? ORDER BY t.added DESC`).bind(team.id).all(),
+      db.prepare(`SELECT ${card} FROM team_programs t JOIN programs p ON p.id = t.program WHERE t.team = ? AND p.private = 0 ORDER BY t.added DESC`).bind(team.id).all(),
       db.prepare("SELECT 1 FROM team_invites WHERE team = ? AND person = ?").bind(team.id, team.me).all(),
       db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_invites i JOIN people o ON o.id = i.person WHERE i.team = ? AND ? >= 2 ORDER BY i.created DESC`).bind(team.id, team.rank).all(),
       db.prepare("SELECT 1 FROM reports WHERE kind = 'team' AND target = CAST(? AS TEXT) AND person = ?").bind(String(team.id), team.me).all(),
@@ -140,7 +140,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
   router.put("/teams/:name/programs/:id", async (req, res) => {
     const team = await where(req);
     if (!team?.rank) return void res.status(403).json({ error: "Join the team first." });
-    const { meta } = await db.prepare("INSERT INTO team_programs (team, program) SELECT ?, id FROM programs WHERE id = ? AND owner = ? ON CONFLICT DO NOTHING").bind(team.id, req.params.id, team.me).run();
+    const { meta } = await db.prepare("INSERT INTO team_programs (team, program) SELECT ?, id FROM programs WHERE id = ? AND owner = ? AND private = 0 ON CONFLICT DO NOTHING").bind(team.id, req.params.id, team.me).run();
     if (!meta.changes && !await db.prepare("SELECT 1 FROM team_programs WHERE team = ? AND program = ?").bind(team.id, req.params.id).first())
       return void res.status(403).json({ error: "Only the program's owner can add it." });
     res.json({});

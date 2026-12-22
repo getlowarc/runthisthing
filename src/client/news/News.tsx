@@ -24,6 +24,7 @@ export type Post = Item & {
   text: string;
   team?: string;
   img?: string;
+  byEffect?: string;
   program?: CardInfo;
   comments?: Comment[]; // real ones load when you open them
   count?: number;
@@ -45,7 +46,7 @@ export async function loadPosts({ team = "", by = "", sort = "" } = {}): Promise
   const [, kind, id] = /^#(post|comment)-(\d+)$/.exec(location.hash) ?? [];
   const { data, error } = await api(`/posts?${new URLSearchParams({ team, by, sort })}${kind ? `&${kind}=${id}` : ""}`);
   return { error, posts: error ? [] : data.map((p: any) => ({
-    id: String(p.id), by: p.by, byNick: p.byNick, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined, toYou: !!p.yourTeam,
+    id: String(p.id), by: p.by, byNick: p.byNick, byEffect: p.byEffect, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined, toYou: !!p.yourTeam,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
     program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, type: p.programType, url: "/program/" + p.program } : undefined,
   })) };
@@ -94,7 +95,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   const send = async (text: string, program?: CardInfo, team?: string) => {
     const { data, error } = await save("", { text, program: program?.id, team }, "POST");
     if (error) return error;
-    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, program, team, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text, program, team, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     return "";
   };
   const remove = async (p: Post) => {
@@ -251,7 +252,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
       <div className="comment-body">
         <div className="comment-top">
           {p.team && <><a className="cut" href={"/team/" + encodeURIComponent(p.team)}>{p.team}</a><span className="quiet">by</span></>}
-          <PersonLink name={p.by} nick={p.byNick} className="cut" />
+          <PersonLink name={p.by} nick={p.byNick} effect={p.byEffect} className="cut" />
           <span className="quiet">
             <When at={p.at} />
             {p.edited && <span title={p.edited.toLocaleString()}> (edited)</span>}

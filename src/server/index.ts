@@ -8,12 +8,14 @@ import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
+import { dev } from "./routes/dev.ts";
 import { pages } from "./routes/pages.ts";
 import { people } from "./routes/people.ts";
 import { posts } from "./routes/posts.ts";
 import { programs } from "./routes/programs.ts";
 import { progress } from "./routes/progress.ts";
 import { reports, suspended } from "./routes/reports.ts";
+import { cancelLeft, payments, webhook } from "./routes/payments.ts";
 import { notifications } from "./routes/notifications.ts";
 import { usernames } from "./routes/usernames.ts";
 import { teams } from "./routes/teams.ts";
@@ -64,18 +66,21 @@ app.post("/api/password", express.json(), async (req, res) => {
     res.status(error?.statusCode ?? 500).json({ error: error?.body?.code === "PASSWORD_TOO_SHORT" ? "Use at least 8 characters." : error?.body?.message ?? "Something broke on our end. Try again." });
   }
 });
+const money = () => ({ site: env.SITE!, key: env.STRIPE_KEY, hook: env.STRIPE_HOOK });
+app.post("/api/stripe", express.raw({ type: "*/*" }), (req, res, next) => webhook(env.DB, money())(req, res, next)); // needs the body exactly as sent
 app.all("/api/auth/*splat", (req, res) => toNodeHandler(auth())(req, res)); // has to be before express.json
 
 app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.headers.origin === env.SITE) return next();
   res.status(403).json({ error: "That has to come from the site." }); // stops other sites from using your account
 });
+app.use("/api/upgrade", express.json(), payments(env.DB, userId, money())); // before suspended, so you can still cancel
 app.use("/api", suspended(env.DB, userId));
 app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests than the rest
 app.use(express.json());
 app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
-app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), progress(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
+app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 // files from another version of the site, see keep in vite.config.ts
@@ -109,5 +114,5 @@ export default {
     }
     return (node as { fetch: Function }).fetch(req, ...rest);
   },
-  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB), emptyTrash(env.DB)]) : alertModerators(env.DB, env.SITE!, send),
+  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB), emptyTrash(env.DB)]) : Promise.all([alertModerators(env.DB, env.SITE!, send), cancelLeft(env.DB, env.STRIPE_KEY)]),
 };

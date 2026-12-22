@@ -46,7 +46,7 @@ Blockly.setLocale({
   VARIABLE_ALREADY_EXISTS: "You already have one called '%1'.", VARIABLE_ALREADY_EXISTS_FOR_ANOTHER_TYPE: "You already have one called '%1'.",
   ...Object.fromEntries(["DEFNORETURN", "DEFRETURN"].flatMap(x => [[`PROCEDURES_${x}_TITLE`, "function"], [`PROCEDURES_${x}_PROCEDURE`, "my function"]])),
 });
-Blockly.dialog.setPrompt(async (label, start, done) => done(await askName(label.replace(/:$/, ""), start) ?? null));
+Blockly.dialog.setPrompt(async (label, start, done) => done((await askName(label.replace(/:$/, ""), start))?.name ?? null));
 Blockly.dialog.setConfirm(async (question, done) => done(!!await sure(question, "Delete")));
 Blockly.dialog.setAlert(async (text, done) => { await ask(`<p>${esc(text)}</p><button class="btn btn-main" value="yes"><span>OK</span></button>`); done?.(); });
 Blockly.ContextMenuRegistry.registry.unregister("blockInline");

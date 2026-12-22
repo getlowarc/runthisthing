@@ -1,15 +1,15 @@
 // Making, opening, saving and forking programs, suggesting changes to them, and who their developers are
 import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
-import { json, Router, type Request, type Response } from "express";
+import { json, Router, type NextFunction, type Request, type Response } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { report } from "../things.ts";
-import { slug } from "../../address.ts";
+import { privateId, privateName, slug } from "../../address.ts";
 import { readSettings } from "../../programSettings.ts";
 
 // biggest is for everyone, the server runs out of memory not far past it
-const biggest = 5_000_000, perDay = 60, slowDown = { error: "That was too fast. Wait a second, then try again." };
+const biggest = 5_000_000, perDay = 60, mostCheckpoints = 10, slowDown = { error: "That was too fast. Wait a second, then try again." };
 
 /** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
 export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
@@ -17,10 +17,19 @@ export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '
 export const type = "(SELECT type FROM blobs WHERE id = p.code) AS type";
 /** Who made p: their username, and the nickname people see */
 export const by = "(SELECT name FROM people WHERE id = p.owner) AS by, (SELECT nick FROM people WHERE id = p.owner) AS byNick";
+/** Whether someone can see p at all. me is SQL for their id. Anything that shows a program needs this, or p.private = 0 */
+export const canSee = (me: string) => `(p.private = 0 OR EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ${me}))`;
+/** For router.param, so a private program looks exactly like one that doesn't exist. Moderators get in while it's reported */
+export const onlyVisible = (db: D1Database, userId: (req: Request) => Promise<string | undefined>) => async (req: Request, res: Response, next: NextFunction, id: string) => {
+  const found = await db.prepare(`SELECT 1 FROM programs p WHERE p.id = ?1 AND (${canSee("?2")} OR ?2 IN (SELECT person FROM moderators) AND EXISTS (SELECT 1 FROM reports r WHERE r.closed IS NULL
+    AND (r.kind = 'program' AND r.target = p.id OR r.kind = 'suggestion' AND r.target IN (SELECT CAST(id AS TEXT) FROM suggestions WHERE program = p.id))))`).bind(id, await userId(req) ?? "").first();
+  if (found) next();
+  else res.status(404).json({ error: "There's no program here. It might have been deleted." });
+};
 /** What p's card shows */
-export const card = `p.id, p.name, p.updated, ${img}, ${type}, ${by},
+export const card = `p.id, p.name, p.updated, p.private, ${img}, ${type}, ${by},
   1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
-  (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
+  (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks,
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
 
 const week = 7 * 86400000, perPage = 24;
@@ -38,11 +47,37 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   const router = Router();
   router.use(json({ limit: "11mb" }));
 
+  // these two are for people who got invited, and they can't see it yet
+  router.post("/:invite/join", async (req, res) => {
+    const id = req.params.invite, person = await userId(req) ?? "";
+    const [owns, joined] = await db.batch([
+      db.prepare("UPDATE programs SET owner = ?2 WHERE id = ?1 AND (id, ?2) IN (SELECT program, person FROM invites) AND (id, ?2) IN (SELECT program, person FROM developers)").bind(id, person),
+      db.prepare("INSERT INTO developers (program, person) SELECT program, person FROM invites WHERE program = ? AND person = ? ON CONFLICT DO NOTHING").bind(id, person),
+      db.prepare("DELETE FROM invites WHERE program = ? AND person = ?").bind(id, person),
+      // it comes off any team the new owner isn't on
+      db.prepare("DELETE FROM team_programs WHERE program = ?1 AND team NOT IN (SELECT team FROM team_members WHERE person = (SELECT owner FROM programs WHERE id = ?1))").bind(id),
+    ]);
+    if (!owns!.meta.changes && !joined!.meta.changes) return void res.status(403).json({ error: "That invite was canceled." });
+    res.json({});
+  });
+  const takeOff = async (program: string, person: string) => {
+    const done = await db.batch(["developers", "invites"].map(table =>
+      db.prepare(`DELETE FROM ${table} WHERE program = ?1 AND person = ?2 AND person <> (SELECT owner FROM programs WHERE id = ?1)`).bind(program, person)));
+    return done.some(d => d.meta.changes);
+  };
+  router.post("/:invite/leave", async (req, res) => {
+    if (!await takeOff(req.params.invite, await userId(req) ?? "")) return void res.status(403).json({ error: "You aren't a developer here." });
+    res.json({});
+  });
+  router.param("id", onlyVisible(db, userId));
+
   const nameFrom = (body: any) => {
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     return name.length <= 100 ? name : "";
   };
   const named = (person: string) => db.prepare("SELECT 1 FROM people WHERE id = ?").bind(person).first();
+
+  const paid = (person: string) => db.prepare("SELECT 1 FROM people WHERE id = ? AND paid > ?").bind(person, Date.now()).first(), upgrade = { error: "Upgrade to make private programs." };
 
   // ponytail: a burst sent all at once can slip a few past this. Make it a trigger if anyone does that
   const full = async (person: string) => (await db.prepare("SELECT count(*) AS n FROM programs WHERE owner = ? AND created > ?").bind(person, Date.now() - 86400000).first<{ n: number }>())!.n >= perDay;
@@ -63,7 +98,9 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   // opening name.runthisthing.dev/program-name in its own tab ends up here
   router.get("/at/:by/:slug", async (req, res) => {
-    const { results } = await db.prepare("SELECT id, name FROM programs WHERE owner = (SELECT id FROM people WHERE name = ?) ORDER BY created").bind(req.params.by).all<{ id: string; name: string }>();
+    const hidden = privateId(req.params.by);
+    if (hidden) return void res.redirect("/program/" + hidden);
+    const { results } = await db.prepare("SELECT id, name FROM programs WHERE private = 0 AND owner = (SELECT id FROM people WHERE name = ?) ORDER BY created").bind(req.params.by).all<{ id: string; name: string }>();
     const found = results.find(p => slug(p.name) === req.params.slug.normalize());
     res.redirect(found ? "/program/" + found.id : "/");
   });
@@ -77,15 +114,16 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
-    const { files, error } = read(req.body?.files);
+    const { files, error } = read(req.body?.files), hide = req.body?.private === true;
     if (error) return void res.status(400).json({ error });
+    if (hide && !await paid(person)) return void res.status(403).json(upgrade);
 
     const id = randomBytes(6).toString("hex"), now = Date.now(), code = codeBlob(files!), thumb = thumbFrom(req.body);
     await upload(db, code, thumb);
     await db.batch([
       addBlob(db, code),
       ...thumb ? [addBlob(db, thumb)] : [],
-      db.prepare(`INSERT INTO programs (id, owner, name, created, updated, thumb, code, picture) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ${blobId("?6")}, ${blobId("?7")})`).bind(id, person, name, now, thumb ? now : null, code.hash, thumb?.hash ?? null),
+      db.prepare(`INSERT INTO programs (id, owner, name, created, updated, thumb, code, picture, private) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ${blobId("?6")}, ${blobId("?7")}, ?8)`).bind(id, person, name, now, thumb ? now : null, code.hash, thumb?.hash ?? null, +hide),
     ]);
     res.status(201).json({ id, updated: now });
   });
@@ -94,13 +132,13 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/", async (req, res) => {
     const sort = sorts.get(req.query.sort) ?? trending;
     const page = Math.min(Math.max(Math.trunc(Number(req.query.page)) || 0, 0), 1000);
-    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE ?4 = '' OR p.name LIKE ?4 ESCAPE '\\' ORDER BY ${sort} p.created DESC, p.id LIMIT ?2 OFFSET ?3`)
+    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.private = 0 AND (?4 = '' OR p.name LIKE ?4 ESCAPE '\\') ORDER BY ${sort} p.created DESC, p.id LIMIT ?2 OFFSET ?3`)
       .bind(Date.now() - week, perPage + 1, page * perPage, likeFrom(req.query.q)).all();
     res.json({ programs: results.slice(0, perPage), more: results.length > perPage });
   });
 
   router.get("/invites", async (req, res) => {
-    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, ${type}, o.name AS by, o.nick AS byNick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS byImg, EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = i.person) AS owning FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
+    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, iif(p.private, '', ${img.replace(" AS img", "")}) AS img, iif(p.private, NULL, ${type.replace(" AS type", "")}) AS type, o.name AS by, o.nick AS byNick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS byImg, EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = i.person) AS owning FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
       .bind(await userId(req) ?? "").all();
     res.json(results);
   });
@@ -109,16 +147,16 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const { id } = req.params;
     const person = userId(req), mine = async (sql: string) => db.prepare(sql).bind(id, await person ?? "").first();
     const [program, code, developer, liked, reported] = await Promise.all([db.prepare(`
-      SELECT p.id, p.name, p.created, p.updated, p.owner, p.settings, p.is_fork AS isFork, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
-        (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy, fo.nick AS fromNick,
+      SELECT p.id, p.name, p.created, p.updated, p.owner, p.settings, p.private, p.is_fork AS isFork, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
+        (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy, fo.nick AS fromNick,
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
         (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
         1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
         (SELECT count(*) FROM comments WHERE program = p.id AND deleted = 0) AS comments,
-        (SELECT count(*) FROM developers WHERE program = p.id) AS developers
-      FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from LEFT JOIN people fo ON fo.id = f.owner
-      WHERE p.id = ?`).bind(id).first<{ owner?: string; settings: string | null }>(),
+        (SELECT count(*) FROM developers WHERE program = p.id) AS developers, (o.paid > ?3 OR EXISTS (SELECT 1 FROM versions WHERE program = p.id)) AS history
+      FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from AND (f.private = 0 OR EXISTS (SELECT 1 FROM developers WHERE program = f.id AND person = ?2)) LEFT JOIN people fo ON fo.id = f.owner
+      WHERE p.id = ?1`).bind(id, await person ?? "", Date.now()).first<{ owner?: string; settings: string | null; private: number; by: string; history: number }>(),
       readCode(db, "SELECT code FROM programs WHERE id = ?", id),
       mine("SELECT 1 FROM developers WHERE program = ? AND person = ?"),
       mine("SELECT 1 FROM likes WHERE program = ? AND person = ?"),
@@ -127,13 +165,14 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     const isOwner = program.owner === await person;
     delete program.owner;
-    res.json({ ...program, settings: readSettings(JSON.parse(program.settings ?? "{}")), isOwner, canSave: !!developer, liked: !!liked, reported: !!reported, files: JSON.parse(code?.text ?? "{}") });
+    res.json({ ...program, settings: readSettings(JSON.parse(program.settings ?? "{}")), runsAt: program.private ? privateName(id) : program.by, isOwner, canSave: !!developer, history: !!developer && !!program.history, liked: !!liked, reported: !!reported, files: JSON.parse(code?.text ?? "{}") });
   });
 
   router.get("/:id/thumb", async (req, res) => {
-    const found = await readPicture(db, "SELECT picture FROM programs WHERE id = ?", req.params.id);
+    const [found, open] = await Promise.all([readPicture(db, "SELECT picture FROM programs WHERE id = ?", req.params.id),
+      db.prepare("SELECT 1 FROM programs WHERE id = ? AND private = 0").bind(req.params.id).first()]);
     if (!found) return void res.sendStatus(404);
-    res.set({ "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(found);
+    res.set({ "Cache-Control": open ? "public, max-age=86400" : "no-store", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(found);
   });
 
   router.put("/:id/like", async (req, res) => {
@@ -163,7 +202,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.get("/:id/forks", async (req, res) => {
-    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.forked_from = ? ORDER BY p.updated DESC LIMIT 500`).bind(req.params.id).all();
+    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.forked_from = ?1 AND ${canSee("?2")} ORDER BY p.updated DESC LIMIT 500`).bind(req.params.id, await userId(req) ?? "").all();
     res.json(results);
   });
 
@@ -176,6 +215,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (!username) return void res.status(403).json({ error: "Pick a username first." });
     if (soon) return void res.status(429).json(slowDown);
     if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
+    if (await db.prepare("SELECT 1 FROM programs WHERE id = ? AND private = 1").bind(from).first()) return void res.status(403).json({ error: "Private programs can't be forked." });
     const { files, error } = req.body?.files ? read(req.body.files) : {};
     const base = files && req.body.base ? read(req.body.base) : {};
     if (error || base.error) return void res.status(400).json({ error: error ?? base.error });
@@ -187,9 +227,9 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     // a fork of a fork keeps the name, so they don't stack up
     // without files, it's the same code as the original, so there's nothing to store
     const made = (await db.batch([
-      ...[code, was, thumb].filter(b => !!b).map(b => addBlob(db, b, "EXISTS (SELECT 1 FROM programs WHERE id = ?1)", from)),
+      ...[code, was, thumb].filter(b => !!b).map(b => addBlob(db, b, "EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND private = 0)", from)),
       db.prepare(`INSERT INTO programs (id, owner, name, forked_from, is_fork, created, updated, thumb, code, forked_code, picture, settings)
-        SELECT ?1, ?2, iif(name LIKE 'Fork of "%', name, 'Fork of "' || substr(name, 1, 90) || '"'), id, 1, ?3, ?3, iif(?5 IS NULL, thumb, ?3), coalesce(${blobId("?6")}, code), coalesce(${blobId("?7")}, code), coalesce(${blobId("?5")}, picture), settings FROM programs WHERE id = ?4`)
+        SELECT ?1, ?2, iif(name LIKE 'Fork of "%', name, 'Fork of "' || substr(name, 1, 90) || '"'), id, 1, ?3, ?3, iif(?5 IS NULL, thumb, ?3), coalesce(${blobId("?6")}, code), coalesce(${blobId("?7")}, code), coalesce(${blobId("?5")}, picture), settings FROM programs WHERE id = ?4 AND private = 0`)
         .bind(id, person, now, from, thumb?.hash ?? null, code?.hash ?? null, was?.hash ?? null),
     ])).at(-1)!;
     if (!made.meta.changes) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
@@ -197,6 +237,19 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.patch("/:id", async (req, res) => {
+    if (typeof req.body?.private === "boolean") {
+      const { id } = req.params, me = await userId(req) ?? "", hide = req.body.private as boolean;
+      if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can do that." });
+      if (hide && !await paid(me)) return void res.status(403).json(upgrade);
+      const hidden = "?1 IN (SELECT id FROM programs WHERE private = 1)";
+      await db.batch([
+        db.prepare("UPDATE programs SET private = ? WHERE id = ? AND owner = ?").bind(+hide, id, me),
+        // these would keep showing its picture to everyone
+        ...["picture", "banner"].map(c => db.prepare(`UPDATE people SET ${c} = NULL WHERE ${c} = ?1 AND ${hidden}`).bind(id)),
+        db.prepare(`DELETE FROM team_programs WHERE program = ?1 AND ${hidden}`).bind(id),
+      ]);
+      return void res.json({});
+    }
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
     const { meta } = await db.prepare("UPDATE programs SET name = ? WHERE id = ? AND owner = ?").bind(name, req.params.id, await userId(req) ?? "").run();
@@ -226,10 +279,10 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (!note || note.length > 500) return void res.status(400).json({ error: "Say what you changed, in 500 letters or less." });
 
     const [from, base, code] = await Promise.all([
-      db.prepare("SELECT forked_from AS program FROM programs WHERE id = ? AND forked_from IS NOT NULL").bind(fork).first<{ program: string }>(),
+      db.prepare(`SELECT p.id AS program FROM programs p WHERE p.id = (SELECT forked_from FROM programs WHERE id = ?1) AND ${canSee("?2")}`).bind(fork, person!).first<{ program: string }>(),
       ...["forked_code", "code"].map(c => readCode(db, `SELECT ${c} FROM programs WHERE id = ?`, fork)),
     ] as const);
-    if (!from) return void res.status(400).json({ error: "The original was deleted." });
+    if (!from) return void res.status(400).json({ error: "The original isn't here anymore." });
     const map = (code?: { text: string }) => new Map<string, string>(Object.entries(JSON.parse(code?.text ?? "{}")));
     if (sameFiles(map(base), map(code))) return void res.status(400).json({ error: "You haven't changed anything yet." });
 
@@ -302,19 +355,6 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.status(201).json({});
   });
 
-  router.post("/:id/join", async (req, res) => {
-    const { id } = req.params, person = await userId(req) ?? "";
-    const [owns, joined] = await db.batch([
-      db.prepare("UPDATE programs SET owner = ?2 WHERE id = ?1 AND (id, ?2) IN (SELECT program, person FROM invites) AND (id, ?2) IN (SELECT program, person FROM developers)").bind(id, person),
-      db.prepare("INSERT INTO developers (program, person) SELECT program, person FROM invites WHERE program = ? AND person = ? ON CONFLICT DO NOTHING").bind(id, person),
-      db.prepare("DELETE FROM invites WHERE program = ? AND person = ?").bind(id, person),
-      // it comes off any team the new owner isn't on
-      db.prepare("DELETE FROM team_programs WHERE program = ?1 AND team NOT IN (SELECT team FROM team_members WHERE person = (SELECT owner FROM programs WHERE id = ?1))").bind(id),
-    ]);
-    if (!owns!.meta.changes && !joined!.meta.changes) return void res.status(403).json({ error: "That invite was canceled." });
-    res.json({});
-  });
-
   // an invite for someone who's already a developer is to be the owner, one at a time. Saying yes is the same as joining
   const offers = "DELETE FROM invites WHERE program = ?1 AND person IN (SELECT person FROM developers WHERE program = ?1)";
   router.put("/:id/owner", async (req, res) => {
@@ -331,20 +371,44 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({});
   });
 
-  const takeOff = async (program: string, person: string) => {
-    const done = await db.batch(["developers", "invites"].map(table =>
-      db.prepare(`DELETE FROM ${table} WHERE program = ?1 AND person = ?2 AND person <> (SELECT owner FROM programs WHERE id = ?1)`).bind(program, person)));
-    return done.some(d => d.meta.changes);
-  };
-  router.post("/:id/leave", async (req, res) => {
-    if (!await takeOff(req.params.id, await userId(req) ?? "")) return void res.status(403).json({ error: "You aren't a developer here." });
-    res.json({});
-  });
   router.delete("/:id/developers/:name", async (req, res) => {
     const { id, name } = req.params;
     const who = await db.prepare("SELECT o.id, p.owner FROM people o, programs p WHERE o.name = ? AND p.id = ?").bind(name, id).first<{ id: string; owner: string }>();
     if (!who || who.owner !== await userId(req)) return void res.status(403).json({ error: "Only the owner can do that." });
     if (!await takeOff(id, who.id)) return void res.status(404).json({ error: "They aren't a developer here." });
+    res.json({});
+  });
+
+  const keeps = (program: string) => db.prepare("SELECT 1 FROM people WHERE id = (SELECT owner FROM programs WHERE id = ?) AND paid > ?").bind(program, Date.now()).first();
+
+  // only for developers, since people take things out of their code for a reason
+  router.use("/:id/versions", async (req, res, next) => {
+    if (await canSave(req.params.id, await userId(req))) next();
+    else res.status(403).json({ error: "Only its developers can see old versions." });
+  });
+  const version = "SELECT v.id, v.created, v.checkpoint, o.name AS by, o.nick AS byNick FROM versions v LEFT JOIN people o ON o.id = v.person WHERE v.program = ?1";
+  router.get("/:id/versions", async (req, res) => {
+    const { results } = await db.prepare(`${version} ORDER BY v.checkpoint, v.id DESC`).bind(req.params.id).all();
+    res.json({ versions: results, most: await keeps(req.params.id) ? mostCheckpoints : 0 });
+  });
+  router.post("/:id/versions", async (req, res) => {
+    const { id } = req.params, has = "SELECT 1 FROM versions WHERE program = p.id AND checkpoint = 1";
+    if (!await keeps(id)) return void res.status(403).json({ error: "The owner has to upgrade to save checkpoints." });
+    const { meta } = await db.prepare(`INSERT INTO versions (program, code, person, created, checkpoint) SELECT p.id, p.code, ?2, ?3, 1 FROM programs p
+      WHERE p.id = ?1 AND NOT EXISTS (${has} AND code = p.code) AND (SELECT count(*) FROM (${has})) < ?4`).bind(id, (await userId(req))!, Date.now(), mostCheckpoints).run();
+    if (meta.changes) return void res.status(201).json({});
+    const same = await db.prepare(`SELECT 1 FROM programs p WHERE p.id = ? AND EXISTS (${has} AND code = p.code)`).bind(id).first();
+    res.status(409).json({ error: same ? "You already have a checkpoint of this." : `You have ${mostCheckpoints} checkpoints. Delete one first.` });
+  });
+  router.get("/:id/versions/:n", async (req, res) => {
+    const { id, n } = req.params;
+    const [found, code] = await Promise.all([db.prepare(version.replace(" FROM", ", ?3 IN (v.person, (SELECT owner FROM programs WHERE id = ?1)) AS canDelete FROM") + " AND v.id = ?2").bind(id, n, (await userId(req))!).first(), readCode(db, "SELECT code FROM versions WHERE program = ? AND id = ?", id, n)]);
+    if (!found || !code) return void res.status(404).json({ error: "That version isn't here anymore." });
+    res.json({ ...found, files: JSON.parse(code.text) });
+  });
+  router.delete("/:id/versions/:n", async (req, res) => {
+    const { meta } = await db.prepare("DELETE FROM versions WHERE program = ?1 AND id = ?2 AND ?3 IN (person, (SELECT owner FROM programs WHERE id = ?1))").bind(req.params.id, req.params.n, await userId(req) ?? "").run();
+    if (!meta.changes) return void res.status(403).json({ error: "Only the owner and whoever saved it can delete it." });
     res.json({});
   });
 
@@ -355,10 +419,10 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const suggestion = Number(req.body?.suggestion) || null, seen = Number(req.body?.seen) || 0;
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
-    const newest = () => db.prepare("SELECT p.updated FROM programs p JOIN developers d ON d.program = p.id WHERE p.id = ? AND d.person = ?").bind(id, person).first<{ updated: number }>();
+    const newest = () => db.prepare("SELECT p.updated, p.owner FROM programs p JOIN developers d ON d.program = p.id WHERE p.id = ? AND d.person = ?").bind(id, person).first<{ updated: number; owner: string }>();
     const clash = (updated: number) => void res.status(409).json({ error: "This was saved somewhere else since you opened it.", updated });
 
-    const [program, forked, soon] = await Promise.all([newest(), readCode(db, "SELECT forked_code FROM programs WHERE id = ?", id), tooSoon(lastSaved, person)]);
+    const [program, forked, soon, keep] = await Promise.all([newest(), readCode(db, "SELECT forked_code FROM programs WHERE id = ?", id), tooSoon(lastSaved, person), keeps(id)]);
     if (!program) return void res.status(403).json({ error: "You can't save to this program." });
     if (program.updated !== base) return clash(program.updated);
     const { files, error } = read(req.body?.files);
@@ -366,27 +430,31 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (suggestion && !await db.prepare("SELECT 1 FROM suggestions WHERE id = ? AND program = ? AND updated = ? AND closed IS NULL").bind(suggestion, id, seen).first())
       return void res.status(409).json({ error: "This suggestion changed or got closed. Reload to see it." });
 
-    const code = codeBlob(files!, forked?.root), thumb = thumbFrom(req.body);
+    // old versions only store what's different too
+    const start = keep ? await readCode(db, "SELECT code FROM programs WHERE id = ?", id) : forked;
+    const code = codeBlob(files!, start?.root), thumb = thumbFrom(req.body);
     // nothing to save, so nobody else with it open gets told there's a newer one
     if (!suggestion && !thumb && await db.prepare(`SELECT 1 FROM programs WHERE id = ?1 AND code = ${blobId("?2")}`).bind(id, code.hash).first()) return void res.json({ updated: base });
     if (soon) return void res.status(429).json(slowDown);
 
     await upload(db, code, thumb);
     // checked again in here, in case two people save at once
-    const now = Math.max(Date.now(), base + 1);
+    const at = Math.max(Date.now(), base + 1);
     const unchanged = `EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND updated = ?2)
       AND (?5 IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id = ?5 AND program = ?1 AND updated = ?6 AND closed IS NULL))`;
-    const all = [id, base, now, person, suggestion, seen];
+    const all = [id, base, at, person, suggestion, seen];
     const done = await db.batch([
       ...[code, thumb].filter(b => !!b).map(b => addBlob(db, b, unchanged, ...all)),
+      // the trigger gets rid of the one before it
+      ...keep ? [db.prepare(`INSERT INTO versions (program, code, person, created, checkpoint) SELECT id, code, (SELECT person FROM developers WHERE program = ?1 AND updated = ?2 LIMIT 1), ?2, 0 FROM programs WHERE id = ?1 AND code <> ${blobId("?7")} AND ${unchanged}`).bind(...all, code.hash)] : [],
       db.prepare(`UPDATE developers SET updated = ?3 WHERE program = ?1 AND person = ?4 AND ${unchanged}`).bind(...all),
       // the fork's next suggestion starts from here
       db.prepare(`UPDATE programs SET forked_code = (SELECT code FROM suggestions WHERE id = ?5) WHERE id = (SELECT fork FROM suggestions WHERE id = ?5) AND ${unchanged}`).bind(...all),
       db.prepare(`UPDATE programs SET updated = ?3, thumb = iif(?7 IS NULL, thumb, ?3), picture = coalesce(${blobId("?7")}, picture), code = ${blobId("?8")} WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb?.hash ?? null, code.hash),
-      db.prepare("UPDATE suggestions SET closed = ?1, accepted = 1, code = NULL WHERE id = ?2 AND changes() = 1").bind(now, suggestion), // only if the line above worked
+      db.prepare("UPDATE suggestions SET closed = ?1, accepted = 1, code = NULL WHERE id = ?2 AND changes() = 1").bind(at, suggestion), // only if the line above worked
     ]);
     if (!done.at(-2)!.meta.changes) return clash((await newest())?.updated ?? 0);
-    res.json({ updated: now });
+    res.json({ updated: at });
   });
 
   return router;

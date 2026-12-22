@@ -1,0 +1,32 @@
+// The dev page: things even moderators don't get to see
+import type { D1Database } from "@cloudflare/workers-types";
+import { Router, type Request } from "express";
+
+export function dev(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
+  const router = Router();
+
+  // for everyone else it looks like it doesn't exist
+  router.use("/dev", async (req, res, next) => {
+    if (await db.prepare("SELECT 1 FROM devs WHERE person = ?").bind(await userId(req) ?? "").first()) return next();
+    res.status(404).json({ error: "Nothing here." });
+  });
+
+  router.get("/dev/promos", async (_req, res) => {
+    res.json((await db.prepare("SELECT code, created, (SELECT count(*) FROM people WHERE promo = code) AS used FROM promos ORDER BY created DESC").all()).results);
+  });
+
+  router.post("/dev/promos", async (req, res) => {
+    const code = req.body?.code;
+    if (typeof code !== "string" || !/^\S{20,200}$/.test(code)) return void res.status(400).json({ error: "Codes are 20 to 200 letters, numbers and symbols, without spaces." }); // too long to guess
+    await db.prepare("INSERT OR IGNORE INTO promos VALUES (?, ?)").bind(code, Date.now()).run();
+    res.json({});
+  });
+
+  // the code isn't in the address, so it doesn't end up in logs
+  router.delete("/dev/promos", async (req, res) => {
+    await db.prepare("DELETE FROM promos WHERE code = ?").bind(String(req.body?.code)).run();
+    res.json({});
+  });
+
+  return router;
+}

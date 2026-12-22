@@ -1,6 +1,7 @@
 // The header, sidebar and small helpers every page shares. Icons are from tabler/tabler-icons (MIT)
 
 import { isMenuOpen, withMenu } from "./menu.ts";
+import { splitEmoji } from "../effects.ts";
 import { api, call } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { profileOf } from "./people/bond.ts";
@@ -58,6 +59,7 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="settings" viewBox="0 0 24 24"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></symbol>
   <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></symbol>
   <symbol id="star" viewBox="0 0 24 24"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></symbol>
   <symbol id="logout" viewBox="0 0 24 24"><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/></symbol>
 </svg>`);
 
@@ -75,9 +77,10 @@ export const avatar = (name: string, img?: string, who = "") => {
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
-export const personLink = (name: string, nick?: string, kind = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${esc(nick || name)}</a>${kind ? "" : handle(name, nick)}`;
+export const nickname = (text: string, effect?: string) => effect ? `<span class="nick nick-${effect}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
+export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; img?: string; unread?: number; moderator?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null }[] };
+export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; billing?: number; img?: string; unread?: number; moderator?: number; dev?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
@@ -98,6 +101,7 @@ const header = (user?: Me) => `<header class="header">
         <a class="btn" href="/settings"><span>${icon("settings")}Settings</span></a>
         <a class="btn" href="/upgrade"><span>${icon("star")}Upgrade</span></a>
         ${user.moderator ? `<a class="btn" href="/reports"><span>${icon("shield")}Reports${user.reports ? ` (${user.reports})` : ""}</span></a>` : ""}
+        ${user.dev ? `<a class="btn" href="/dev"><span>${icon("terminal-2")}Dev</span></a>` : ""}
         <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>`)}` :
     `<a class="btn" href="/account"><span>Sign in</span></a>
     <a class="btn btn-main" href="/account/sign-up"><span>Sign up</span></a>`}
@@ -198,6 +202,7 @@ const draw = (me: Me) => {
   const user = me.name ? me : undefined, programs = user && (user.programs ?? []);
   $("header").innerHTML = header(user);
   if (typed) $("q").value = typed;
+  document.body.classList.toggle("is-upgraded", !!me.paid);
   side.innerHTML = sidebar(programs, me.name);
   if ($("notes")) $("notes-menu").ontoggle = async (e: ToggleEvent) => {
     if (e.newState !== "open") return;

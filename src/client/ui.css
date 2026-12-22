@@ -395,7 +395,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
   #header:empty { height: 55px; } /* so the page doesn't jump once it's there */
   #header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
   html { scroll-padding-top: 64px; }
-  .sidebar:not(:modal) { top: 55px; max-height: calc(100vh - 55px); } /* under the header */
+  .sidebar:not(:modal) { top: 55px; height: calc(100vh - 55px); } /* under the header */
 }
 
 .header > div { display: flex; align-items: center; gap: 8px; }
@@ -433,7 +433,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 }
 
 .sidebar[open] + main { border-left: 1px solid var(--press); }
-.sidebar > div { padding: 12px; }
+.sidebar > div { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding: 12px 12px 0; }
 .sidebar .btn:not(.btn-icon, .btn-main) { grid-template-columns: minmax(0, 1fr); justify-items: start; width: 100%; padding: 0 8px; }
 .sidebar .btn > span { max-width: 100%; }
 .sidebar hr { margin: 12px 0; border: 0; border-top: 1px solid var(--press); }
@@ -445,7 +445,12 @@ main > .search.phone { width: 100%; margin-bottom: 8px; }
 .side-row { display: flex; align-items: center; justify-content: space-between; }
 .side-row .btn:not(.btn-icon) { width: auto; }
 
-.side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 16px; font-size: 13px; }
+/* stays at the bottom, and your programs scroll behind it */
+.side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: auto -12px 0; padding: 12px; border-top: 1px solid var(--press); background: var(--bg); font-size: 13px; }
+@media (min-height: 480px) {
+  .side-legal { position: sticky; bottom: 0; }
+  .sidebar { scroll-padding-bottom: 104px; } /* so Tab never lands behind it */
+}
 .side-legal a { color: inherit; }
 
 .cut { overflow: hidden; text-overflow: ellipsis; }
@@ -467,7 +472,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
     @starting-style { translate: -100%; }
   }
   .sidebar::backdrop { background: rgb(0 0 0 / .6); }
-  .sidebar .side-close { display: inline-grid; }
+  .sidebar .side-close { display: inline-grid; align-self: start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -893,7 +898,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .settings-group.is-danger { border-color: var(--danger-fill); }
 .settings-group.is-danger > h2 { border-color: var(--danger-fill); color: var(--danger); }
 .setting { padding: 14px 16px; }
-.setting + .setting, #ways > .setting, #ways + .setting { border-top: 1px solid var(--press); }
+.setting + .setting, :is(#ways, #promos) > .setting, #ways + .setting { border-top: 1px solid var(--press); }
 .setting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .setting-top > div { min-width: 0; }
 .setting h3 { margin: 0; font-size: 15px; }
@@ -1037,7 +1042,31 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .with-parts { display: block; }
 }
 
+/* nickname effects. The words stay readable on light, dark and banners */
+.nick { font-weight: 600; }
+.nick i { font-style: normal; text-shadow: none; -webkit-text-fill-color: currentColor; }
+.nick:not(.nick-neon) { background: linear-gradient(90deg, var(--look)) text; -webkit-text-fill-color: transparent; }
+.nick-rainbow { --look: light-dark(#c2201f, #ffb0b0), light-dark(#a34a00, #ffc78a), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #8aefb4), light-dark(#1759b8, #a3d2ff), light-dark(#8a2bb8, #e0bcff); }
+.nick-fire { --look: light-dark(#b3202c, #ffb0a3), light-dark(#b83a0a, #ffc27a), light-dark(#8f5600, #ffe066); }
+.nick-ocean { --look: light-dark(#1759b8, #a8ccff), light-dark(#00707a, #7deaea); }
+.nick-candy { --look: light-dark(#b8186f, #ffb3da), light-dark(#7a35c9, #d6b8ff); }
+.nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); }
+.nick-neon { color: light-dark(#8a1fb8, #f0c2ff); text-shadow: 0 0 6px light-dark(#e08aff, #c026ff), 0 0 12px light-dark(#e08aff, #c026ff); }
+.nick-shimmer { --look: var(--text) 40%, light-dark(#767676, #c8c8c8) 50%, var(--text) 60%; }
+.nick.nick-shimmer { background-size: 300% 100%; background-position: 100% 0; animation: shimmer 1.5s .5s 2; }
+:hover > .nick-shimmer { animation-name: shimmer-again; }
+@keyframes shimmer { to { background-position: 0 0; } }
+@keyframes shimmer-again { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .nick.nick-shimmer { animation: none; } }
+@media print { .nick { text-shadow: none; } }
+
+.effect-picks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+
+/* private programs */
+.is-private svg { width: 1em; height: 1em; margin-right: 4px; vertical-align: -.125em; }
+
 /* Upgrade and Tip */
+.is-upgraded :is(#you-menu, .side-legal, .pay) a[href="/upgrade"] { display: none; }
 .pay-page { display: grid; align-content: safe center; padding-block: 104px; }
 .pay { position: relative; display: grid; gap: 16px; width: min(480px, 100%); margin-inline: auto; text-align: center; }
 .pay > * { min-width: 0; margin: 0; }
@@ -1053,8 +1082,12 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .pay-picks b { font-size: 24px; }
 .pay-picks input { position: absolute; opacity: 0; }
 .pay-save { position: absolute; top: 0; left: 50%; padding: 0 10px; border-radius: 11px; background: var(--main); color: var(--main-text); font-size: 13px; line-height: 22px; font-weight: 600; white-space: nowrap; transform: translate(-50%, -50%); }
-.pay-custom { --tall: 44px; grid-auto-flow: column; align-items: center; justify-content: center; }
+:is(.pay-custom, .promo) { --tall: 44px; }
+.pay-custom { grid-auto-flow: column; align-items: center; justify-content: center; }
 .pay-custom input { width: 120px; }
+.promo { display: flex; gap: 8px; }
+#add p { margin: 8px 0 0; }
+.promo-code { overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
 .pay:not(:has([value="custom"]:checked)) .pay-custom { display: none; }
 
 .compare { width: 100%; margin-top: 16px; border: 1px solid var(--press); border-radius: 8px; border-spacing: 0; overflow: hidden; }
