@@ -1,0 +1,14 @@
+body {
+  background: midnightblue;
+  color: white;
+  font-family: sans-serif;
+  text-align: center;
+}
+
+button {
+  background: gold;
+  border: none;
+  border-radius: 8px;
+  padding: 16px 24px;
+  font-size: 20px;
+}

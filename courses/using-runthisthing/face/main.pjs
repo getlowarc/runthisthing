@@ -1,0 +1,14 @@
+background(20, 50, 75);
+noStroke();
+
+// the head
+fill(255, 200, 0);
+ellipse(200, 200, 220, 220);
+
+// the eyes
+fill(0, 0, 0);
+elipse(160, 170, 25, 40);
+ellipse(240, 170, 25, 40);
+
+// the mouth
+ellipse(200, 250, 80, 30);

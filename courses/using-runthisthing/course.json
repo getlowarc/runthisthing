@@ -1,0 +1,42 @@
+{
+  "name": "Using RunThisThing",
+  "order": 1,
+  "version": "1.0",
+  "updated": "2026-12-23",
+  "units": [
+    {
+      "name": "Your First Program",
+      "lessons": [
+        { "id": "run", "name": "Run a Program" },
+        { "id": "change", "name": "Change the Code" },
+        { "id": "broken", "name": "When Something Breaks" }
+      ]
+    },
+    {
+      "name": "Making Your Own",
+      "lessons": [
+        { "id": "types", "name": "Pick a Type" },
+        { "id": "files", "name": "Files" },
+        { "id": "saving", "name": "Saving and Settings" },
+        { "id": "docs", "name": "Docs" }
+      ]
+    },
+    {
+      "name": "Sharing",
+      "lessons": [
+        { "id": "share", "name": "Share and Post" },
+        { "id": "finding", "name": "Finding Programs and People" },
+        { "id": "comments", "name": "Comments and Good Feedback" },
+        { "id": "reporting", "name": "Reporting and Blocking" }
+      ]
+    },
+    {
+      "name": "Building Together",
+      "lessons": [
+        { "id": "forks", "name": "Forks" },
+        { "id": "suggesting", "name": "Suggesting Changes" },
+        { "id": "together", "name": "Developers and Teams" }
+      ]
+    }
+  ]
+}

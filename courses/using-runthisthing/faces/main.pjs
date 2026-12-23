@@ -1,0 +1,7 @@
+import "face.pjs";
+
+background(20, 50, 75);
+
+face(100, 100);
+face(300, 100);
+face(100, 300);

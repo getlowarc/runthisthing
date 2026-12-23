@@ -85,7 +85,9 @@ function numberTool(view: EditorView) {
   return {
     dom, mount: tell, update: () => { if (view.state.field(spot)?.kind === "number") tell(); },
     getCoords(pos: number) {
-      const a = view.coordsAtPos(pos, 1)!, b = view.coordsAtPos(view.state.field(spot)!.to, -1) ?? a, left = (a.left + b.right - dom.offsetWidth) / 2;
+      const a = view.coordsAtPos(pos, 1);
+      if (!a) return null!; // the editor is hidden. CodeMirror is fine with null, its types just don't say so
+      const b = view.coordsAtPos(view.state.field(spot)!.to, -1) ?? a, left = (a.left + b.right - dom.offsetWidth) / 2;
       return { left, right: left, top: a.top - 2, bottom: a.bottom + 2 };
     },
   };
@@ -96,6 +98,7 @@ function colorTool(view: EditorView) {
   dom.className = "color-tool";
   dom.innerHTML = `<button type="button" aria-label="Pick a color"></button><div hidden></div>`;
   const button = dom.querySelector("button")!, box = dom.querySelector("div")!, root = createRoot(box);
+  const offset = { x: 0, y: 4 };
   let at = view.state.field(spot)!, long = false;
 
   // what the picker wants, and the same thing for CSS
@@ -137,7 +140,7 @@ function colorTool(view: EditorView) {
   };
 
   return {
-    dom, mount: paint,
+    dom, mount: paint, offset,
     update({ transactions }: { transactions: readonly Transaction[] }) {
       const now = view.state.field(spot);
       if (!now || now.kind === "number" || !transactions.length) return;
@@ -149,12 +152,14 @@ function colorTool(view: EditorView) {
     },
     destroy: () => setTimeout(() => root.unmount()),
     getCoords(pos: number) {
-      const row = view.moveToLineBoundary(EditorSelection.cursor(pos), true).head, end = view.coordsAtPos(row, -1), here = view.coordsAtPos(pos, 1)!;
+      const row = view.moveToLineBoundary(EditorSelection.cursor(pos), true).head, end = view.coordsAtPos(row, -1), here = view.coordsAtPos(pos, 1);
+      if (!here) return null!;
       const beside = !!end && end.right + 60 < view.scrollDOM.getBoundingClientRect().right;
       dom.classList.toggle("is-beside", beside);
-      if (!beside) return { ...here, top: here.top - 4, bottom: here.bottom + 4 };
+      offset.y = beside ? -17 : 4; // half its height back up, so it goes next to the line and not under it
+      if (!beside) return here;
       const middle = (end.top + end.bottom) / 2;
-      return { left: end.right + 16, right: end.right + 16, top: middle + 17, bottom: middle - 17 }; // upside down, so it goes next to the line and not under it
+      return { left: end.right + 16, right: end.right + 16, top: middle, bottom: middle };
     },
   };
 }
