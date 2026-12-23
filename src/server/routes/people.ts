@@ -3,6 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
+import { canTurnOff } from "../../noteKinds.ts";
 import { effectOf, report, things } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { by, canSee, card, img, likeFrom, type } from "./programs.ts";
@@ -36,7 +37,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.json({ signedIn: false });
-    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, colors, quiet, paid > ?2 AS paid, iif(paid > ?2 AND paid < 8640000000000000 AND subscription IS NULL, paid, NULL) AS until, customer IS NOT NULL AS billing, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM devs WHERE person = people.id) AS dev, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator, (SELECT twoFactorEnabled FROM "user" WHERE id = people.id) = 1 AS twoStep,
+    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, colors, notes_off AS notesOff, paid > ?2 AS paid, iif(paid > ?2 AND paid < 8640000000000000 AND subscription IS NULL, paid, NULL) AS until, customer IS NOT NULL AS billing, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM devs WHERE person = people.id) AS dev, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator, (SELECT twoFactorEnabled FROM "user" WHERE id = people.id) = 1 AS twoStep,
       iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
         + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?1`).bind(id, Date.now()).first(),
       db.prepare(`SELECT p.id, p.name, p.private, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
@@ -55,11 +56,11 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     res.json({});
   });
 
-  router.put("/me/quiet", async (req, res) => {
-    const id = await userId(req), { quiet } = req.body ?? {};
+  router.put("/me/notes", async (req, res) => {
+    const id = await userId(req), { off } = req.body ?? {};
     if (!id) return void res.status(401).json({ error: "Sign in first." });
-    if (typeof quiet !== "boolean") return void res.status(400).json({ error: "That request doesn't look right." });
-    await db.prepare("UPDATE people SET quiet = ? WHERE id = ?").bind(+quiet, id).run();
+    if (!Array.isArray(off) || new Set(off).size < off.length || off.some(kind => !canTurnOff.includes(kind))) return void res.status(400).json({ error: "That request doesn't look right." });
+    await db.prepare("UPDATE people SET notes_off = ? WHERE id = ?").bind(JSON.stringify(off), id).run();
     res.json({});
   });
 

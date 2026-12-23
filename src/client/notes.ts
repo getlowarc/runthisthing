@@ -1,5 +1,6 @@
 // Notifications, in the bell's list and as they come in
 import { lessonAt } from "../address.ts";
+import { canTurnOff } from "../noteKinds.ts";
 import { call } from "./account/account.ts";
 import { isMenuOpen } from "./menu.ts";
 import { $, ago, esc, setUnread, type Me } from "./page.ts";
@@ -16,6 +17,7 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
   const kinds: Record<string, () => [string, string]> = {
     follow: () => [`${who} followed you`, profileOf(n.name!)],
     fork: () => [`${who} forked ${on()}`, program],
+    suggest: () => [`${who} suggested changes to ${on()}`, `${program}/suggestions/${n.comment}`],
     invite: () => [`${who} invited you to ${on("/")}`, "/"], // you say yes on News
     owner: () => [`${who} wants you to be the owner of ${on(program + "/developers")}`, program + "/developers"],
     team: () => [`${who} invited you to the team ${link(n.team ?? "", team)}`, team],
@@ -52,11 +54,12 @@ const next = () => {
 };
 
 // ponytail: loads the whole list each minute. Needs its own small request once lots of people are on
+const popsOff = (me: Me) => { const off: string[] = JSON.parse(me.notesOff ?? "[]"); return (kind: string) => off.includes(kind) || off.includes("pop-" + kind); };
 async function check(me?: Me) {
-  if (!me?.name || me.quiet || document.hidden || isMenuOpen() || performance.now() - asked < 15000) return;
+  if (!me?.name || canTurnOff.filter(k => k.startsWith("pop-")).every(k => popsOff(me)(k.slice(4))) || document.hidden || isMenuOpen() || performance.now() - asked < 15000) return;
   asked = performance.now();
   const { data, error } = await call("/notifications");
-  if (error || me.quiet || isMenuOpen()) return;
+  if (error || isMenuOpen()) return;
   const list: Note[] = data, unread = list.filter(n => n.new);
   setUnread(unread.length < 50 ? unread.length : Math.max(50, me.unread ?? 0)); // it only lists 50
   // tabs share this, so you're only told once. After a while away the bell's number is enough
@@ -65,7 +68,8 @@ async function check(me?: Me) {
   last = Math.max(from, ...list.map(n => n.at));
   localStorage.setItem("told", `${last} ${Date.now()}`);
   if (first) return;
-  const came = unread.filter(n => n.at > from).reverse(), more = came.length - most;
+  const off = popsOff(me);
+  const came = unread.filter(n => n.at > from && !off(n.kind)).reverse(), more = came.length - most;
   waiting.push(...came.slice(0, most).map(n => () => void tell(noteToast(n), "note")));
   if (more > 0) waiting.push(() => void tell(`${more} more notification${more > 1 ? "s" : ""}`, "note", { word: "See All", go: () => $("notes")?.click() }));
   if (!timer) next();
