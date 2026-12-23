@@ -10,3 +10,6 @@ export const privateId = (name: string) => /^private-runthisthing-([0-9a-f]+)$/.
 
 // usernames have to work at the start of a web address
 export const nameRule = /^(?!xn--|www$)[A-Za-z0-9][A-Za-z0-9_-]{0,28}[A-Za-z0-9]$/i;
+
+/** Where a lesson is, from what its comments call it */
+export const lessonAt = (lesson: string) => "/course/" + lesson.replace(".", "/");

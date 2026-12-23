@@ -81,6 +81,8 @@ app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests tha
 app.use(express.json());
 app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
+let lessons: Promise<string[]> | undefined; // vite.config.ts makes the list
+app.use("/api/lessons", comments(env.DB, userId, "lesson", () => lessons ??= env.ASSETS.fetch(new URL("/lessons.json", env.SITE)).then(r => r.json() as Promise<string[]>).catch(error => { lessons = undefined; throw error; })));
 app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });

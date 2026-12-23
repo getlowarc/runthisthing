@@ -36,7 +36,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         coalesce(c.text, w.text, iif(o.nick = '', o.bio, trim(o.nick || char(10) || o.bio, char(10))), t.bio, s.note) AS text, coalesce(p.name, o.name, t.name) AS name,
         ${maker("name")} AS by, ${maker("nick")} AS byNick, o.nick,
         EXISTS (SELECT 1 FROM evidence WHERE kind = r.kind AND target = r.target) AS saved, (SELECT count(*) FROM notes WHERE kind = r.kind AND target = r.target) AS notes, ${voters("iif(r.kind = 'person', 'account', r.kind)", "r.target")} AS votes, s.program AS suggestedTo,
-        c.program AS onProgram, c.post AS onPost, c.deleted, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL AND t.id IS NULL AND s.id IS NULL) AS gone
+        c.program AS onProgram, c.post AS onPost, c.lesson AS onLesson, c.deleted, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL AND t.id IS NULL AND s.id IS NULL) AS gone
       FROM reports r
         LEFT JOIN comments c ON r.kind = 'comment' AND c.id = CAST(r.target AS INTEGER)
         LEFT JOIN posts w ON r.kind = 'post' AND w.id = CAST(r.target AS INTEGER)

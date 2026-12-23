@@ -30,5 +30,8 @@ export const getProgress = async () => {
   };
 };
 
+/** The name of the lesson a comment is on */
+export const lessonName = (at: string) => { const [id, part] = at.split("."); return courses.find(c => c.id === id)?.lessons.find(l => l.id === part)?.name ?? "A lesson"; };
+
 export const picture = (course: Course, file = course.picture) => file && pictures[course.folder + file];
 export const textOf = async (course: Course, lesson: Lesson) => await texts[`${course.folder}${lesson.id}.md`]?.() ?? "";

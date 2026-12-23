@@ -873,6 +873,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .lesson-go > .btn-main { margin-left: auto; }
 #finish + .btn-main { margin-left: 0; }
 section:has(> .lessons) { margin-top: 24px; }
+.lesson-talk { max-width: 760px; margin-top: 32px; }
+.lesson-talk .quiet { font-weight: 400; }
 .quiz { max-width: 760px; margin-top: 16px; }
 .questions { display: grid; gap: 28px; margin: 16px 0 20px; padding: 0; list-style: none; counter-reset: question; }
 .questions > li { min-width: 0; counter-increment: question; }
@@ -907,7 +909,7 @@ section:has(> .lessons) { margin-top: 24px; }
   .profile-who { gap: 12px; }
   .profile-who .avatar { --size: 64px; }
 
-  /* the box gets the whole width, with Recent and Top under it */
+  /* the box gets the whole width, with the sorts under it */
   .comment-box { display: flex; flex-direction: column; }
   .comment-box .box-row { display: contents; }
   .comment-box .box-input { flex: none; }

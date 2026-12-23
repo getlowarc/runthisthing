@@ -3,7 +3,7 @@ import { api, call } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { courses, getProgress, kindOf, picture, textOf } from "./courses.ts";
 import { renderLesson } from "./docs.ts";
-import { $, esc, getMe, icon, show } from "./page.ts";
+import { $, esc, getMe, icon, show, type Me } from "./page.ts";
 import { bestText, showQuiz } from "./quiz.ts";
 import { tell } from "./tell.ts";
 import { here } from "./visit.ts";
@@ -30,8 +30,10 @@ export default async (swap: Swap) => {
     ${lesson.video ? `<div class="video"><div class="cover">${img ? `<img src="${img}" alt="">` : ""}<button class="btn btn-main" id="play" aria-label="Play">${icon("player-play")}</button></div></div>` : ""}
     ${text ? `<article class="doc">${renderLesson(text, course.id, file => picture(course, file))}</article>` : ""}
     ${asks ? `<div class="quiz" id="quiz"></div>` : ""}
-    <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}${asks ? "" : `<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>`}${go(course.lessons[at + 1], "Next", "btn-main")}</nav>`;
+    <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}${asks ? "" : `<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>`}${go(course.lessons[at + 1], "Next", "btn-main")}</nav>
+    ${asks ? "" : `<section class="lesson-talk"><h2>Discussion<span class="quiet" id="count"></span></h2><div id="talk"></div></section>`}`;
   if (asked) return void (tell(asked.error) || showQuiz($("quiz"), course, lesson, asked.data));
+  void talk(`/lessons/${id}.${part}/comments`, me);
   const finish = $("finish"), setFinished = (on: boolean) => finish.ariaPressed = String(on);
   setFinished(done.has(lesson.id));
   let waiting = false;
@@ -54,3 +56,14 @@ export default async (swap: Swap) => {
     video.focus();
   };
 };
+
+// it shows up after the lesson, so the lesson doesn't wait for it
+async function talk(saveTo: string, me: Me) {
+  const { loadComments, openDiscussion } = await here(import("./comments/Discussion.tsx"));
+  const { comments, error } = await here(loadComments(saveTo));
+  if (tell(error)) return;
+  openDiscussion($("talk"), {
+    user: me.name, nick: me.nick, img: me.img, owner: "", developers: [], canPin: !!(me.moderator && me.twoStep), start: comments, saveTo,
+    onCount: n => { $("count").textContent = n ? " " + n : ""; },
+  });
+}

@@ -162,7 +162,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.get("/people/:name/comments", async (req, res) => {
     const page = Math.max(0, Math.min(1e6, Math.trunc(Number(req.query.page)) || 0));
     const { results } = await db.prepare(`
-      SELECT c.id, c.text, c.created, c.edited, c.parent IS NOT NULL AS reply, c.program, p.name AS programName, a.name AS postBy, a.nick AS postNick,
+      SELECT c.id, c.text, c.created, c.edited, c.parent IS NOT NULL AS reply, c.program, c.lesson, p.name AS programName, a.name AS postBy, a.nick AS postNick,
         1 + (SELECT coalesce(sum(vote), 0) FROM comment_votes WHERE comment = c.id) AS score
       FROM comments c LEFT JOIN programs p ON p.id = c.program LEFT JOIN posts w ON w.id = c.post LEFT JOIN people a ON a.id = w.author
       WHERE c.author = (SELECT id FROM people WHERE name = ?1) AND c.deleted = 0 AND (c.program IS NULL OR c.program IN (SELECT id FROM programs WHERE private = 0))

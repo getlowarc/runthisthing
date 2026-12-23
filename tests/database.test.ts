@@ -21,6 +21,29 @@ function open() {
 }
 const count = (db: DatabaseSync, from: string) => db.prepare(`SELECT count(*) AS n FROM ${from}`).get()!.n;
 
+test("remaking comments keeps everything in them", () => {
+  const db = new DatabaseSync(":memory:"), run = (from: string, to: string) => { for (const file of readdirSync(folder).sort()) if (file >= from && file < to) db.exec(readFileSync(new URL(file, folder), "utf8")); };
+  run("0", "0035");
+  db.exec(`
+    INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy');
+    INSERT INTO programs (id, owner, name) VALUES ('p', 'a', 'Space Dodge');
+    INSERT INTO comments (id, program, parent, author, text, pinned) VALUES (1, 'p', NULL, 'b', 'nice', 1), (2, 'p', 1, 'a', 'thanks', 0), (9, 'p', NULL, 'a', 'gone', 0);
+    DELETE FROM comments WHERE id = 9;
+    INSERT INTO comment_votes VALUES (1, 'a', 1);
+    INSERT INTO muted_threads VALUES ('b', 1);
+  `);
+  const all = () => ["SELECT id, program, post, parent, author, text, created, edited, pinned, locked, deleted FROM comments", "SELECT * FROM comment_votes", "SELECT * FROM muted_threads"].map(sql => db.prepare(sql).all());
+  const before = all();
+  run("0035", "0036");
+  assert.deepEqual(all(), before);
+  assert.deepEqual([db.prepare("PRAGMA foreign_key_check").all(), db.prepare("SELECT name FROM sqlite_schema WHERE sql LIKE '%\\_new%' ESCAPE '\\'").all()], [[], []]);
+  assert.equal(db.prepare("INSERT INTO comments (lesson, text) VALUES ('x.y', 'hi') RETURNING id").get()!.id, 10);
+  db.exec("DELETE FROM comments WHERE id = 1");
+  assert.deepEqual([count(db, "comments"), count(db, "comment_votes"), count(db, "muted_threads")], [1, 0, 0]);
+  assert.throws(() => db.exec("INSERT INTO comments (text) VALUES ('nowhere')"));
+  assert.throws(() => db.exec("INSERT INTO comments (program, lesson, text) VALUES ('p', 'x.y', 'both')"));
+});
+
 test("the owner is a developer", () => {
   assert.equal(count(open(), "developers WHERE program = 'p' AND person = 'a'"), 1);
 });

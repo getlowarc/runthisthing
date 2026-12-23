@@ -42,7 +42,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 - **Top of a page:** title on the left. Sorts and the main button on the right, with the main button last.
 - **Under a header:** tabs on the left, that tab's button on the right.
 - **Profiles and teams:** picture and name on the left. Main button, then [...], on the right.
-- **Popups:** title at the top. Cancel, then the main button, at the bottom right.
+- **Popups:** title at the top. Cancel, then the main button, at the bottom right. Clicking outside closes the one on top, same as Escape.
 - **Popups where you pick programs or people:** title and X at the top, then the search box with the main button beside it, then the list.
 - **Messages:** bottom right corner of the screen. Never inside a page or a popup.
 
