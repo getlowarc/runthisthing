@@ -1,12 +1,13 @@
 // Every message on the site. They show in the bottom right corner, one at a time
-import { check, circleX, info, warning, x } from "./icons.ts";
+import { bell, check, circleX, info, warning, x } from "./icons.ts";
 import { onLeave } from "./visit.ts";
 
 // how many seconds each kind stays. 0 is until you close it or go to another page
-const kinds = { good: [check, 5], info: [info, 10], caution: [warning, 0], bad: [circleX, 0] } as const;
+const kinds = { good: [check, 5], info: [info, 10], caution: [warning, 0], bad: [circleX, 0], note: [bell, 8] } as const;
 type More = { seconds?: number; word?: string; go?: () => void };
 
-/** Gives back true if there was something to say. Nothing to say takes down the last one of that kind. word and go add a button */
+/** Gives back true if there was something to say. Nothing to say takes down the last one of that kind. word and go add a button.
+ *  A note's words are html, see notes.ts */
 export function tell(words = "", kind: keyof typeof kinds = "bad", { seconds = kinds[kind][1], word = "", go }: More = {}) {
   document.querySelector(words ? ".toast" : ".toast-" + kind)?.remove();
   if (!words) return false;
@@ -15,12 +16,16 @@ export function tell(words = "", kind: keyof typeof kinds = "bad", { seconds = k
   box.popover = "manual"; // shows above everything
   box.role = kind === "bad" || kind === "caution" ? "alert" : "status";
   box.innerHTML = `${kinds[kind][0]}<div><span></span>${word && ` <button type="button" class="link">${word}</button>`}</div><button type="button" class="btn btn-icon" aria-label="Close">${x}</button>`;
-  box.querySelector("span")!.textContent = words;
+  box.querySelector("span")![kind === "note" ? "innerHTML" : "textContent"] = words;
+  if (kind === "note") box.onclick = e => { if ((e.target as Element).closest("a")) close(); };
   box.querySelector<HTMLElement>(".btn")!.onclick = close;
   if (go) box.querySelector<HTMLElement>(".link")!.onclick = () => { close(); go(); };
   ([...document.querySelectorAll("dialog:modal")].at(-1) ?? document.body).append(box); // you can't click anything outside an open dialog
   box.showPopover();
-  const wait = () => void setTimeout(() => box.matches(":hover, :focus-within") ? wait() : close(), seconds * 1000);
+  let pointing = false; // only if you moved onto it, not if your mouse was already there
+  box.onpointermove = () => pointing = true;
+  box.onpointerleave = () => pointing = false;
+  const wait = () => void setTimeout(() => pointing || box.matches(":focus-within") ? wait() : close(), seconds * 1000);
   if (seconds) wait();
   else onLeave(close);
   return true;
