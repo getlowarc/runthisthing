@@ -58,3 +58,4 @@ export { default as photo } from "@tabler/icons/outline/photo.svg?raw";
 export { default as warning } from "@tabler/icons/outline/alert-triangle.svg?raw";
 export { default as x } from "@tabler/icons/outline/x.svg?raw";
 export { default as world } from "@tabler/icons/outline/world.svg?raw";
+export { default as undo } from "@tabler/icons/outline/arrow-back-up.svg?raw";

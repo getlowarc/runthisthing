@@ -1,7 +1,7 @@
 // One course. /course/name lists its units and what's in them, and /course/name/lesson is one of them
 import { api, call } from "./account/account.ts";
 import type { Swap } from "./app.ts";
-import { courses, getProgress, kindOf, picture, textOf } from "./courses.ts";
+import { courses, filesOf, getProgress, kindOf, picture, textOf, type Course } from "./courses.ts";
 import { renderLesson } from "./docs.ts";
 import { $, esc, getMe, icon, show, type Me } from "./page.ts";
 import { bestText, showQuiz } from "./quiz.ts";
@@ -20,6 +20,7 @@ export default async (swap: Swap) => {
   const done = finished(course);
   document.title = `${lesson ? lesson.name + " - " : ""}${course.name}`;
   if (!lesson) return void (box.innerHTML = `<div class="page-top"><h1>${esc(course.name)}</h1>${done.size ? `<span class="quiet">${done.size} of ${course.lessons.length} finished</span>` : ""}</div>
+    <p class="quiet">Version ${esc(course.version)}, updated ${new Date(course.updated + "T00:00").toLocaleDateString(undefined, { dateStyle: "long" })}</p>
     ${course.units.map((u, i) => { const did = u.lessons.filter(l => done.has(l.id)).length; return `<section aria-labelledby="unit-${i + 1}"><div class="page-top"><h2 id="unit-${i + 1}">Unit ${i + 1}: ${esc(u.name)}</h2>${did ? `<span class="quiet">${did} of ${u.lessons.length}</span>` : ""}</div>
       <ol class="people lessons">${u.lessons.map(l => `<li><a class="btn" href="/course/${id}/${l.id}"><span>${icon(done.has(l.id) ? "circle-check" : kindOf(l)[0])}<span class="cut">${esc(l.name)}${done.has(l.id) ? `<span class="unseen">, finished</span>` : ""}</span><span class="quiet">${kindOf(l)[1]}</span></span></a></li>`).join("")}</ol></section>`; }).join("")}`);
 
@@ -33,6 +34,7 @@ export default async (swap: Swap) => {
     <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}${asks ? "" : `<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>`}${go(course.lessons[at + 1], "Next", "btn-main")}</nav>
     ${asks ? "" : `<section class="lesson-talk"><h2>Discussion<span class="quiet" id="count"></span></h2><div id="talk"></div></section>`}`;
   if (asked) return void (tell(asked.error) || showQuiz($("quiz"), course, lesson, asked.data));
+  void examples(box, course, lesson.id, !!me.name);
   void talk(`/lessons/${id}.${part}/comments`, me);
   const finish = $("finish"), setFinished = (on: boolean) => finish.ariaPressed = String(on);
   setFinished(done.has(lesson.id));
@@ -56,6 +58,20 @@ export default async (swap: Swap) => {
     video.focus();
   };
 };
+
+async function examples(box: HTMLElement, course: Course, lesson: string, signedIn: boolean) {
+  const spots = [...box.querySelectorAll<HTMLElement>("[data-example]")];
+  if (!spots.length) return;
+  const { openExample } = await here(import("./editor/Example.tsx"));
+  for (const spot of spots) {
+    const folder = spot.dataset.example!, name = spot.textContent!, start = await here(filesOf(course, folder));
+    const at = document.createElement("section");
+    at.className = "example";
+    at.ariaLabel = name;
+    spot.parentElement!.replaceWith(at);
+    openExample(at, { id: `${course.id}/${lesson}/${folder}`, name, start, first: spot.dataset.view, signedIn });
+  }
+}
 
 // it shows up after the lesson, so the lesson doesn't wait for it
 async function talk(saveTo: string, me: Me) {

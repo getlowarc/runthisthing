@@ -10,18 +10,18 @@ export const friends = (b: Bond) => b.you > 0 && b.them > 0;
 export const best = (b: Bond) => b.you === 2 && b.them === 2;
 
 export const status = (b: Bond) =>
-  best(b) ? "Best friends"
+  best(b) ? "Best Friends"
   : friends(b) ? "Friends" + (b.them === 2 ? " · Wants to be best friends" : b.you === 2 ? " · Best friends sent" : "")
-  : b.them ? "Follows you" : "";
+  : b.them ? "Follows You" : "";
 
-export const followWord = (b: Bond) => b.you ? "Unfollow" : b.them ? "Follow back" : "Follow";
+export const followWord = (b: Bond) => b.you ? "Unfollow" : b.them ? "Follow Back" : "Follow";
 
 // unfollowing ends best friends for both of you
 export const toggle = (b: Bond): Bond => b.you ? { you: 0, them: b.them ? 1 : 0 } : { ...b, you: 1 };
 
 export const followItems = (b: Bond, set: (b: Bond) => void): Item[] => [
   [followWord(b), () => set(toggle(b))],
-  ...(friends(b) ? [[b.you === 2 ? "Undo best friends" : "Best friends", () => set(b.you === 2 ? { you: 1, them: 1 } : { ...b, you: 2 })]] satisfies Item[] : []),
+  ...(friends(b) ? [[b.you === 2 ? "Undo Best Friends" : "Best Friends", () => set(b.you === 2 ? { you: 1, them: 1 } : { ...b, you: 2 })]] satisfies Item[] : []),
 ];
 
 export const saveFollow = async (name: string, b: Bond) => (await api(`/people/${encodeURIComponent(name)}/follow`, { level: b.you }, "PUT")).error;

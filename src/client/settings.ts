@@ -52,9 +52,9 @@ export default async (swap: Swap) => {
     const ends = plan.until ?? me.until, until = ends && new Date(ends).toLocaleDateString(undefined, { dateStyle: "long" });
     if (error) tell(error);
     if (until) $("plan-next").textContent = !plan.until ? `Ends ${until}` : plan.failing ? "Your payment didn't go through." : plan.ending ? `Ends ${until}` : `${money(plan.cents)} a ${plan.every}. Renews ${until}`;
-    if (me.billing) act(plan.failing ? "Fix payment" : "Manage", "btn-second", "manage", {});
-    if (plan.ending && !plan.failing) act("Keep it", "btn-main", "cancel", { keep: true });
-    else if (plan.until) act("Cancel", "btn-second", "cancel", {}, () => sure("Cancel your upgrade? " + (plan.failing ? "It ends now." : `You keep it until ${until}.`), "Cancel upgrade", { no: "Keep it" }));
+    if (me.billing) act(plan.failing ? "Fix Payment" : "Manage", "btn-second", "manage", {});
+    if (plan.ending && !plan.failing) act("Keep It", "btn-main", "cancel", { keep: true });
+    else if (plan.until) act("Cancel", "btn-second", "cancel", {}, () => sure("Cancel your upgrade? " + (plan.failing ? "It ends now." : `You keep it until ${until}.`), "Cancel Upgrade", { no: "Keep It" }));
     if (!me.paid) $("plan-do").append(Object.assign(make("a", "btn btn-main"), { href: "/upgrade", innerHTML: "<span>Upgrade</span>" }));
     if (location.hash === "#plan") $("plan").scrollIntoView(); // everything above it is filled in now
   };
@@ -112,7 +112,7 @@ export default async (swap: Swap) => {
     for (const label of box.querySelectorAll("label")) { label.hidden = asked; label.lastElementChild.disabled = asked; }
     $("request-now").hidden = !asked;
     $("request-now").textContent = !asked ? "" : `@${data.name} · ` + (data.ready ? `Yours after ${new Date(data.ready).toLocaleDateString(undefined, { dateStyle: "long" })} unless they come back` : "Waiting for moderators");
-    box.querySelector(".can-load span").textContent = asked ? "Cancel request" : "Request";
+    box.querySelector(".can-load span").textContent = asked ? "Cancel Request" : "Request";
     box.dataset.asked = asked ? "yes" : "";
     // while you wait, the row just says what you asked for, with a way to cancel it
     box.querySelector(".setting-fold").hidden = !asked;
@@ -136,7 +136,7 @@ export default async (swap: Swap) => {
     const none = !has("credential");
     for (const id of ["password-now", "delete-password"]) { $(id).hidden = none; $(id).querySelector("input").disabled = none; }
     $("password").querySelector(".setting-open span").textContent = none ? "Add" : "Change";
-    $("password").querySelector(".can-load span").textContent = none ? "Add password" : "Change password";
+    $("password").querySelector(".can-load span").textContent = none ? "Add Password" : "Change Password";
   };
   showPassword();
   form("password", async get => {

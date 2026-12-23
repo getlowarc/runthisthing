@@ -1,10 +1,10 @@
-# PJS guide
+# PJS Guide
 
 PJS is JavaScript with drawing built in. You don't need any setup: write `ellipse(200, 200, 100, 100);`, press Run, and there's a circle.
 
 This file is only here to help. Change it or delete it whenever you want.
 
-## The basics
+## The Basics
 
 The canvas starts out 400 by 400 and white. `0, 0` is the top left corner, x goes right and y goes down. Angles are in degrees.
 
@@ -36,7 +36,7 @@ All of normal JavaScript works too, like `let`, arrow functions and classes.
 | `.svg` | A picture you can draw with `loadImage` |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-- To pick which file runs, open a `.pjs` file's menu and choose "Set as main file".
+- To pick which file runs, open a `.pjs` file's menu and choose "Set as Main File".
 - To put a file in a folder, make the folder first or name the file something like `enemies/bat.pjs`.
 - You can't add `.png`, `.jpg` or sound files.
 
@@ -54,7 +54,7 @@ Everything in `player.pjs` works like you wrote it right there, so you can use i
 - A file only runs once, even if two files import it.
 - Every file shares its names, so two files can't both have a `let speed`.
 
-## Reading a file
+## Reading a File
 
 `loadStrings` gives you every line of a text file:
 
@@ -65,11 +65,11 @@ for (var i = 0; i < lines.length; i++) {
 }
 ```
 
-## Finding problems
+## Finding Problems
 
 `println` shows things in the console, under your program. Errors go there too, with the file and the line. A loop that never ends stops after about 5 seconds.
 
-## Every function
+## Every Function
 
 ### Shapes
 
@@ -159,7 +159,7 @@ text("Hello!", 200, 200);
 | `textWidth(words)` | How wide some text is |
 | `textAscent()`, `textDescent()` | How far letters go above and below the line |
 
-### Moving and turning
+### Moving and Turning
 
 ```js
 background(255, 255, 255);
@@ -359,7 +359,7 @@ draw = function() {
 | `screenX(x, y, z)`, `screenY(x, y, z)`, `screenZ(x, y, z)` | Where a point is on the canvas |
 | `printCamera()` | Shows the camera's numbers in the console |
 
-### The program
+### The Program
 
 | Name | What it does |
 | --- | --- |
@@ -376,7 +376,7 @@ draw = function() {
 | `year()`, `month()`, `day()`, `hour()`, `minute()`, `second()` | The time right now |
 | `println(words)`, `print(words)`, `debug(a, b)` | Shows things in the console |
 
-### Words and lists
+### Words and Lists
 
 | Function | What it does |
 | --- | --- |
@@ -399,7 +399,7 @@ draw = function() {
 
 Normal JavaScript lists work too, with `list.push(thing)` and `list.length`.
 
-## What doesn't work yet
+## What Doesn't Work Yet
 
 - `getImage`, `getSound` and `playSound` are there so old programs still run, but there aren't any built-in pictures or sounds. Pictures show up as gray boxes.
 - `save`, `saveFrame`, `saveStrings` and `link` don't do anything, since programs can't open other windows.

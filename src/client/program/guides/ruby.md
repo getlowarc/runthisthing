@@ -1,10 +1,10 @@
-# Ruby guide
+# Ruby Guide
 
 This is real Ruby 4.0. You don't need any setup: write `puts "Hello!"`, press Run, and it shows up in the console.
 
 This file is only here to help. Change it or delete it whenever you want.
 
-## The basics
+## The Basics
 
 ```ruby
 print "What's your name? "
@@ -27,17 +27,17 @@ end
 | `.txt`, `.json`, `.csv` | Text your program can read |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-- To pick which file runs, open a `.rb` file's menu and choose "Set as main file".
+- To pick which file runs, open a `.rb` file's menu and choose "Set as Main File".
 - To put a file in a folder, make the folder first or name the file something like `enemies/bat.rb`.
 
-## Using other files
+## Using Other Files
 
 ```ruby
 require_relative "player"
 require_relative "enemies/bat"
 ```
 
-## Reading a file
+## Reading a File
 
 ```ruby
 File.foreach("level.txt") do |line|
@@ -47,11 +47,11 @@ end
 
 Names start from the folder your main file is in.
 
-## What comes with it
+## What Comes with It
 
 Most of what comes with Ruby is here, like `require "json"`, `require "set"` and `require "time"`.
 
-## Putting things on the page
+## Putting Things on the Page
 
 Ruby can use the page like JavaScript does:
 
@@ -75,11 +75,11 @@ loop do
 end
 ```
 
-## Finding problems
+## Finding Problems
 
 Errors go in the console, with the file and the line. Press Stop to end a loop that never finishes.
 
-## What doesn't work
+## What Doesn't Work
 
 - Installing gems.
 - `Thread`, `system` and anything else that starts another program.

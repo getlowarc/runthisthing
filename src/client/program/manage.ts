@@ -23,19 +23,19 @@ export const fork = (id: string, changes: { files?: object; base?: object; thumb
 
 /** note is what you said last time, if you already sent one and it's still open */
 export async function suggest(id: string, name: string, note: string | null, to: (sent: { program: string; id: string }) => string) {
-  await ask(`<label>${note ? "Send your newest changes to" : "Suggest your changes to"} ${esc(name)} <textarea name="note" rows="4" required maxlength="500" placeholder="What did you change?">\n${esc(note ?? "")}</textarea></label>${buttons(note ? "Send again" : "Send")}`, { save: async get => {
+  await ask(`<label>${note ? "Send Your Newest Changes to" : "Suggest Your Changes to"} ${esc(name)} <textarea name="note" rows="4" required maxlength="500" placeholder="What did you change?">\n${esc(note ?? "")}</textarea></label>${buttons(note ? "Send Again" : "Send")}`, { save: async get => {
     const { data, error } = await api(`/programs/${id}/suggest`, { note: get("note") });
     return error || goTo(to(data));
   } });
 }
 
 export const rename = (id: string, name: string) =>
-  askName("Rename your program", name, undefined, { save: async to => to === name ? "" : (await api("/programs/" + id, { name: to }, "PATCH")).error });
+  askName("Rename Your Program", name, undefined, { save: async to => to === name ? "" : (await api("/programs/" + id, { name: to }, "PATCH")).error });
 
 export async function askSettings(id: string, now: Settings) {
   const check = (name: keyof Settings, text: string) => `<label><input type="checkbox" name="${name}" ${now[name] ? "checked" : ""}> ${text}</label>`;
   let saved: Settings | undefined;
-  await ask(`<h2>Program settings</h2>
+  await ask(`<h2>Program Settings</h2>
     <fieldset><legend>Code</legend>
       <label>Indent <select name="indent">${[...indents].map(([value, text]) => `<option value="${value}" ${value === now.indent ? "selected" : ""}>${text}</option>`).join("")}</select></label>
       ${check("wrap", "Wrap long lines")}${check("brackets", "Close brackets and quotes")}${check("hints", "Suggest code while typing")}
@@ -50,7 +50,7 @@ export async function askSettings(id: string, now: Settings) {
 }
 
 export const hide = (id: string, name: string, on: boolean) =>
-  sure(on ? `Make ${name} private? It comes off your teams, and copies people already have stay.` : `Make ${name} public? Anyone can see, use and change the code.`, on ? "Make private" : "Make public", { save: async () => (await api("/programs/" + id, { private: on }, "PATCH")).error });
+  sure(on ? `Make ${name} private? It comes off your teams, and copies people already have stay.` : `Make ${name} public? Anyone can see, use and change the code.`, on ? "Make Private" : "Make Public", { save: async () => (await api("/programs/" + id, { private: on }, "PATCH")).error });
 
 export const remove = (id: string, name: string) =>
   sure(`Delete ${name}? You can't undo this.`, "Delete", { save: async () => (await api("/programs/" + id, undefined, "DELETE")).error || goTo("/profile") });

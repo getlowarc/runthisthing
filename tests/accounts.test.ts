@@ -281,7 +281,7 @@ test("changing your email and deleting your account", async () => {
   assert.equal((await as("/change-email", { newEmail: "new@example.com", callbackURL: "/" })).status, 200);
   assert.deepEqual([mail.at(-1)!.to, mail.at(-1)!.subject], [someone.email, "Change your email?"]);
   await call(mail.at(-1)!.link);
-  assert.deepEqual([mail.at(-1)!.to, mail.at(-1)!.subject], ["new@example.com", "Confirm your email"]);
+  assert.deepEqual([mail.at(-1)!.to, mail.at(-1)!.subject], ["new@example.com", "Confirm Your Email"]);
   assert.equal(database.prepare('SELECT email FROM "user"').get()!.email, someone.email); // not until the new one is confirmed
   await call(mail.at(-1)!.link);
   assert.equal(database.prepare('SELECT email FROM "user"').get()!.email, "new@example.com");

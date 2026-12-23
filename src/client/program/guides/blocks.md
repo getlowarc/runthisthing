@@ -1,4 +1,4 @@
-# Blocks guide
+# Blocks Guide
 
 Make a program by putting blocks together. Drag them out of the list on the left, then press Run.
 
@@ -23,7 +23,7 @@ Pick your colors before you draw. "fill" and "outline" change everything after t
 - An arc is part of an ellipse. 0 is on the right, and it goes clockwise to 360.
 - "move to" moves, turns and resizes everything inside it. In there, `0, 0` is the spot you moved to, so a rectangle at `-50, -50` that's 100 wide spins around its middle.
 
-## Making things move
+## Making Things Move
 
 1. Click Variables, then "Make a variable", and call it `x`.
 2. Under "every frame", put "background", then an ellipse.
@@ -32,7 +32,7 @@ Pick your colors before you draw. "fill" and "outline" change everything after t
 
 The background goes first so it covers up the last frame.
 
-## The mouse, keys and time
+## The Mouse, Keys and Time
 
 - "is down" is for holding something, and the "let go" events run once when you stop.
 - "mouse moved" is how far it went since the last frame.
@@ -44,7 +44,7 @@ The background goes first so it covers up the last frame.
 
 "length of" counts the letters, "letter 1 of" gets the first one, and "contains" checks if some words are in there. Capital letters count as different ones.
 
-## If and repeat
+## If and Repeat
 
 "if" and "repeat while" need something with a yes or no answer, like "mouse is down" or `x > 400`.
 
@@ -93,16 +93,16 @@ function star(x, y) {
 
 Now "star" is in your Functions list, with an x and a y. If the function returns something, its block goes where a number does. If you rename one in the code, pick its block again.
 
-## Fixing things
+## Fixing Things
 
 "print" shows something in the console. If a block goes wrong, it gets a red outline.
 
-## Getting around
+## Getting Around
 
 - Drag the background to look around, and pinch or hold Ctrl and scroll to zoom.
 - To delete a block, drag it back to the list or press Delete.
 - Ctrl and Z undoes.
 
-## Moving on to code
+## Moving on to Code
 
 Press Code to see what your blocks turn into. It's PJS, so you can copy it into a PJS program and keep going from there. If it imports a PJS file, bring that one along.

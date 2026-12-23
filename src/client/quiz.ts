@@ -28,7 +28,7 @@ export function showQuiz(box: HTMLElement, course: Course, lesson: Lesson, quest
     box.append(end);
     end.innerHTML = `<h2>${lesson.test ? `${score}%` : `${right} of ${of}`}</h2>
       <p>${lesson.test ? `${right} of ${of} right. ${score >= pass ? "You passed." : `You need ${pass}% to pass.`}` : ""}${best !== undefined && best > score ? ` Your best is ${best}%.` : ""}${best === undefined ? ` <a href="/account">Sign in</a> to save your scores.` : ""}</p>
-      <button class="btn btn-second"><span>Try again</span></button>`;
+      <button class="btn btn-second"><span>Try Again</span></button>`;
     end.querySelector("button")!.onclick = again;
     end.scrollIntoView({ block: "nearest" });
   };

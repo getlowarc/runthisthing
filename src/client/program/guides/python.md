@@ -1,4 +1,4 @@
-# Python guide
+# Python Guide
 
 This is real Python 3.14. You don't need any setup: write `print("Hello!")`, press Run, and it shows up in the console.
 
@@ -6,7 +6,7 @@ This file is only here to help. Change it or delete it whenever you want.
 
 The first run takes a few seconds, because your browser has to download Python.
 
-## The basics
+## The Basics
 
 ```python
 name = input("What's your name? ")
@@ -26,7 +26,7 @@ for i in range(3):
 | `.txt`, `.json`, `.csv` | Text your program can read with `open` |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-- To pick which file runs, open a `.py` file's menu and choose "Set as main file".
+- To pick which file runs, open a `.py` file's menu and choose "Set as Main File".
 - To put a file in a folder, make the folder first or name the file something like `enemies/bat.py`.
 
 ## Importing
@@ -43,7 +43,7 @@ bat = Bat()
 
 Names start from the folder your main file is in.
 
-## Reading a file
+## Reading a File
 
 ```python
 with open("level.txt") as file:
@@ -53,7 +53,7 @@ with open("level.txt") as file:
 
 Your program can write files too, but they go away when it stops.
 
-## Making games
+## Making Games
 
 Pygame works here. Import it and your game shows up in the program window:
 
@@ -86,7 +86,7 @@ while True:
 - Every game uses pygame's own font, even if you ask for another one like Arial.
 - For pictures, add an `.svg` file and load it with `pygame.image.load("player.svg")`. Files like `.png` and `.mp3` don't work.
 
-## Drawing with turtle
+## Drawing with Turtle
 
 Turtle works too. It's an easy way to start drawing:
 
@@ -121,17 +121,17 @@ for name, age in db.execute("SELECT name, age FROM pets WHERE age > ?", [3]):
 
 The database starts empty every time.
 
-## What comes with it
+## What Comes with It
 
 Almost everything that normally comes with Python works, like `random`, `math`, `time`, `datetime`, `json`, `re`, `collections`, `itertools`, `dataclasses` and `sqlite3`.
 
 Some bigger packages work too, like `numpy`. Import one and it downloads by itself.
 
-## Finding problems
+## Finding Problems
 
 Errors go in the console, with the file and the line. A loop that never ends won't freeze the page. Press Stop to end it.
 
-## What doesn't work yet
+## What Doesn't Work Yet
 
 - `tkinter`. Use `pygame` or `turtle` to draw.
 - `threading`, `subprocess` and anything else that starts another program.

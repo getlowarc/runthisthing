@@ -28,7 +28,7 @@ export default async (swap: Swap) => {
     suggestion: () => `<a href="/program/${r.suggestedTo}/suggestions/${r.target}">Suggestion</a> by ${personLink(r.by, r.byNick)}`,
     site: () => `Let programs load from <b>${esc(r.target)}</b>`,
   }) as Record<string, () => string>)[r.kind]!();
-  const removeWord: Record<string, string> = { comment: "Delete", post: "Delete", program: "Delete", person: "Clear profile", team: "Delete", suggestion: "Delete" };
+  const removeWord: Record<string, string> = { comment: "Delete", post: "Delete", program: "Delete", person: "Clear Profile", team: "Delete", suggestion: "Delete" };
 
   // what moderators say to each other, loaded when you open it
   const talk = (row: HTMLElement, kind: string, target: string, count: number) => {
@@ -108,10 +108,10 @@ export default async (swap: Swap) => {
       <ul class="quiet">${r.said.map((s: any) => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>
       <div class="program-do">
         ${r.gone || r.deleted || r.kind === "site" ? "" : `<button class="btn btn-danger can-load" value="remove"><span>${removeWord[r.kind]}</span></button>`}
-        ${r.kind === "person" && !r.gone ? `${voteButton("account", "Delete account", r.votes, "btn-danger")}<button class="btn btn-second can-load" value="name"><span>Reset username</span></button>` : ""}
+        ${r.kind === "person" && !r.gone ? `${voteButton("account", "Delete Account", r.votes, "btn-danger")}<button class="btn btn-second can-load" value="name"><span>Reset Username</span></button>` : ""}
         ${r.kind === "site" || ((r.gone || r.deleted) && !r.by) ? "" : `<button class="btn btn-second can-load" value="suspend"><span>Suspend</span></button>`}
         ${r.kind === "site" ? voteButton("allow", "Allow", r.votes) : ""}
-        <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted || r.kind === "site" ? "Close" : "Keep it"}</span></button>
+        <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted || r.kind === "site" ? "Close" : "Keep It"}</span></button>
       </div>
     </div>`;
     const said = row.querySelector<HTMLElement>(".said")!;
@@ -131,9 +131,9 @@ export default async (swap: Swap) => {
       let did: any;
       if (b.value === "keep") did = (await send(b, answer))?.data;
       else {
-        const question = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `${r.votes.length ? "Delete" : "Vote to delete"} ${r.name}'s account and everything they made? You can't undo this.`
-          : remove === "name" ? `Give ${r.name} a random username?` : r.kind === "person" ? `Clear ${r.name}'s nickname, picture, banner and bio?` : `Delete this ${r.kind} for everyone? You can't undo this.`;
-        const word = only ? "Suspend" : remove === "account" ? r.votes.length ? "Delete account" : "Vote" : remove === "name" ? "Reset username" : removeWord[r.kind]!;
+        const question = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `${r.votes.length ? "Delete" : "Vote to Delete"} ${r.name}'s account and everything they made? You can't undo this.`
+          : remove === "name" ? `Give ${r.name} a random username?` : r.kind === "person" ? `Clear ${r.name}'s nickname, picture, banner and bio?` : `Delete This ${r.kind} for everyone? You can't undo this.`;
+        const word = only ? "Suspend" : remove === "account" ? r.votes.length ? "Delete Account" : "Vote" : remove === "name" ? "Reset Username" : removeWord[r.kind]!;
         const gone = remove === "account" && r.votes.length > 0; // so there's nobody to suspend
         await ask(`<p>${esc(question)}</p>
           ${gone ? "" : `<label>Suspend them <select name="suspend" ${only ? "required" : ""}><option value="">${only ? "" : "No"}</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>`}

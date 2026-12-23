@@ -1,4 +1,4 @@
-# Webpage guide
+# Webpage Guide
 
 A webpage is made of three things: HTML is what's on the page, CSS is how it looks, and JavaScript is what it does.
 
@@ -16,7 +16,7 @@ This file is only here to help. Change it or delete it whenever you want.
 | `.svg` | A picture |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-- To pick which page runs, open an `.html` file's menu and choose "Set as main file".
+- To pick which page runs, open an `.html` file's menu and choose "Set as Main File".
 - To put a file in a folder, make the folder first or name the file something like `pages/about.html`.
 - You can't add `.png`, `.jpg` or sound files.
 
@@ -214,7 +214,7 @@ win({ name: "Sam", score: 0 });
 - You can import it with `./player.ts` or just `./player`.
 - `namespace` and `.tsx` files don't work. Use `import` and `export` instead of `namespace`.
 
-## Reading a file
+## Reading a File
 
 ```js
 fetch("data.json")
@@ -266,6 +266,6 @@ You can use code from jsDelivr, unpkg, cdnjs and a few other sites like them:
 
 Programs can't load things from most other sites. The console tells you when something gets blocked.
 
-## Finding problems
+## Finding Problems
 
 `console.log` shows things in the console, under your program. Errors go there too, with the file and the line. A loop that never ends won't freeze the page: press Stop to end it. In Safari and on phones, it stops after about 5 seconds.

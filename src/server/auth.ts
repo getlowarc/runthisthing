@@ -50,11 +50,11 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, si
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: ({ user, url }) => mail(user.email, {
-        subject: "Reset your password", before: "Pick a new password for RunThisThing.", button: "Pick a new password", url,
+        subject: "Reset Your Password", before: "Pick a new password for RunThisThing.", button: "Pick a New Password", url,
         after: "If you didn't ask for this, ignore it and nothing changes.",
       }),
       onExistingUserSignUp: ({ user }) => mail(user.email, {
-        subject: "You already have an account", before: "Someone tried to sign up for RunThisThing with this email, but it already has an account.", button: "Sign in", url: site,
+        subject: "You already have an account", before: "Someone tried to sign up for RunThisThing with this email, but it already has an account.", button: "Sign In", url: site,
         after: "Forgot your password? You can reset it from there. If this wasn't you, ignore it.",
       }),
     },
@@ -63,7 +63,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, si
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       sendVerificationEmail: ({ user, url }) => mail(user.email, {
-        subject: "Confirm your email", before: "Confirm this is your email for RunThisThing.", button: "Confirm email", url,
+        subject: "Confirm Your Email", before: "Confirm this is your email for RunThisThing.", button: "Confirm Email", url,
         after: "If this wasn't you, ignore it.",
       }),
     },
@@ -73,7 +73,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, si
       changeEmail: {
         enabled: true,
         sendChangeEmailConfirmation: ({ user, newEmail, url }) => mail(user.email, {
-          subject: "Change your email?", before: `Someone asked to change your RunThisThing email to ${newEmail}.`, button: "Change my email", url,
+          subject: "Change your email?", before: `Someone asked to change your RunThisThing email to ${newEmail}.`, button: "Change My Email", url,
           after: "If it wasn't you, ignore it and change your password.",
         }),
       },

@@ -25,6 +25,7 @@ const watchSmall = (change: () => void) => {
   small.addEventListener("change", change);
   return () => small.removeEventListener("change", change);
 };
+export const usePhone = () => useSyncExternalStore(watchSmall, () => small.matches);
 
 function useShown(what: string) {
   const [shown, setShown] = useState(() => localStorage.getItem("hide " + what) !== "yes");
@@ -42,7 +43,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const [shown, setShown] = useShown("program");
   const [filesShown, setFilesShown] = useShown("files");
   const [pane, setPane] = useState<Pane>("code");
-  const phone = useSyncExternalStore(watchSmall, () => small.matches);
+  const phone = usePhone();
   const [sizes, setSizes] = useState({ files: 210, program: 440 });
 
   const states = useRef<States>(new Map());
@@ -127,8 +128,8 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   const menuFor = (path: string): Item[] => [
     ["Close", () => closeTab(path)],
-    ...(tabs.length > 1 ? [["Close others", () => { setTabs([path]); setActive(path); }]] satisfies Item[] : []),
-    ...(isPage(path) && path !== mainOf(files) ? [["Set as main file", () => setFiles(old => setMain(old, path))]] satisfies Item[] : []),
+    ...(tabs.length > 1 ? [["Close Others", () => { setTabs([path]); setActive(path); }]] satisfies Item[] : []),
+    ...(isPage(path) && path !== mainOf(files) ? [["Set as Main File", () => setFiles(old => setMain(old, path))]] satisfies Item[] : []),
     ["Rename", async () => {
       const folder = parentOf(path), name = (await askName("Rename " + nameOf(path), nameOf(path), name => nameError(files, folder, name, path)))?.name;
       if (name && folder + name !== path) onMove(path, folder + name);
@@ -171,7 +172,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
                 onClickCapture={e => { if (held.current) e.stopPropagation(); held.current = false; }}
               >
                 <button aria-label={nameOf(path)} aria-current={path === active || undefined} onClick={() => openFile(path)}>
-                  <FileIcon path={path} /><span className="tab-name"><span>{nameOf(path).slice(0, nameOf(path).length - extOf(path).length)}</span><span>{extOf(path)}</span></span>
+                  <FileIcon path={path} /><TabName path={path} />
                 </button>
                 <button aria-label={"Close " + nameOf(path)} onClick={() => closeTab(path)}><Icon svg={icons.x} /></button>
               </div>
@@ -219,7 +220,11 @@ function Picture({ name, text }: { name: string; text: string }) {
   return <div className="preview picture">{bad === src ? <p>This picture has a mistake in it.</p> : <img src={src} alt={name} onError={() => setBad(src)} />}</div>;
 }
 
-const extOf = (path: string) => /.(\.[^.]+)$/.exec(nameOf(path))?.[1] ?? "";
+/** The ending goes first when there's no room */
+export function TabName({ path }: { path: string }) {
+  const name = nameOf(path), end = /.(\.[^.]+)$/.exec(name)?.[1] ?? "";
+  return <span className="tab-name"><span>{name.slice(0, name.length - end.length)}</span><span>{end}</span></span>;
+}
 
 const Toggle = ({ what, svg, shown, onClick }: { what: string; svg: string; shown: boolean; onClick: () => void }) => (
   <button className="btn btn-icon toggle" aria-pressed={shown} aria-label={"Show " + what} title={(shown ? "Hide " : "Show ") + what} onClick={onClick}>
@@ -227,7 +232,7 @@ const Toggle = ({ what, svg, shown, onClick }: { what: string; svg: string; show
   </button>
 );
 
-function Split({ label, size, flip, onSize }: { label: string; size: number; flip?: boolean; onSize: (size: number) => void }) {
+export function Split({ label, size, flip, onSize }: { label: string; size: number; flip?: boolean; onSize: (size: number) => void }) {
   const from = useRef<{ x: number; size: number }>(undefined);
   const grow = (start: number, by: number) => onSize(Math.round(Math.max(140, Math.min(start + (flip ? -by : by), innerWidth * .7))));
   const onKey = (e: KeyboardEvent) => {

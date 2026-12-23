@@ -8,7 +8,7 @@ what you like, get feedback, and build things together.
 [runthisthing.com](https://runthisthing.com) is up, and you can look around and run programs. Sign-ups
 aren't open yet while we finish testing it.
 
-## What's there
+## What's There
 
 - **Nine kinds of programs.** Blocks, webpages (HTML, CSS, JavaScript and TypeScript), PJS for drawing
   and animation, Python, Lua, Ruby, C, shaders and SQL. Python comes with pygame and turtle, Lua runs
@@ -22,13 +22,13 @@ aren't open yet while we finish testing it.
 
 Programs run on their own domain, runthisthing.dev, away from the main site and people's accounts.
 
-## What's next
+## What's Next
 
 - A section for learning to code
 - Comments that show up live
 - Importing from other people's programs
 
-## Get involved
+## Get Involved
 
 Ideas, bug reports and testing all help shape this project.
 

@@ -1,0 +1,13 @@
+var x = 50;
+var speed = 3;
+
+draw = function() {
+    background(20, 50, 75);
+    fill(255, 200, 0);
+    ellipse(x, 200, 60, 60);
+
+    x += speed;
+    if (x > 370 || x < 30) {
+        speed = -speed;
+    }
+};

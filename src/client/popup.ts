@@ -48,7 +48,7 @@ export const imagePicks = (programs: { name: string; img: string }[], now: { img
     `<label title="${img ? nameOf(img) : "None"}"><input type="radio" name="${name}" value="${esc(img)}" ${img === (now[name] ?? "") ? "checked" : ""}>${img ? `<img src="${esc(img)}" alt="${nameOf(img)}">` : "<span>None</span>"}</label>`).join("")}</div></fieldset>`).join("");
 };
 /** Whether anyone can join a team, or they ask first */
-export const joinPicks = (open = false) => `<fieldset><legend>Who can join</legend>${["Open", "Private"].map((word, i) =>
+export const joinPicks = (open = false) => `<fieldset><legend>Who Can Join</legend>${["Open", "Private"].map((word, i) =>
   `<label><input type="radio" name="open" value="${i ? "" : "1"}" ${open === !i ? "checked" : ""}>${word}</label>`).join("")}</fieldset>`;
 /** Which program a thumbnail is from */
 export const programOf = (img = "") => img.split("/")[3] ?? "";

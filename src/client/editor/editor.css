@@ -95,8 +95,8 @@
 /* when the extension doesn't fit it wraps to a second line, and that's hidden */
 .tab-name { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; height: 20px; overflow: hidden; line-height: 20px; white-space: nowrap; }
 .tab-name > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.open-file button:last-child { flex: none; margin-left: auto; padding: 0 4px; }
-.open-file button:last-child svg { width: 16px; height: 16px; }
+.open-file button + button { flex: none; margin-left: auto; padding: 0 4px; }
+.open-file button + button svg { width: 16px; height: 16px; }
 .open-file button:focus-visible { outline: 2px solid var(--select); outline-offset: -3px; }
 .save { flex: none; min-height: 32px; margin: 0 4px; padding: 0 10px; }
 .toggle { width: 32px; min-height: 32px; margin: 0 4px; }
@@ -166,6 +166,20 @@
 @media (max-height: 479px) {
   .code-screen { height: max(240px, 100dvh - 16px); }
 }
+
+/* Code inside an article, see Example.tsx */
+.example { margin: 20px 0; }
+.example-top { container-type: inline-size; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.example-top .tabs { flex: 1; flex-wrap: nowrap; margin: 0; }
+.example .code-screen { height: 440px; }
+.example [data-view="Editor"] > :is(.runner, .split), .example [data-view="Run"] > :is(.work, .split) { display: none; }
+.example [data-view="Run"] > .runner { width: 100%; }
+@container (max-width: 420px) {
+  .example-top .word { display: none; }
+  .example-top .btn-second { width: 36px; padding: 0; }
+  .example-top .can-load::after { content: "..."; }
+}
+@media (max-height: 479px) { .example .code-screen { height: max(240px, 100dvh - 70px); } }
 
 /* What a suggestion changes, see program/suggestions.ts */
 .diff { margin-top: 12px; overflow: hidden; border: 1px solid var(--press); border-radius: 12px; }

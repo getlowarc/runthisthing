@@ -54,7 +54,8 @@ md.renderer.rules.link_open = (tokens, i, options, env, self) => {
 
 // TODO: show pictures once programs can have image files. Loading them from other sites would let those sites track people
 md.renderer.rules.image = (tokens, i, _options, env: any) => {
-  const name = md.utils.escapeHtml(tokens[i]!.content || "Picture"), img = env?.picture?.(tokens[i]!.attrGet("src"));
+  const name = md.utils.escapeHtml(tokens[i]!.content || "Picture"), src = String(tokens[i]!.attrGet("src")), img = env?.picture?.(src);
+  if (env?.picture && src.endsWith("/")) return `<span data-example="${md.utils.escapeHtml(src)}" data-view="${md.utils.escapeHtml(String(tokens[i]!.attrGet("title") ?? ""))}">${name}</span>`; // course.ts puts the editor here
   return img ? `<img src="${md.utils.escapeHtml(img)}" alt="${name}">` : name;
 };
 
@@ -98,7 +99,7 @@ export function showDocs(box: HTMLElement, files: Record<string, string>, at: st
     const text = files[path]!;
     box.innerHTML = `
       ${docs.length > 1 ? `<nav class="tabs doc-tabs" aria-label="Docs">${docs.map(d => button(d, d === path)).join("")}${withMenu("docs-more", `class="btn">`, "")}</nav>` : ""}
-      <div class="with-parts"><nav class="parts" aria-label="On this page" hidden></nav><article class="doc">${text.trim() ? renderDoc(text, path, docs, at) : `<p class="none">This file is empty.</p>`}</article></div>`;
+      <div class="with-parts"><nav class="parts" aria-label="On This Page" hidden></nav><article class="doc">${text.trim() ? renderDoc(text, path, docs, at) : `<p class="none">This file is empty.</p>`}</article></div>`;
     fit();
     // the two biggest sizes, without the title
     let heads = [...box.querySelectorAll<HTMLElement>(".doc > [id]")];

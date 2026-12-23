@@ -16,11 +16,11 @@ export const postTeams = async (): Promise<string[]> => ((await api("/teams")).d
 
 /** The post's program, with buttons to add one, change it or take it off */
 export const PickProgram = ({ programs, program, onPick }: { programs: CardInfo[]; program?: CardInfo; onPick: (url: string) => void }) => {
-  const choose = () => pickPrograms({ title: program ? "Change program" : "Add a program", word: program ? "Change" : "Add", programs, one: true, now: program?.id, save: async ([id]) => onPick(programs.find(p => p.id === id)!.url) });
+  const choose = () => pickPrograms({ title: program ? "Change Program" : "Add a Program", word: program ? "Change" : "Add", programs, one: true, now: program?.id, save: async ([id]) => onPick(programs.find(p => p.id === id)!.url) });
   return (
     <div className="post-program">
       <span className={program ? "cut" : "cut quiet"}>{program?.name ?? "No program selected"}</span>
-      <button type="button" className="btn btn-second" aria-haspopup="dialog" onClick={choose}><span><Icon svg={program ? icons.pencil : icons.plus} />{program ? "Change" : "Add program"}</span></button>
+      <button type="button" className="btn btn-second" aria-haspopup="dialog" onClick={choose}><span><Icon svg={program ? icons.pencil : icons.plus} />{program ? "Change" : "Add Program"}</span></button>
       {program && <button type="button" className="btn btn-second" onClick={e => { (e.currentTarget.previousElementSibling as HTMLElement).focus(); onPick(""); }}><span><Icon svg={icons.x} />Remove</span></button>}
     </div>
   );
@@ -34,7 +34,7 @@ function PostForm({ user, nick, programs, teams = [], as = "", start = "", onSen
   const program = programs.find(p => p.url === url);
   return (
     <div className="post-form">
-      <h2>{as ? `Post as ${as}` : "New post"}</h2>
+      <h2>{as ? `Post as ${as}` : "New Post"}</h2>
       {teams.length > 0 && <label>Post as <select value={team} onChange={e => setTeam(e.target.value)}>
         <option value="">{nick || user}</option>
         {teams.map(t => <option key={t}>{t}</option>)}

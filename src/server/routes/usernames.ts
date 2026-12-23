@@ -72,7 +72,7 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
     if (approved!.meta.changes) try {
       const owner = await db.prepare(`SELECT u.email, r.name FROM username_requests r JOIN "user" u ON u.id = r.owner WHERE r.id = ?`).bind(id).first<{ email: string; name: string }>();
       await send(owner!.email, {
-        subject: "Do you still want your username?", button: "Keep my username", url: `${site}/account`,
+        subject: "Do you still want your username?", button: "Keep My Username", url: `${site}/account`,
         before: `Someone asked for your RunThisThing username, ${owner!.name}, because it looks like you stopped using your account. Sign in by ${new Date(now + wait).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })} to keep it.`,
         after: "If you don't, they get the username and your account gets a new one. You won't lose anything you made.",
       });

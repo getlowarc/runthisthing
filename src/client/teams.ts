@@ -12,9 +12,9 @@ export default async (swap: Swap) => {
   const [me, { data, error }] = await Promise.all([getMe(), api("/teams")]);
   if (!me.name) await leave("/account?next=/teams");
   swap(me);
-  $("new").onclick = () => ask(`<h2>New team</h2>
+  $("new").onclick = () => ask(`<h2>New Team</h2>
     <label>Name <input name="name" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]{1,29}" title="2 to 30 letters, numbers, - and _" maxlength="30" autocomplete="off" required></label>
-    <label>Bio <textarea name="bio" rows="3" maxlength="200"></textarea></label>${joinPicks()}${buttons("Make team")}`, {
+    <label>Bio <textarea name="bio" rows="3" maxlength="200"></textarea></label>${joinPicks()}${buttons("Make Team")}`, {
     fill: box => { const name = box.querySelector("input")!; name.oninput = () => { if (/\s/.test(name.value)) name.value = name.value.replace(/\s/g, "-"); }; }, // it's in the address, so no spaces
     save: async get => (await api("/teams", { name: get("name"), bio: get("bio"), open: !!get("open") })).error || goTo("/team/" + encodeURIComponent(get("name"))),
   });

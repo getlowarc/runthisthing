@@ -1,10 +1,10 @@
-# Shader guide
+# Shader Guide
 
 A shader is a small program that runs on your graphics card. It picks the color of one pixel, and it runs for every pixel at the same time. That's how people make fire, water and 3D scenes out of only math.
 
 It's written in GLSL, the language WebGL 2 uses. This file is only here to help. Change it or delete it whenever you want.
 
-## Your first color
+## Your First Color
 
 ```glsl
 void main() {
@@ -16,7 +16,7 @@ void main() {
 
 Every pixel runs the same code, so this makes all of them orange. To make something, the color has to depend on where the pixel is.
 
-## What you get
+## What You Get
 
 You don't have to set these up. They're already there.
 
@@ -28,7 +28,7 @@ You don't have to set these up. They're already there.
 | `frame` | Which frame it's on. This one's a whole number |
 | `mouse` | `mouse.xy` is where the mouse is, and `mouse.z` is 1 while it's down |
 
-## Drawing a circle
+## Drawing a Circle
 
 ```glsl
 void main() {
@@ -48,13 +48,13 @@ For a smooth edge, blend the two colors instead of using `if`:
 color = mix(vec4(0.0, 0.47, 1.0, 1.0), vec4(1.0), smoothstep(-1.0, 1.0, edge));
 ```
 
-## Making it move
+## Making It Move
 
 Put `time` in the math. `sin(time)` goes back and forth between -1 and 1, so `100.0 + sin(time) * 20.0` makes the circle grow and shrink.
 
 To make it follow the mouse, use `mouse.xy` instead of `size / 2.0`.
 
-## Reading another file
+## Reading Another File
 
 A shader can use what another file drew. Add a `sampler2D` with the same name as the file, and read it with `texture`. This one reads `trail.glsl`:
 
@@ -81,7 +81,7 @@ void main() {
 - The file has to be in the same folder as the one reading it.
 - Everything starts out as 0, so the first frame reads black.
 
-## Sharing code
+## Sharing Code
 
 Put functions you use a lot in their own file, and add it at the top of the files that need it:
 
@@ -91,7 +91,7 @@ Put functions you use a lot in their own file, and add it at the top of the file
 
 For one in a folder, write the folder too, like `#include "lib/noise.glsl"`. A file you include doesn't need a `main`.
 
-## Handy functions
+## Handy Functions
 
 - `mix(a, b, 0.5)` is halfway between two things.
 - `smoothstep(a, b, x)` goes from 0 to 1 while x goes from a to b.
@@ -99,7 +99,7 @@ For one in a folder, write the folder too, like `#include "lib/noise.glsl"`. A f
 - `length(p)` is how far p is from 0, and `distance(a, b)` is how far apart two spots are.
 - `abs`, `min`, `max`, `clamp`, `sin`, `cos`, `atan`, `pow` and `mod` are there too.
 
-## Fixing things
+## Fixing Things
 
 - Numbers need a dot. `2.0 * time` works, and `2 * time` doesn't.
 - To use `frame` in math, write `float(frame)`.
@@ -115,4 +115,4 @@ For one in a folder, write the folder too, like `#include "lib/noise.glsl"`. A f
 | `.glsl` | A shader. One of them is the main file, and that's the one that shows up |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-To pick the main file, open a `.glsl` file's menu and choose "Set as main file".
+To pick the main file, open a `.glsl` file's menu and choose "Set as Main File".

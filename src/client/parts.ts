@@ -14,7 +14,7 @@ export function listParts(list: HTMLElement, heads: HTMLElement[]) {
     items.append(li);
     return a;
   });
-  box.innerHTML = "<summary>On this page</summary>";
+  box.innerHTML = "<summary>On This Page</summary>";
   box.append(items);
   list.replaceChildren(box);
   list.hidden = !heads.length;

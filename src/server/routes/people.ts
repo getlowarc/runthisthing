@@ -116,7 +116,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       .bind(hash(token), "username:" + id, name, new Date(now + 3600000).toISOString(), at, at).run();
     await send(me.email, {
       subject: "Change your username?", before: `Change your RunThisThing username from ${me.name} to ${name}. Old links to your profile will stop working, and anything people saved in your programs starts over.`,
-      button: "Change my username", url: `${site}/settings?username=${token}`, after: "If it wasn't you, ignore it and change your password.",
+      button: "Change My Username", url: `${site}/settings?username=${token}`, after: "If it wasn't you, ignore it and change your password.",
     });
     res.json({});
   });

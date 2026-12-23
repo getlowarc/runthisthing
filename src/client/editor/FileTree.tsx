@@ -146,9 +146,9 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
   };
 
   const menuFor = (path: string): Item[] => chosen.length > 1 && isChosen(path) ? [["Delete", () => askDelete(withIt(path))]] : [
-    ["New file", () => create("file", path)],
-    ["New folder", () => create("folder", path)],
-    ...(isPage(path) && path !== main ? [["Set as main file", () => onMain(path)]] satisfies Item[] : []),
+    ["New File", () => create("file", path)],
+    ["New Folder", () => create("folder", path)],
+    ...(isPage(path) && path !== main ? [["Set as Main File", () => onMain(path)]] satisfies Item[] : []),
     ...(path ? [["Rename", () => rename(path)], ["Delete", () => askDelete([path])]] satisfies Item[] : []),
   ];
   const showMenu = (e: MouseEvent<HTMLElement>, path: string) => {
@@ -213,9 +213,9 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
     <div className="files">
       <div className="files-top">
         <span>Files</span>
-        <button className="btn btn-icon" title="New file" aria-label="New file" onClick={() => create("file")}><Icon svg={icons.newFile} /></button>
-        <button className="btn btn-icon" title="New folder" aria-label="New folder" onClick={() => create("folder")}><Icon svg={icons.newFolder} /></button>
-        <button className="btn btn-icon" title="Close all folders" aria-label="Close all folders" onClick={() => setOpen(new Set())}><Icon svg={icons.collapse} /></button>
+        <button className="btn btn-icon" title="New File" aria-label="New File" onClick={() => create("file")}><Icon svg={icons.newFile} /></button>
+        <button className="btn btn-icon" title="New Folder" aria-label="New Folder" onClick={() => create("folder")}><Icon svg={icons.newFolder} /></button>
+        <button className="btn btn-icon" title="Close All Folders" aria-label="Close All Folders" onClick={() => setOpen(new Set())}><Icon svg={icons.collapse} /></button>
       </div>
 
       <div
@@ -253,7 +253,7 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
               {Array.from({ length: row.depth }, (_, i) => <span key={i} className="guide" style={{ left: 16 + i * 12 }} />)}
               <span className={"arrow" + (isOpen ? " is-open" : "")}>{folder && <Icon svg={icons.chevron} />}</span>
               <span className="file-name" {...drag}><FileIcon path={path} open={isOpen} /><span className="cut">{nameOf(path)}</span></span>
-              {path === main && <span className="file-main" role="img" aria-label="Main file" title="Main file"><Icon svg={icons.home} /></span>}
+              {path === main && <span className="file-main" role="img" aria-label="Main File" title="Main File"><Icon svg={icons.home} /></span>}
               <button className="file-dots" tabIndex={-1} aria-label={"Options for " + nameOf(path)} onClick={e => showMenu(e, path)}><Icon svg={icons.dots} /></button>
             </div>
           );
@@ -295,7 +295,7 @@ function NameInput({ edit, files, pad, onDone }: InputProps) {
       <span className="arrow" />
       <FileIcon path={folder ? "x/" : name || "x"} />
       <input
-        ref={input} value={name} aria-label={folder ? "Folder name" : "File name"} aria-invalid={!!wrong} spellCheck={false} autoComplete="off"
+        ref={input} value={name} aria-label={folder ? "Folder Name" : "File Name"} aria-invalid={!!wrong} spellCheck={false} autoComplete="off"
         onChange={e => setName(e.target.value)}
         onBlur={() => end(error ? undefined : name)}
         onKeyDown={e => {

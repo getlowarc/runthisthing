@@ -48,23 +48,23 @@ export default async (swap: Swap) => {
   const button = (word: string, symbol: string, more: string, kind = "btn-second") => `<button class="btn ${kind} can-load" aria-label="${word}" title="${word}" ${more}><span>${icon(symbol)}<span class="word">${word}</span></span></button>`;
   $("do").insertAdjacentHTML("afterbegin", rank === 3 ? button("Edit", "pencil", `id="edit"`) : rank ? ""
     : t.invited ? button("Join", "check", `id="join"`, "btn-main") + button("Decline", "x", `id="no"`)
-    : t.asked && !t.open ? button("Cancel request", "x", `id="undo"`)
-    : button(t.open ? "Join" : "Ask to join", "user-plus", `id="join"`, "btn-main"));
+    : t.asked && !t.open ? button("Cancel Request", "x", `id="undo"`)
+    : button(t.open ? "Join" : "Ask to Join", "user-plus", `id="join"`, "btn-main"));
   $("options").onclick = () => {
-    const items: Item[] = [["Copy link", () => copyLink(location.href.split("#")[0]!)]];
+    const items: Item[] = [["Copy Link", () => copyLink(location.href.split("#")[0]!)]];
     if (rank && rank < 3) items.push(["Leave", async () => await sure(`Leave ${t.name}? Your programs come off the team too.`, "Leave", { save: async () => (await api(at + member(me.name!), {}, "DELETE")).error }) && again()]);
     if (rank < 3 && !t.reported) items.push(["Report", async () => {
       if (!me.name) return location.href = "/account";
       if (await askReport("team", t.name, async (reason, details) => (await api(at + "/report", { reason, details })).error)) { t.reported = true; tell("Reported.", "good"); }
     }]);
-    if (rank === 3) items.push(["Delete team", () => sure(`Delete ${t.name}? You can't undo this.`, "Delete", { save: async () => (await api(at, {}, "DELETE")).error || goTo("/teams") })]);
+    if (rank === 3) items.push(["Delete Team", () => sure(`Delete ${t.name}? You can't undo this.`, "Delete", { save: async () => (await api(at, {}, "DELETE")).error || goTo("/teams") })]);
     dots($("options"), items);
   };
   if ($("join")) $("join").onclick = () => me.name ? go($("join"), "/join", {}) : location.href = "/account";
   if ($("undo")) $("undo").onclick = () => go($("undo"), `/requests/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("no")) $("no").onclick = () => go($("no"), `/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("edit")) $("edit").onclick = async () => {
-    if (await ask(`<h2>Edit your team</h2>${imagePicks([...t.programs, ...mine], t)}
+    if (await ask(`<h2>Edit Your Team</h2>${imagePicks([...t.programs, ...mine], t)}
       <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(t.bio)}</textarea></label>${joinPicks(!!t.open)}${buttons("Save")}`, {
       wide: true,
       save: async get => (await api(at, { bio: get("bio"), open: !!get("open"), picture: programOf(get("img")), banner: programOf(get("banner")) }, "PATCH")).error,
@@ -90,7 +90,7 @@ export default async (swap: Swap) => {
     const b = (e.target as Element).closest<HTMLElement>("[data-member]"), m = b && t.members[b.dataset.member!];
     if (!m) return;
     const items: Item[] = [["Remove", async () => await sure(`Remove ${m.nick || m.name} from ${t.name}?`, "Remove", { save: async () => (await api(at + member(m.name), {}, "DELETE")).error }) && again()]];
-    if (rank === 3) items.unshift([m.role === "captain" ? "Make member" : "Make captain", () => go(b, member(m.name), { role: m.role === "captain" ? "member" : "captain" }, "PUT")]);
+    if (rank === 3) items.unshift([m.role === "captain" ? "Make Member" : "Make Captain", () => go(b, member(m.name), { role: m.role === "captain" ? "member" : "captain" }, "PUT")]);
     dots(b, items);
   };
 
@@ -106,7 +106,7 @@ export default async (swap: Swap) => {
   $("invite-list").onclick = (e: MouseEvent) => { const b = (e.target as Element).closest<HTMLElement>("[data-cancel]"); if (b) go(b, `/invites/${encodeURIComponent(b.dataset.cancel!)}`, {}, "DELETE"); };
 
   $("add").onclick = async () => {
-    if (await pickPrograms({ title: "Add programs", word: "Add", programs: toAdd, save: async ids => (await api(at + "/programs", { ids })).error })) again();
+    if (await pickPrograms({ title: "Add Programs", word: "Add", programs: toAdd, save: async ids => (await api(at + "/programs", { ids })).error })) again();
   };
 
   $("invite").onclick = async () => {
@@ -114,7 +114,7 @@ export default async (swap: Swap) => {
   };
 
   $("program-list").innerHTML = t.programs.map((p: any) => card({ ...toCard(p), dots: rank === 3 || p.by === me.name ? p.id : "" })).join("") || `<p class="none">No programs yet.</p>`;
-  $("program-list").onclick = (e: MouseEvent) => cardMenu(e, (id, b) => [["Take off the team", () => go(b, `/programs/${id}`, {}, "DELETE")]]);
+  $("program-list").onclick = (e: MouseEvent) => cardMenu(e, (id, b) => [["Take Off the Team", () => go(b, `/programs/${id}`, {}, "DELETE")]]);
 
   const programs = (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id }));
   $("write").onclick = async () => {
