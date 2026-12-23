@@ -470,7 +470,7 @@ main > .search.phone { width: 100%; margin-bottom: 8px; }
 .side-row .btn:not(.btn-icon) { width: auto; }
 
 /* stays at the bottom, and your programs scroll behind it */
-.side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: auto -12px 0; padding: 12px; border-top: 1px solid var(--press); background: var(--bg); font-size: 13px; }
+.side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: auto 0 0; padding: 12px 0; border-top: 1px solid var(--press); background: var(--bg); font-size: 13px; }
 @media (min-height: 480px) {
   .side-legal { position: sticky; bottom: 0; }
   .sidebar { scroll-padding-bottom: 104px; } /* so Tab never lands behind it */
