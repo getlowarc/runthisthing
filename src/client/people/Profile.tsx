@@ -4,10 +4,10 @@ import { effects } from "../../effects.ts";
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, Card, compact, Nick, PersonLink, Picks, type CardInfo } from "../Card.tsx";
+import { Avatar, Card, compact, Nick, PersonLink, Picks, type CardInfo, type TeamInfo } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
 import { Text } from "../comments/parts.tsx";
-import { ask, askReport, buttons, sure } from "../popup.ts";
+import { ask, askReport, buttons, imagePicks, sure } from "../popup.ts";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { openMenu, type Item } from "../menu.ts";
@@ -16,6 +16,7 @@ import { copyLink } from "../tell.ts";
 import { loadPosts, News, type Post } from "../news/News.tsx";
 import { best, followItems, followWord, friends, status, strangers, toggle, type Bond } from "./bond.ts";
 import { mount } from "../mount.ts";
+import { TeamCards, teamSorts } from "./Teams.tsx";
 import { esc, nickname } from "../page.ts";
 
 export type Person = { name: string; nick?: string; bio: string; img?: string; banner?: string; effect?: string };
@@ -27,6 +28,7 @@ type Props = {
   paid?: boolean;
   who: Person & { joined: Date; posts: number; comments: number };
   programs: (CardInfo & { likes: number; at: Date; fork: boolean; pinned: boolean })[];
+  teams: TeamInfo[];
   people: Person[];
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>;
@@ -40,13 +42,13 @@ type Props = {
 };
 
 const step = 24;
-const filters = { programs: ["Recent", "Top", "Forks", "Collabs"], posts: ["Recent", "Top"], comments: ["Recent", "Top"] };
+const filters = { programs: ["Recent", "Top", "Forks", "Collabs"], posts: ["Recent", "Top"], comments: ["Recent", "Top"], teams: teamSorts };
 type Kind = keyof typeof filters;
 const kinds = Object.keys(filters) as Kind[];
 const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The username, nickname or bio isn't appropriate", "Pretending to be someone else", "Under 13", ...urgent, "Something else"];
 
-export function Profile({ user, nick, img, paid, who: start, programs: startPrograms, people, lists, bonds: old, save, pin, follow, blocked, block, reported, report }: Props) {
+export function Profile({ user, nick, img, paid, who: start, programs: startPrograms, teams, people, lists, bonds: old, save, pin, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);
   const [programs, setPrograms] = useState(startPrograms);
   const [bonds, setBonds] = useState(old);
@@ -134,11 +136,11 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
           <span className="quiet">@{who.name}{user && !mine && status(bond) && " · " + status(bond)}</span>
         </div>
         <div className="profile-do">
-          {mine && <button className="btn btn-second" onClick={() => edit(who, programs.filter(p => !p.private), async to => {
+          {mine && <button className="btn btn-second" aria-label="Edit" onClick={() => edit(who, programs.filter(p => !p.private), async to => {
               const error = await save?.(to);
               if (!error) setWho({ ...who, ...to });
               return error;
-            }, paid)}><span>Edit</span></button>}
+            }, paid)}><span><Icon svg={icons.pencil} /><span className="word">Edit</span></span></button>}
           {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setFollow(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
           <button className="btn btn-icon" aria-label={"Options for " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
         </div>
@@ -163,7 +165,7 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
       </> : <nav className="tabs" aria-label="What they made">
         {kinds.map(k => <a key={k} className="btn" href={"#" + k} aria-current={k === kind ? "page" : undefined}><span>{k[0]!.toUpperCase() + k.slice(1)}</span></a>)}
       </nav>}
-      {!view && (kind === "programs" ? programs.length : who[kind]) > 1 && (
+      {!view && (kind === "programs" ? programs.length : kind === "teams" ? teams.length : who[kind]) > 1 && (
         <Picks label="Sort" words={choices} now={filter} onPick={s => { setSort(s); setMax(step); }} />
       )}
     </div>
@@ -187,7 +189,8 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
         })}
       </ul>
     </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={mine ? programs : []} start={start} plain saves />} />
-    : kind === "comments" ? <Comments key={filter} by={who.name} sort={filter} /> : <>
+    : kind === "comments" ? <Comments key={filter} by={who.name} sort={filter} />
+    : kind === "teams" ? <TeamCards teams={teams} sort={filter} mine={mine} /> : <>
       {!sorted.length && <p className="none">No {filter === "Private" ? "private programs" : filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
       <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} onPin={mine ? () => setPin(p.id!, !p.pinned) : undefined} />)}</div>
       {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
@@ -238,14 +241,9 @@ function Comments({ by, sort }: { by: string; sort: string }) {
   </>;
 }
 
-// pictures come from your programs' thumbnails, so nobody can upload anything
 const edit = (who: Person, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
-  const images = [...new Set([who.img, who.banner, ...programs.map(p => p.img)])].filter(img => !!img) as string[];
-  const nameOf = (img: string) => esc(programs.find(p => p.img === img)?.name ?? "The one you have now");
   const pick = (name: string, value: string, now = "") => `<input type="radio" name="${name}" value="${esc(value)}" ${value === now ? "checked" : ""}>`;
-  const choose = (name: "img" | "banner", label: string) => `<fieldset><legend>${label}</legend><div class="image-picks">${["", ...images].map(img =>
-    `<label title="${img ? nameOf(img) : "None"}">${pick(name, img, who[name])}${img ? `<img src="${esc(img)}" alt="${nameOf(img)}">` : "<span>None</span>"}</label>`).join("")}</div></fieldset>`;
-  return ask(`<h2>Edit your profile</h2>${images.length ? choose("img", "Picture") + choose("banner", "Banner") : ""}
+  return ask(`<h2>Edit your profile</h2>${imagePicks(programs, who)}
     <label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>
     ${paid ? `<fieldset><legend>Nickname effect</legend><div class="effect-picks">${["", ...effects].map(e => `<label>${pick("effect", e, who.effect)}${nickname(e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</label>`).join("")}</div></fieldset>` : ""}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>

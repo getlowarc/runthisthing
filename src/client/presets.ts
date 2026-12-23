@@ -74,7 +74,7 @@ export function showPresets(box: HTMLElement) {
   const draw = redraw = () => box.innerHTML = all().map(p => `<article class="card preset">
     <span class="card-thumb preset-look" aria-hidden="true">${eachMode(mode => half(p[mode]))}</span>
     <div class="card-info"><button class="card-name" value="${p.id}" aria-pressed="${p === picked()}" title="${esc(p.name)}">${esc(p.name)}</button></div>
-    ${options(p).length ? `<button class="btn btn-icon preset-dots" style="color: ${isDark(p.dark.bg) ? "#fff" : "#000"}" value="${p.id}" aria-label="Options for ${esc(p.name)}" aria-haspopup="menu">${icon("dots")}</button>` : ""}
+    ${options(p).length ? `<button class="btn btn-icon card-dots" style="color: ${isDark(p.dark.bg) ? "#fff" : "#000"}" value="${p.id}" aria-label="Options for ${esc(p.name)}" aria-haspopup="menu">${icon("dots")}</button>` : ""}
   </article>`).join("") + `<button class="card preset-add" aria-label="Add preset" title="Add preset"${all().length < most ? "" : " hidden"}>${icon("plus")}</button>`;
 
   /** Saves, then goes back to that preset, since drawing them again loses your place */
@@ -127,7 +127,7 @@ export function showPresets(box: HTMLElement) {
     const b = (e.target as Element).closest("button");
     if (!b) return;
     if (b.classList.contains("preset-add")) return void edit();
-    if (b.classList.contains("preset-dots")) return openMenu(b, options(find(b.value)!));
+    if (b.classList.contains("card-dots")) return openMenu(b, options(find(b.value)!));
     on = b.value;
     keep();
   };

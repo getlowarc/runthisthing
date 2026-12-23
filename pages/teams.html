@@ -14,19 +14,13 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main data-page="teams" class="program settings" inert>
-    <div class="page-top"><h1>Teams</h1></div>
+  <main data-page="teams" class="program" inert>
+    <div class="page-top teams-top"><h1>Teams</h1><div id="sort"></div><button class="btn btn-main" id="new" aria-label="New team" aria-haspopup="dialog"><span><svg aria-hidden="true"><use href="#plus"/></svg>New</span></button></div>
     <section id="invites-box" hidden>
       <div class="page-top"><h2>Invites</h2></div>
       <ul class="person-list" id="invites"></ul>
     </section>
-    <ul class="person-list" id="teams"></ul>
-    <form class="account" id="new">
-      <h2>New team</h2>
-      <label>Name <input name="name" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,29}" title="2 to 30 letters, numbers, - and _" maxlength="30" autocomplete="off" required></label>
-      <label>Bio <input name="bio" maxlength="200" autocomplete="off"></label>
-      <button class="btn btn-main can-load"><span>Make team</span></button>
-    </form>
+    <div id="teams"></div>
   </main>
   </div>
 

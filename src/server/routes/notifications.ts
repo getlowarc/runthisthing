@@ -13,7 +13,12 @@ export const notes = `
     UNION ALL
     SELECT iif(EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1), 'owner', 'invite'), i.created, p.owner, p.id, NULL, NULL FROM invites i JOIN programs p ON p.id = i.program WHERE i.person = ?1
     UNION ALL
-    SELECT 'team', i.created, (SELECT person FROM team_members WHERE team = i.team AND role = 'leader'), NULL, NULL, i.team FROM team_invites i WHERE i.person = ?1
+    SELECT kind, at, who, NULL, NULL, team FROM (
+      SELECT 'team' AS kind, i.created AS at, (SELECT person FROM team_members WHERE team = i.team AND role = 'leader') AS who, i.team FROM team_invites i WHERE i.person = ?1
+      UNION ALL
+      SELECT 'team-ask', r.created, r.person, r.team FROM team_requests r JOIN team_members m ON m.team = r.team AND m.person = ?1 AND m.role <> 'member'
+      UNION ALL
+      SELECT 'team-in', joined, let_in, team FROM team_members WHERE person = ?1 AND let_in IS NOT NULL)
     UNION ALL
     SELECT iif(t.id IS NULL, 'comment', 'reply'), c.created, c.author, c.program, c.post, c.id FROM comments c LEFT JOIN comments t ON t.id = c.parent
       WHERE (c.program IN (SELECT program FROM developers WHERE person = ?1) OR c.post IN (SELECT id FROM posts WHERE author = ?1)
@@ -41,7 +46,7 @@ export function notifications(db: D1Database, userId: (req: Request) => Promise<
       SELECT n.kind, n.at, n.program, n.post, n.comment, o.name, o.nick, p.name AS programName, t.name AS team,
         substr(c.text, 1, 140) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
       FROM (${notes}) n JOIN people o ON o.id = n.who
-        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind <> 'team' LEFT JOIN teams t ON t.id = n.comment AND n.kind = 'team'
+        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind NOT LIKE 'team%' LEFT JOIN teams t ON t.id = n.comment AND n.kind LIKE 'team%'
       ORDER BY n.at DESC LIMIT 50`).bind(me).all<{ at: number }>(),
       db.prepare(`SELECT 'removed' AS kind, created AS at, kind AS removedKind, what AS text, reason, created > (SELECT seen FROM people WHERE id = ?1) AS new
         FROM removals WHERE person = ?1 ORDER BY created DESC LIMIT 50`).bind(me).all<{ at: number }>()]);

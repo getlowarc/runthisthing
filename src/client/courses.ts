@@ -1,8 +1,13 @@
 // The courses in courses/. README.md in there says how to make one
+import { pass } from "../quizzes.ts";
 import { api } from "./account/account.ts";
 
-export type Lesson = { id: string; name: string; video?: string };
-export type Course = { id: string; folder: string; name: string; order: number; picture?: string; lessons: Lesson[] };
+export type Lesson = { id: string; name: string; video?: string; quiz?: boolean; test?: boolean };
+export type Unit = { name: string; lessons: Lesson[] };
+export type Course = { id: string; folder: string; name: string; order: number; picture?: string; units: Unit[]; lessons: Lesson[] };
+
+/** Its icon, and what it's called on its own and when there are more */
+export const kindOf = (l: Lesson) => l.quiz ? ["help-circle", "Quiz", "quizzes"] as const : l.test ? ["clipboard-check", "Test", "tests"] as const : l.video ? ["player-play", "Video", "videos"] as const : ["file-text", "Article", "articles"] as const;
 
 // the made-up ones in tests/ never go on the real site
 const test = import.meta.env.DEV;
@@ -12,13 +17,17 @@ const pictures = { ...import.meta.glob<string>("../../courses/*/*.{png,jpg,webp,
 
 export const courses = Object.entries(found).map(([path, course]): Course => {
   const folder = path.slice(0, -"course.json".length);
-  return { ...course, id: folder.split("/").at(-2)!, folder };
+  return { ...course, id: folder.split("/").at(-2)!, folder, lessons: course.units.flatMap(u => u.lessons) };
 }).sort((a, b) => a.order - b.order);
 
-/** The ids of the lessons you finished in each course */
-export const getFinished = async () => {
-  const { data, error } = await api("/progress"), all = error ? [] : data as { course: string; lesson: string }[];
-  return (course: Course) => new Set(all.filter(p => p.course === course.id && course.lessons.some(l => l.id === p.lesson)).map(p => p.lesson));
+/** The ids of the lessons you finished in each course, and your best scores */
+export const getProgress = async () => {
+  const { data, error } = await api("/progress"), all = error ? [] : data as { course: string; lesson: string; score: number | null }[];
+  const mine = (course: Course, l: Lesson) => all.find(p => p.course === course.id && p.lesson === l.id);
+  return {
+    finished: (course: Course) => new Set(course.lessons.filter(l => { const p = mine(course, l); return p && (!l.test || (p.score ?? 0) >= pass); }).map(l => l.id)),
+    best: (course: Course, l: Lesson) => mine(course, l)?.score ?? undefined,
+  };
 };
 
 export const picture = (course: Course, file = course.picture) => file && pictures[course.folder + file];

@@ -246,7 +246,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       await db.batch([
         db.prepare("UPDATE programs SET private = ? WHERE id = ? AND owner = ?").bind(+hide, id, me),
         // these would keep showing its picture to everyone
-        ...["picture", "banner"].map(c => db.prepare(`UPDATE people SET ${c} = NULL WHERE ${c} = ?1 AND ${hidden}`).bind(id)),
+        ...["people", "teams"].flatMap(t => ["picture", "banner"].map(c => db.prepare(`UPDATE ${t} SET ${c} = NULL WHERE ${c} = ?1 AND ${hidden}`).bind(id))),
         db.prepare(`DELETE FROM team_programs WHERE program = ?1 AND ${hidden}`).bind(id),
       ]);
       return void res.json({});

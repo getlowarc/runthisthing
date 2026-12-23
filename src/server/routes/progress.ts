@@ -1,4 +1,4 @@
-// Which lessons you finished
+// Which lessons you finished. Quizzes and tests save theirs in quizzes.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 
@@ -6,7 +6,7 @@ export function progress(db: D1Database, userId: (req: Request) => Promise<strin
   const router = Router();
 
   router.get("/progress", async (req, res) => {
-    const { results } = await db.prepare("SELECT course, lesson FROM progress WHERE person = ?").bind(await userId(req) ?? "").all();
+    const { results } = await db.prepare("SELECT course, lesson, score FROM progress WHERE person = ?").bind(await userId(req) ?? "").all();
     res.json(results);
   });
 

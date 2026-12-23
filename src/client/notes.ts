@@ -11,12 +11,15 @@ type Note = { kind: string; at: number; new?: number; name?: string; nick?: stri
 const about = (n: Note, link: (words: string, to: string) => string): [string, string] => {
   const program = `/program/${n.program}`, at = n.program ? `${program}/discussion#comment-${n.comment}` : `/#comment-${n.comment}`;
   const who = link(n.nick || n.name || "", profileOf(n.name ?? "")), on = (to = program) => link(n.programName ?? "", to);
+  const team = `/team/${encodeURIComponent(n.team ?? "")}`;
   const kinds: Record<string, () => [string, string]> = {
     follow: () => [`${who} followed you`, profileOf(n.name!)],
     fork: () => [`${who} forked ${on()}`, program],
     invite: () => [`${who} invited you to ${on("/")}`, "/"], // you say yes on News
     owner: () => [`${who} wants you to be the owner of ${on(program + "/developers")}`, program + "/developers"],
-    team: () => { const to = `/team/${encodeURIComponent(n.team ?? "")}`; return [`${who} invited you to the team ${link(n.team ?? "", to)}`, to]; },
+    team: () => [`${who} invited you to the team ${link(n.team ?? "", team)}`, team],
+    "team-ask": () => [`${who} wants to join ${link(n.team ?? "", team + "#members")}`, team + "#members"],
+    "team-in": () => [`${who} let you join ${link(n.team ?? "", team)}`, team],
     comment: () => [`${who} commented on ${n.program ? on() : "your post"}`, at],
     reply: () => [`${who} replied on ${n.program ? on() : "a post"}`, at],
     removed: () => n.removedKind?.endsWith("-name") ? [{ "got-name": "You got the username you asked for", "no-name": "You can't have the username you asked for", "lost-name": "You weren't using your username, so someone else has it now" }[n.removedKind as "no-name"], n.removedKind === "no-name" ? "/settings" : "/profile"] : [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your username" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "nickname, picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind as "post"]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "/legal#guidelines"],

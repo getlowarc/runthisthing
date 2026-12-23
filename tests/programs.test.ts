@@ -19,6 +19,7 @@ import { programs } from "../src/server/routes/programs.ts";
 import { randomBytes } from "node:crypto";
 import { apply, changes, emptyTrash, readCode, useFiles } from "../src/server/blobs.ts";
 import { progress } from "../src/server/routes/progress.ts";
+import { quizzes } from "../src/server/routes/quizzes.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
 import { teams } from "../src/server/routes/teams.ts";
@@ -33,7 +34,12 @@ useFiles({ put: async (k: string, v: Buffer) => { inR2.set(k, Buffer.from(v)); }
 // D1 is stricter than node:sqlite in places, so this checks those too
 function fakeD1(db: DatabaseSync) {
   const plain = (row: any) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v instanceof Uint8Array ? [...v] : v])); // what D1 does with bytes
-  const prepare = (sql: string, values: any[] = []): any => (assert.ok((sql.match(/\bUNION\b/g) ?? []).length < 5, "D1 allows 5 parts in a UNION"), {
+  // each set of brackets counts on its own
+  const unions = (sql: string): number => {
+    const inner: string[] = [], flat = sql.replace(/\([^()]*\)/g, m => (inner.push(m.slice(1, -1)), ""));
+    return Math.max((flat.match(/\bUNION\b/g) ?? []).length * +!inner.length, ...inner.map(unions), inner.length ? unions(flat) : 0);
+  };
+  const prepare = (sql: string, values: any[] = []): any => (assert.ok(unions(sql) < 5, "D1 allows 5 parts in a UNION"), {
     bind: (...v: any[]) => prepare(sql, v),
     first: async () => { const row = db.prepare(sql).get(...values); return row ? plain(row) : null; },
     all: async () => ({ results: db.prepare(sql).all(...values).map(plain) }),
@@ -59,7 +65,7 @@ async function start(wait = 0) {
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( dev(fakeD1(db), who), people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( dev(fakeD1(db), who), people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), quizzes(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -260,7 +266,7 @@ test("handing a program over", async () => {
     await call("POST", `/${id}/join`, who, {});
   }
   await call("POST", "/teams", "a", { name: "Rockets" });
-  await call("PUT", `/teams/Rockets/programs/${id}`, "a", {});
+  await call("POST", "/teams/Rockets/programs", "a", { ids: [id] });
 
   assert.deepEqual([await offer("mossy", "b"), await offer("orbitkid"), await offer("nobody"), await offer("mossy", "")], [403, 403, 403, 403]);
   assert.deepEqual([await offer("newperson"), await offer("mossy")], [200, 200]); // only the last one counts
@@ -289,13 +295,13 @@ test("handing a program over", async () => {
 test("badges on comments", async () => {
   const { call, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: "x", files })).data;
-  for (const [path, to] of [["/teams", { name: "Rockets" }], ["/teams/Rockets/invites", { name: "newperson" }], [`/${id}/developers`, { name: "mossy" }]] as const) await call("POST", path, "a", to);
+  for (const [path, to] of [["/teams", { name: "Rockets" }], ["/teams/Rockets/invites", { names: ["newperson"] }], [`/${id}/developers`, { name: "mossy" }]] as const) await call("POST", path, "a", to);
   await call("POST", "/teams/Rockets/join", "c", {});
   await call("POST", `/${id}/join`, "b", {});
   const say = async (who: string, on: string) => { const { developer, team } = (await call("POST", on + "/comments", who, { text: "hi" })).data; return [developer, team]; };
   const look = async (on: string) => (await call("GET", on + "/comments")).data.sort((a: any, b: any) => a.id - b.id).map((c: any) => [c.developer, c.team]);
   assert.deepEqual([await say("a", "/" + id), await say("b", "/" + id), await say("c", "/" + id)], [[1, 0], [1, 0], [0, 0]]);
-  await call("PUT", `/teams/Rockets/programs/${id}`, "a", {});
+  await call("POST", "/teams/Rockets/programs", "a", { ids: [id] });
   assert.deepEqual(await look("/" + id), [[1, 1], [1, 0], [0, 1]]);
   const post = "/posts/" + (await call("POST", "/posts", "a", { text: "news", team: "Rockets" })).data.id, plain = "/posts/" + (await call("POST", "/posts", "a", { text: "mine" })).data.id;
   assert.deepEqual([await say("b", post), await say("c", post), await say("c", plain)], [[0, 0], [0, 1], [0, 0]]);
@@ -852,8 +858,8 @@ test("teams", async () => {
   assert.deepEqual([await status("POST", "/teams", "a", { name: "Rockets", bio: "we fly" }), await status("POST", "/teams", "b", { name: "rockets" })], [201, 409]);
 
   // invites: only captains and up, and you join from your own invite
-  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "b", { name: "mossy" }), await status("POST", "/teams/Rockets/join", "b")], [403, 403]);
-  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), await status("POST", "/teams/Rockets/invites", "a", { name: "newperson" })], [201, 201]);
+  assert.equal(await status("POST", "/teams/Rockets/invites", "b", { names: ["mossy"] }), 403);
+  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "a", { names: ["mossy"] }), await status("POST", "/teams/Rockets/invites", "a", { names: ["newperson"] })], [201, 201]);
   assert.deepEqual([(await team()).invites.map((p: any) => p.name).sort(), (await team("b")).invited, (await team("b")).invites], [["mossy", "newperson"], true, []]);
   assert.deepEqual((await call("GET", "/notifications", "b")).data.map((n: any) => [n.kind, n.name, n.team]), [["team", "orbitkid", "Rockets"]]);
   assert.deepEqual([await status("POST", "/teams/Rockets/join", "b"), await status("DELETE", "/teams/Rockets/invites/newperson", "c")], [200, 200]);
@@ -863,25 +869,94 @@ test("teams", async () => {
   // captains
   assert.deepEqual([await status("PUT", "/teams/Rockets/members/mossy", "b", { role: "captain" }), await status("PUT", "/teams/Rockets/members/orbitkid", "a", { role: "member" })], [403, 404]);
   assert.equal(await status("PUT", "/teams/Rockets/members/mossy", "a", { role: "captain" }), 200);
-  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "b", { name: "newperson" }), await status("POST", "/teams/Rockets/join", "c")], [201, 200]);
+  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "b", { names: ["newperson"] }), await status("POST", "/teams/Rockets/join", "c")], [201, 200]);
   assert.deepEqual([await status("DELETE", "/teams/Rockets/members/orbitkid", "b"), await status("DELETE", "/teams/Rockets/members/newperson", "b")], [403, 200]);
 
   // programs: the owner adds them, the owner or the leader takes them off, and leaving takes yours off
   const mine = (await call("POST", "/", "b", { name: "Rocket game", files })).data.id;
   const theirs = (await call("POST", "/", "a", { name: "Map", files })).data.id;
-  assert.deepEqual([await status("PUT", `/teams/Rockets/programs/${theirs}`, "b"), await status("PUT", `/teams/Rockets/programs/${mine}`, "c"), await status("PUT", `/teams/Rockets/programs/${mine}`, "b"), await status("PUT", `/teams/Rockets/programs/${theirs}`, "a")], [403, 403, 200, 200]);
+  assert.deepEqual([await status("POST", "/teams/Rockets/programs", "b", { ids: [theirs] }), await status("POST", "/teams/Rockets/programs", "c", { ids: [mine] }), await status("POST", "/teams/Rockets/programs", "b", { ids: [mine] }), await status("POST", "/teams/Rockets/programs", "a", { ids: [theirs] })], [403, 403, 201, 201]);
   assert.deepEqual((await team("")).programs.map((p: any) => p.name).sort(), ["Map", "Rocket game"]);
   assert.deepEqual([await status("DELETE", `/teams/Rockets/programs/${theirs}`, "b"), await status("DELETE", `/teams/Rockets/programs/${theirs}`, "a")], [403, 200]);
   assert.deepEqual([await status("DELETE", "/teams/Rockets/members/orbitkid", "a"), await status("DELETE", "/teams/Rockets/members/mossy", "b")], [403, 200]);
   assert.deepEqual([(await team()).programs, (await team()).members.length], [[], 1]);
 
   // blocked people can't be invited, blocking takes back an invite, and deleting the team is the leader's
-  assert.equal(await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), 201);
+  assert.equal(await status("POST", "/teams/Rockets/invites", "a", { names: ["mossy"] }), 201);
   await call("PUT", "/people/mossy/block", "a", {});
   assert.deepEqual([(await team()).invites, await status("POST", "/teams/Rockets/join", "b")], [[], 403]);
-  assert.equal(await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), 403);
+  assert.equal(await status("POST", "/teams/Rockets/invites", "a", { names: ["mossy"] }), 403);
   assert.deepEqual([await status("PATCH", "/teams/Rockets", "a", { bio: "new" }), (await team()).bio], [200, "new"]);
   assert.deepEqual([await status("DELETE", "/teams/Rockets", "b"), await status("DELETE", "/teams/Rockets", "a"), (await call("GET", "/teams/Rockets", "a")).status], [403, 200, 404]);
+  close();
+});
+
+test("team pictures, and being on more than one team", async () => {
+  const { call, db, close } = await start();
+  const make = async (who: string, name: string) => { const { id } = (await call("POST", "/", who, { name, files })).data; db.prepare("UPDATE programs SET thumb = 1 WHERE id = ?").run(id); return id; };
+  const [mine, theirs, other] = [await make("a", "Mine"), await make("b", "Theirs"), await make("c", "Other")];
+  for (const name of ["Rockets", "Comets"]) assert.equal((await call("POST", "/teams", "a", { name })).status, 201);
+  await call("POST", "/teams", "b", { name: "Moss" });
+  for (const [team, who, name] of [["Rockets", "a", "mossy"], ["Moss", "b", "orbitkid"]]) await call("POST", `/teams/${team}/invites`, who, { names: [name] });
+  await call("POST", "/teams/Rockets/join", "b");
+  await call("POST", "/teams/Moss/join", "a");
+  const names = async (who: string) => (await call("GET", "/teams", who)).data.teams.map((t: any) => t.name).sort();
+  assert.deepEqual([await names("a"), await names("b")], [["Comets", "Moss", "Rockets"], ["Moss", "Rockets"]]);
+
+  const set = async (body: object, who = "a") => (await call("PATCH", "/teams/Rockets", who, { bio: "", ...body })).status;
+  const see = async () => { const t = (await call("GET", "/teams/Rockets")).data; return [t.img, t.banner].map(i => i && i.split("/")[3]); };
+  await call("POST", "/teams/Rockets/programs", "b", { ids: [theirs] });
+  assert.deepEqual([await set({ picture: mine, banner: theirs }, "b"), await set({ picture: mine, banner: theirs }), await see()], [403, 200, [mine, theirs]]);
+  assert.match((await call("GET", "/teams", "b")).data.teams.find((t: any) => t.name === "Rockets").img, new RegExp(mine));
+  assert.deepEqual([await set({}), await see()], [200, [mine, theirs]]); // only the bio
+  assert.deepEqual([await set({ picture: other }), await see()], [200, [null, theirs]]); // not on the team
+  await call("DELETE", "/teams/Rockets/members/mossy", "b"); // takes the program off, and the banner with it
+  assert.deepEqual([await see(), await set({ banner: theirs }), await see()], [[null, null], 200, [null, null]]);
+  await set({ picture: mine });
+  db.exec("UPDATE people SET paid = 8640000000000000 WHERE id = 'a'");
+  assert.deepEqual([(await call("PATCH", "/" + mine, "a", { private: true })).status, await see()], [200, [null, null]]);
+  close();
+});
+
+test("open and private teams", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'visitor')");
+  const status = async (method: string, path: string, who: string, body = {}) => (await call(method, "/teams" + path, who, body)).status;
+  const team = async (who = "a", name = "Rockets") => (await call("GET", "/teams/" + name, who)).data;
+  const names = (list: any[]) => list.map(p => p.name).sort(), kinds = async (who: string) => (await call("GET", "/notifications", who)).data.map((n: any) => [n.kind, n.name, n.team]);
+  await status("POST", "", "a", { name: "Rockets" });
+  await status("POST", "", "a", { name: "Comets", open: true });
+  assert.deepEqual([(await team()).open, (await team("a", "Comets")).open], [0, 1]);
+
+  // open: straight in. Private: you ask, and only the leader and captains see it or answer
+  assert.deepEqual([await status("POST", "/Comets/join", ""), await status("POST", "/Comets/join", "nameless"), await status("POST", "/Comets/join", "b"), (await team("b", "Comets")).role], [401, 403, 200, "member"]);
+  for (const who of ["b", "c", "d"]) assert.deepEqual((await call("POST", "/teams/Rockets/join", who)).data, { joined: false });
+  assert.deepEqual([names((await team()).requests), (await team("b")).requests, (await team("b")).asked, (await team("b")).role], [["mossy", "newperson", "visitor"], [], true, ""]);
+  assert.deepEqual((await kinds("a")).sort(), [["team-ask", "mossy", "Rockets"], ["team-ask", "newperson", "Rockets"], ["team-ask", "visitor", "Rockets"]]);
+  assert.deepEqual([await status("POST", "/Rockets/requests/mossy", "b"), await status("DELETE", "/Rockets/requests/mossy", "c"), await status("POST", "/Rockets/requests/mossy", "a"), await status("POST", "/Rockets/requests/mossy", "a")], [403, 403, 200, 404]);
+  assert.deepEqual([await kinds("b"), (await team("b")).role, (await team("b")).requests], [[["team-in", "orbitkid", "Rockets"]], "member", []]); // members don't see who's asking
+  assert.deepEqual([await status("POST", "/Rockets/requests/newperson", "b"), await status("PUT", "/Rockets/members/mossy", "a", { role: "captain" }), await status("DELETE", "/Rockets/requests/newperson", "b"), await status("DELETE", "/Rockets/requests/visitor", "d")], [403, 200, 200, 200]);
+  assert.deepEqual((await team()).requests, []);
+
+  // inviting someone who asked lets them in, and it's all of them or none
+  await status("POST", "/Rockets/join", "c");
+  assert.deepEqual([await status("POST", "/Rockets/invites", "b", { names: ["newperson", "nobody"] }), (await team()).invites, await status("POST", "/Rockets/invites", "b", { names: ["newperson", "Visitor"] })], [404, [], 201]);
+  assert.deepEqual([names((await team()).members), names((await team()).invites), (await team()).requests], [["mossy", "newperson", "orbitkid"], ["visitor"], []]);
+
+  // blocking the leader takes back what you asked, and neither kind lets you in after
+  await status("DELETE", "/Rockets/invites/visitor", "d");
+  await status("POST", "/Rockets/join", "d");
+  await call("PUT", "/people/visitor/block", "a", {});
+  assert.deepEqual([(await team()).requests, await status("POST", "/Rockets/join", "d"), await status("POST", "/Comets/join", "d")], [[], 403, 403]);
+
+  // only the leader changes it
+  assert.deepEqual([await status("PATCH", "/Rockets", "b", { bio: "", open: true }), await status("PATCH", "/Rockets", "a", { bio: "", open: true }), (await team()).open, await status("PATCH", "/Rockets", "a", { bio: "" }), (await team()).open], [403, 200, 1, 200, 1]);
+
+  // pins are your own, and profiles list your teams
+  assert.deepEqual([await status("PUT", "/Comets/pin", "b"), await status("PUT", "/Comets/pin", "d")], [200, 403]);
+  const on = async (who: string) => (await call("GET", "/people/" + who)).data.teams.map((t: any) => [t.name, t.role, t.pinned, t.members, t.programs]).sort();
+  assert.deepEqual([await on("mossy"), await on("orbitkid")], [[["Comets", "member", 1, 2, 0], ["Rockets", "captain", 0, 3, 0]], [["Comets", "leader", 0, 2, 0], ["Rockets", "leader", 0, 3, 0]]]);
+  assert.deepEqual([await status("DELETE", "/Comets/pin", "b"), (await on("mossy"))[0][2]], [200, 0]);
   close();
 });
 
@@ -1165,6 +1240,29 @@ test("finish lessons", async () => {
   close();
 });
 
+test("quizzes and tests", async () => {
+  const { call, db, close } = await start(), quiz = "/quizzes/game/quiz", final = "/quizzes/game/final";
+  const questions = [1, 2, 3, 4, 5].map(n => ({ ask: "q" + n, choices: ["yes", "no"], right: "yes", why: "secret" }));
+  for (const [id, test] of [["quiz", 0], ["final", 1]]) db.prepare("INSERT INTO quizzes VALUES ('game', ?, ?, ?)").run(id!, test!, JSON.stringify(questions));
+  const answer = (at: string, right: number, who = "a") => call("POST", at, who, { choices: questions.map((_, i) => i < right ? "yes" : "no") });
+  const saved = async (who = "a") => (await call("GET", "/progress", who)).data.map((p: any) => [p.lesson, p.score]);
+
+  for (const at of [quiz, final]) assert.deepEqual((await call("GET", at)).data[0], { ask: "q1", choices: ["yes", "no"] }); // no answers in there
+  assert.equal((await call("GET", "/quizzes/game/nope")).status, 404);
+  assert.deepEqual((await call("POST", quiz + "/check", "", { question: 0, choice: "no" })).data, { right: "yes", why: "secret" });
+  for (const [at, body] of [[final, { question: 0, choice: "no" }], [quiz, { question: 9, choice: "no" }], [quiz, { question: "length", choice: "no" }], [quiz, { question: 0, choice: "maybe" }], [quiz, {}]] as const) assert.equal((await call("POST", at + "/check", "a", body)).status, 400);
+  for (const choices of [undefined, [], ["yes"], Array(5).fill("maybe"), Array(6).fill("yes")]) assert.equal((await call("POST", final, "a", { choices })).status, 400);
+
+  assert.deepEqual((await answer(final, 3)).data, { right: 3, of: 5, score: 60, best: 60 });
+  assert.deepEqual((await answer(final, 4)).data, { right: 4, of: 5, score: 80, best: 80 });
+  assert.deepEqual((await answer(final, 1)).data, { right: 1, of: 5, score: 20, best: 80 });
+  for (const who of ["", "nameless"]) assert.deepEqual((await answer(final, 5, who)).data, { right: 5, of: 5, score: 100 });
+  await call("PUT", "/progress/game/quiz", "a", {});
+  await answer(quiz, 2);
+  assert.deepEqual([await saved(), await saved("b")], [[["final", 80], ["quiz", 40]], []]);
+  close();
+});
+
 test("storing only what changed never loses anything", () => {
   let seed = 1;
   const random = (n: number) => (seed = seed * 48271 % 2147483647) % n, line = () => ["}", "", "a", "b", "\\", "x\\n", "é\"", "{", "  go();"][random(9)]!;
@@ -1396,7 +1494,7 @@ test("private programs don't show up anywhere", async () => {
   await call("POST", `/${id}/join`, "b");
   await call("POST", `/${id}/developers`, "a", { name: "invited" });
   await call("POST", "/teams", "a", { name: "Rockets" });
-  assert.equal((await call("PUT", `/teams/Rockets/programs/${id}`, "a")).status, 200);
+  assert.equal((await call("POST", "/teams/Rockets/programs", "a", { ids: [id] })).status, 201);
   await call("PUT", "/me", "a", { picture: id, banner: id });
   const post = (await call("POST", "/posts", "a", { text: "look", program: id })).data.id;
   const said = (await call("POST", `/${id}/comments`, "c", { text: "hi" })).data.id;
@@ -1420,7 +1518,7 @@ test("private programs don't show up anywhere", async () => {
     "programs.ts": ["/at/orbitkid/secretname", "/", "/?q=secret", "/?sort=top", "/?sort=recent", "/invites", `/${id}`, `/${id}/thumb`, `/${id}/forks`, `/${fork}`, `/${fork}/forks`, `/${id}/suggestions`, `/${id}/suggestions/${sent}`, `/${id}/developers`, `/${id}/versions`, `/${id}/versions/${version}`, `/${back}`, `/${born.id}`],
     "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
     "people.ts": ["/me", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
-    "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"],
+    "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
     "pages.ts": ["/sitemap.xml"], "reports.ts": ["/reports", "/suspensions"], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos"],
   };
@@ -1465,7 +1563,7 @@ test("private programs don't show up anywhere", async () => {
   for (const who of ["a", "b"]) assert.deepEqual([(await call("GET", "/" + id, who)).data.files, (await call("GET", "/" + id, who)).data.runsAt], [secret, "private-runthisthing-" + id]);
   assert.ok((await call("GET", "/people/orbitkid", "b")).data.programs.some((p: any) => p.id === id && p.private));
   assert.deepEqual([(await call("GET", `/${id}/comments`, "a")).status, (await call("POST", `/${id}/comments`, "a", { text: "x" })).status, (await call("POST", `/${id}/fork`, "b", {})).status], [404, 404, 403]);
-  assert.deepEqual([(await call("PUT", `/teams/Rockets/programs/${id}`, "a")).status, (await call("POST", "/posts", "a", { text: "x", program: id })).status], [403, 403]);
+  assert.deepEqual([(await call("POST", "/teams/Rockets/programs", "a", { ids: [id] })).status, (await call("POST", "/posts", "a", { text: "x", program: id })).status], [403, 403]);
   const plain = (await call("POST", "/posts", "a", { text: "plain" })).data.id;
   assert.equal((await call("PATCH", "/posts/" + plain, "a", { text: "plain", program: id })).status, 403);
   await call("PUT", `/${id}/pin`, "b");

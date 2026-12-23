@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "./editor/Icon.tsx";
 import * as icons from "./icons.ts";
 import { avatar, typeIcon } from "./page.ts";
@@ -34,23 +35,36 @@ export const PersonLink = ({ name, nick, effect, className }: { name: string; ni
   {nick && nick !== name && className !== "card-by" && <>{" "}<span className="handle quiet">@{name}</span></>}
 </>;
 
-export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers, private: hidden, pinned, onPin }: CardInfo & Pin) => (
+type Shell = Pin & { name: string; url: string; picture: ReactNode; who: ReactNode; counts?: readonly (readonly [svg: string, n: number, word: string])[]; hidden?: boolean; newTab?: boolean };
+const Shell = ({ name, url, picture, who, counts, hidden, newTab, pinned, onPin }: Shell) => (
   <article className="card">
-    <Picture img={img} type={type} kind="card-thumb" />
+    {picture}
     <div className="card-info">
-      <a className="card-name" href={url} target="_blank" title={name}>{!!hidden && <span className="is-private" title="Private"><Icon svg={icons.lock} /><span className="unseen">Private </span></span>}{name}</a>
+      <a className="card-name" href={url} target={newTab ? "_blank" : undefined} title={name}>{hidden && <span className="is-private" title="Private"><Icon svg={icons.lock} /><span className="unseen">Private </span></span>}{name}</a>
       <div className="card-who">
-        <PersonLink name={by} nick={byNick} className="card-by" />
+        {who}
         {onPin ? <button className="card-pin" aria-label={"Pin " + name} title={pinned ? "Unpin" : "Pin"} aria-pressed={!!pinned} onClick={onPin}><Icon svg={icons.pin} /></button>
           : pinned && <span className="card-pin" role="img" aria-label="Pinned" title="Pinned"><Icon svg={icons.pin} /></span>}
       </div>
-      {likes !== undefined && (
+      {counts && (
         <div className="card-counts">
-          {([[icons.thumbUp, likes, "likes"], [icons.fork, forks ?? 0, "forks"], [icons.users, developers ?? 1, "developers"]] as const).map(([svg, n, word]) => (
+          {counts.map(([svg, n, word]) => (
             <span key={word} title={`${n} ${word}`}><Icon svg={svg} />{compact(n)}<span className="unseen"> {word}</span></span>
           ))}
         </div>
       )}
     </div>
   </article>
+);
+
+export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers, private: hidden, pinned, onPin }: CardInfo & Pin) => (
+  <Shell name={name} url={url} newTab hidden={!!hidden} pinned={pinned} onPin={onPin} picture={<Picture img={img} type={type} kind="card-thumb" />} who={<PersonLink name={by} nick={byNick} className="card-by" />}
+    counts={likes === undefined ? undefined : [[icons.thumbUp, likes, "likes"], [icons.fork, forks ?? 0, "forks"], [icons.users, developers ?? 1, "developers"]]} />
+);
+
+export type TeamInfo = { name: string; img?: string; role: string; members: number; programs: number; pinned?: number; joined: number };
+export const TeamCard = ({ name, img, role, members, programs, pinned, onPin }: TeamInfo & { onPin?: () => void }) => (
+  <Shell name={name} url={"/team/" + encodeURIComponent(name)} pinned={!!pinned} onPin={onPin} who={role === "member" ? <span className="quiet">Member</span> : <span className="badge">{role}</span>}
+    picture={img ? <img className="card-thumb" src={img} alt="" loading="lazy" /> : <span className="card-thumb card-empty"><Icon svg={icons.team} /></span>}
+    counts={[[icons.users, members, members === 1 ? "member" : "members"], [icons.world, programs, programs === 1 ? "program" : "programs"]]} />
 );

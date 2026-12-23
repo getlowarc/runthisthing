@@ -3,6 +3,7 @@ import { api } from "../account/account.ts";
 import type { Swap } from "../app.ts";
 import { $, getMe, leave, show } from "../page.ts";
 import { profileOf, saveBlock, saveFollow, saveReport } from "./bond.ts";
+import { programOf } from "../popup.ts";
 import { openProfile } from "./Profile.tsx";
 import { tell } from "../tell.ts";
 
@@ -20,11 +21,10 @@ export default async (swap: Swap) => {
     user: me.name, nick: me.nick, img: me.img, paid: !!me.paid,
     who: { ...data.who, joined: new Date(data.who.joined) },
     programs: data.programs.map((p: any) => ({ ...p, url: "/program/" + p.id, at: new Date(p.updated), fork: !!p.isFork, pinned: !!p.pinned })),
-    people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow, blocked: data.blocked, block: on => saveBlock(data.who.name, on),
+    teams: data.teams, people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow, blocked: data.blocked, block: on => saveBlock(data.who.name, on),
     reported: data.reported, report: (reason, details) => saveReport(data.who.name, reason, details),
     pin: async (id, on) => (await api(`/programs/${id}/pin`, {}, on ? "PUT" : "DELETE")).error,
-    save: async ({ nick, bio, effect, img = "", banner = "" }) => {
-      const programOf = (url: string) => url.split("/")[3] ?? "";
+    save: async ({ nick, bio, effect, img, banner }) => {
       const { error } = await api("/me", { nick, bio, effect, picture: programOf(img), banner: programOf(banner) }, "PUT");
       if (!error) show(await getMe());
       return error;

@@ -1,17 +1,17 @@
 import type { Swap } from "./app.ts";
 import { card, count } from "./cards.ts";
-import { courses, getFinished, picture } from "./courses.ts";
+import { courses, getProgress, kindOf, picture } from "./courses.ts";
 import { $, getMe, icon } from "./page.ts";
 
 export default async (swap: Swap) => {
-  const [me, finished] = await Promise.all([getMe(), getFinished()]);
+  const [me, { finished }] = await Promise.all([getMe(), getProgress()]);
   swap(me);
   if (!courses.length) return void ($("courses").outerHTML = `<p class="none">Coming soon.</p>`);
   $("courses").innerHTML = courses.map(c => {
-    const img = picture(c), videos = c.lessons.filter(l => l.video).length, articles = c.lessons.length - videos, done = finished(c).size;
+    const img = picture(c), done = finished(c).size, kinds = Map.groupBy(c.lessons, l => kindOf(l)[2]);
     return card({
       name: c.name, url: "/course/" + c.id, icon: "school", img,
-      counts: (articles ? count("file-text", articles, articles === 1 ? "article" : "articles") : "") + (videos ? count("player-play", videos, videos === 1 ? "video" : "videos") : "") + (done ? `<span title="${done} of ${c.lessons.length} finished">${icon("circle-check")}${done} of ${c.lessons.length}<span class="unseen"> finished</span></span>` : ""),
+      counts: [...kinds].map(([many, { 0: l, length }]) => count(kindOf(l!)[0], length, length === 1 ? kindOf(l!)[1].toLowerCase() : many)).join("") + (done ? `<span title="${done} of ${c.lessons.length} finished">${icon("circle-check")}${done} of ${c.lessons.length}<span class="unseen"> finished</span></span>` : ""),
     });
   }).join("");
 };
