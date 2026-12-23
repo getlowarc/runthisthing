@@ -1,16 +1,55 @@
 import { api, call } from "./account/account.ts";
 import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
+import { noteKinds } from "../noteKinds.ts";
 import { money } from "../promos.ts";
-import { $, getMe, leave, picks } from "./page.ts";
+import { $, getMe, leave, picks, type Me } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 import { showPresets } from "./presets.ts";
-import { sure } from "./popup.ts";
+import { ask, buttons, sure } from "./popup.ts";
 import { button, make } from "./program/parts.ts";
 import { goTo, onSend, send, type Get } from "./send.ts";
 import { tell } from "./tell.ts";
 import { twoStep } from "./two-step.ts";
 import { again as reload } from "./visit.ts";
+
+/** Every notification, with if it goes in the bell and if it pops up. Turning one off in the bell turns off both */
+function askNotes(me: Me) {
+  const off: string[] = JSON.parse(me.notesOff ?? "[]"), columns = [["", "Bell"], ["pop-", "Pop-Up"]] as const;
+  const row = (kind: string, label: string) => `<tr><th scope="row">${label}</th>${columns.map(([pop, word]) =>
+    `<td><label><input type="checkbox" name="${pop + kind}" aria-label="${label}, ${word}" ${off.includes(pop + kind) ? "" : "checked"} ${pop + kind === "removed" ? "disabled" : ""}></label></td>`).join("")}</tr>`;
+  let all: HTMLInputElement[];
+  return ask(`<h2>Notifications</h2><table class="note-kinds"><thead><tr><td></td>${columns.map(([, word]) => `<th scope="col">${word}</th>`).join("")}</tr></thead>
+    <tbody>${row("all", "All")}${Object.entries(noteKinds).map(([kind, label]) => row(kind, label)).join("")}</tbody></table>${buttons("Save")}`, {
+    fill: box => {
+      all = [...box.querySelectorAll("input")];
+      const [bellAll, popAll, ...rest] = all as [HTMLInputElement, HTMLInputElement, ...HTMLInputElement[]];
+      const bells = rest.filter((b, i) => i % 2 === 0 && b.name !== "removed"), pops = rest.filter((_, i) => i % 2);
+      const show = () => {
+        for (const b of bells) {
+          const pop = pops.find(p => p.name === "pop-" + b.name)!;
+          if (pop.disabled === b.checked) pop.checked = b.checked;
+          pop.disabled = !b.checked;
+        }
+        for (const [one, list] of [[bellAll, bells], [popAll, pops.filter(p => !p.disabled)]] as const) {
+          one.checked = list.every(b => b.checked);
+          one.indeterminate = !one.checked && list.some(b => b.checked);
+        }
+      };
+      box.querySelector("table")!.onchange = e => {
+        const b = e.target as HTMLInputElement;
+        if (b === bellAll || b === popAll) for (const one of b === popAll ? pops.filter(p => !p.disabled) : bells) one.checked = b.checked;
+        show();
+      };
+      show();
+    },
+    save: async () => {
+      const off = all.slice(2).filter(b => !b.checked).map(b => b.name), { error } = await call("/me/notes", { off }, "PUT");
+      if (!error) me.notesOff = JSON.stringify(off);
+      return error;
+    },
+  });
+}
 
 declare const setTheme: () => void; // from theme.js
 
@@ -68,13 +107,7 @@ export default async (swap: Swap) => {
   });
   showPresets($("presets"));
 
-  const showQuiet = () => picks($("quiet"), "Notification pop-ups", ["On", "Off"], me.quiet ? "Off" : "On", async word => {
-    const was = me.quiet;
-    me.quiet = +(word === "Off");
-    const { error } = await call("/me/quiet", { quiet: word === "Off" }, "PUT");
-    if (tell(error)) { me.quiet = was; showQuiet(); }
-  });
-  showQuiet();
+  $("notes-open").onclick = () => askNotes(me);
 
   type Said = { error?: string; done?: string; next?: string };
   const form = (id: string, call: (get: Get) => Promise<Said | void>) => onSend<Said>($(id), async get => {

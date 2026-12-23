@@ -815,6 +815,26 @@ test("requesting sites for programs", async () => {
   close();
 });
 
+test("developers hear about suggestions", async () => {
+  const { call, db, close } = await start();
+  const notes = async (who: string) => (await call("GET", "/notifications", who)).data.filter((n: any) => n.kind === "suggest").map((n: any) => [n.name, n.program, n.comment, n.text]);
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id;
+  db.exec(`INSERT INTO developers (program, person) VALUES ('${program}', 'c')`);
+  const fork = (await call("POST", `/${program}/fork`, "b", { files: { ...files, "new.js": "1" }, base: files })).data.id;
+  await call("POST", `/${program}/comments`, "b", { text: "not the note" }); // so ids match between the tables
+  const id = (await call("POST", `/${fork}/suggest`, "b", { note: "faster" })).data.id, note = ["mossy", program, id, "faster"];
+  assert.deepEqual([await notes("a"), await notes("c"), await notes("b")], [[note], [note], []]);
+
+  await call("POST", "/notifications/seen", "a", {});
+  await call("POST", `/${fork}/suggest`, "b", { note: "even faster" }); // sending it again changes what it says, without telling you twice
+  assert.deepEqual([(await call("GET", "/me", "a")).data.unread, (await notes("a"))[0][3]], [0, "even faster"]);
+  db.exec(`UPDATE programs SET private = 1 WHERE id = '${program}'`);
+  assert.equal((await notes("a")).length, 1);
+  await call("PUT", "/people/mossy/block", "a", {});
+  assert.deepEqual([(await notes("a")).length, (await notes("c")).length], [0, 1]);
+  close();
+});
+
 test("notifications", async () => {
   const { call, db, close } = await start();
   const notes = async (who = "a") => (await call("GET", "/notifications", who)).data.map((n: any) => `${n.name} ${n.kind}${n.new ? " new" : ""}`);
@@ -837,8 +857,11 @@ test("notifications", async () => {
   assert.deepEqual(await notes(), ["mossy invite new", "newperson comment new", "newperson reply new", "mossy comment new", "mossy fork new", "mossy follow new"]);
   assert.deepEqual([await unread(), await notes("b"), await unread("c")], [6, ["newperson reply new", "orbitkid reply new"], 0]);
 
-  const quiet = async (quiet: unknown, who = "a") => [(await call("PUT", "/me/quiet", who, { quiet })).status, (await call("GET", "/me", who)).data.quiet];
-  assert.deepEqual([await quiet(true), await quiet("no"), await quiet(false), await quiet(true, "")], [[200, 1], [400, 1], [200, 0], [401, undefined]]);
+  const turnOff = async (off: unknown, who = "a") => [(await call("PUT", "/me/notes", who, { off })).status, (await call("GET", "/me", who)).data.notesOff];
+  const some = ["comment", "pop-fork"], kept = JSON.stringify(some);
+  assert.deepEqual([await turnOff(some), await turnOff(["removed"]), await turnOff("fork"), await turnOff(["fork", "fork"]), await turnOff([], "")], [[200, kept], [400, kept], [400, kept], [400, kept], [401, undefined]]);
+  assert.deepEqual([await notes(), await unread()], [["mossy invite new", "newperson reply new", "mossy fork new", "mossy follow new"], 4]); // popping up is up to the page
+  assert.deepEqual([(await turnOff([]))[0], await unread()], [200, 6]);
 
   await call("POST", "/notifications/seen", "a", {});
   await call("PATCH", `/${program}/comments/${top}`, "a", { muted: true });

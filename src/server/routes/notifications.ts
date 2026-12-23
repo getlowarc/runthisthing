@@ -1,15 +1,18 @@
-// Notifications aren't saved anywhere, they're worked out from follows, forks, invites and comments.
+// Notifications aren't saved anywhere, they're worked out from follows, forks, suggestions, invites and comments.
 // Only moderator removals are saved, in removals, since the thing itself is gone
 // ponytail: runs the whole query each time, save them in a table once it gets slow
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 
-// D1 allows 5 parts in a UNION at most. ?1 is you. Leaves out yourself, people you blocked, and muted posts and threads
+// D1 allows 5 parts in a UNION at most. ?1 is you. Leaves out yourself, people you blocked, kinds you turned off, and muted posts and threads
 export const notes = `
   SELECT * FROM (
     SELECT 'follow' AS kind, f.created AS at, f.person AS who, NULL AS program, NULL AS post, NULL AS comment FROM follows f WHERE f.follows = ?1
     UNION ALL
-    SELECT 'fork', p.created, p.owner, p.id, NULL, NULL FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1 AND p.private = 0
+    SELECT kind, at, who, program, NULL, suggestion FROM (
+      SELECT 'fork' AS kind, p.created AS at, p.owner AS who, p.id AS program, NULL AS suggestion FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1 AND p.private = 0
+      UNION ALL
+      SELECT 'suggest', s.created, s.person, s.program, s.id FROM suggestions s JOIN developers d ON d.program = s.program AND d.person = ?1)
     UNION ALL
     SELECT iif(EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1), 'owner', 'invite'), i.created, p.owner, p.id, NULL, NULL FROM invites i JOIN programs p ON p.id = i.program WHERE i.person = ?1
     UNION ALL
@@ -28,7 +31,8 @@ export const notes = `
         (t.author = ?1 OR EXISTS (SELECT 1 FROM comments o WHERE o.parent = t.id AND o.author = ?1 AND o.id < c.id))
           AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = t.id))
   ) WHERE who <> ?1
-    AND (comment IS NULL OR program IS NULL OR program IN (SELECT id FROM programs WHERE private = 0))
+    AND kind NOT IN (SELECT value FROM json_each((SELECT notes_off FROM people WHERE id = ?1)))
+    AND (comment IS NULL OR program IS NULL OR kind = 'suggest' OR program IN (SELECT id FROM programs WHERE private = 0))
     AND who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
     AND coalesce(post, 0) NOT IN (SELECT post FROM muted_posts WHERE person = ?1)`;
 
@@ -44,9 +48,9 @@ export function notifications(db: D1Database, userId: (req: Request) => Promise<
     if (!me) return void res.status(401).json({ error: "Sign in to see notifications." });
     const [{ results }, { results: removed }] = await Promise.all([db.prepare(`
       SELECT n.kind, n.at, n.program, n.post, c.lesson, n.comment, o.name, o.nick, p.name AS programName, t.name AS team,
-        substr(c.text, 1, 140) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
+        substr(coalesce(c.text, s.note), 1, 140) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
       FROM (${notes}) n JOIN people o ON o.id = n.who
-        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind NOT LIKE 'team%' LEFT JOIN teams t ON t.id = n.comment AND n.kind LIKE 'team%'
+        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind IN ('comment', 'reply') LEFT JOIN suggestions s ON s.id = n.comment AND n.kind = 'suggest' LEFT JOIN teams t ON t.id = n.comment AND n.kind LIKE 'team%'
       ORDER BY n.at DESC LIMIT 50`).bind(me).all<{ at: number }>(),
       db.prepare(`SELECT 'removed' AS kind, created AS at, kind AS removedKind, what AS text, reason, created > (SELECT seen FROM people WHERE id = ?1) AS new
         FROM removals WHERE person = ?1 ORDER BY created DESC LIMIT 50`).bind(me).all<{ at: number }>()]);
