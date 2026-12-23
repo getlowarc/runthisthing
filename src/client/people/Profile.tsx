@@ -1,5 +1,6 @@
 // Someone's profile: who they are, their programs, posts and comments, and the people they know
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lessonAt } from "../../address.ts";
 import { effects } from "../../effects.ts";
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
@@ -8,6 +9,7 @@ import { Avatar, Card, compact, Nick, PersonLink, Picks, type CardInfo, type Tea
 import { tell } from "../comments/Discussion.tsx";
 import { Text } from "../comments/parts.tsx";
 import { ask, askReport, buttons, imagePicks, sure } from "../popup.ts";
+import { lessonName } from "../courses.ts";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { openMenu, type Item } from "../menu.ts";
@@ -205,7 +207,7 @@ function Posts({ by, sort, show }: { by: string; sort: string; show: (start: Pos
   return got && show(got);
 }
 
-type Said = { id: number; text: string; created: number; edited?: number; reply: number; program?: string; programName?: string; postBy?: string; postNick?: string; score: number };
+type Said = { id: number; text: string; created: number; edited?: number; reply: number; program?: string; programName?: string; lesson?: string; postBy?: string; postNick?: string; score: number };
 
 function Comments({ by, sort }: { by: string; sort: string }) {
   const [all, setAll] = useState<Said[]>();
@@ -228,7 +230,7 @@ function Comments({ by, sort }: { by: string; sort: string }) {
         return (
           <li key={c.id}>
             <div className="comment-top">
-              <a href={(c.program ? `/program/${c.program}/discussion` : "/") + "#comment-" + c.id}>{c.programName ?? `${c.postNick || c.postBy}'s post`}</a>
+              <a href={(c.program ? `/program/${c.program}/discussion` : c.lesson ? lessonAt(c.lesson) : "/") + "#comment-" + c.id}>{c.programName ?? (c.lesson ? lessonName(c.lesson) : `${c.postNick || c.postBy}'s post`)}</a>
               <span className="quiet"><time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>{!!c.edited && " (edited)"}{!!c.reply && " · Reply"}</span>
               {!c.reply && <span className="quiet votes" title="Score"><Icon svg={icons.thumbUp} />{Math.max(0, c.score)}</span>}
             </div>

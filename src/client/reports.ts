@@ -1,4 +1,5 @@
 // The Reports page, for moderators
+import { lessonAt } from "../address.ts";
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { $, ago, esc, getMe, icon, leave, personLink } from "./page.ts";
@@ -19,7 +20,7 @@ export default async (swap: Swap) => {
   else if (!data.length) $("list").innerHTML = nothing;
 
   const what = (r: any) => (({
-    comment: () => `Comment by ${personLink(r.by ?? "", r.byNick)} on <a href="${r.onProgram ? `/program/${r.onProgram}/discussion` : "/"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
+    comment: () => `Comment by ${personLink(r.by ?? "", r.byNick)} on <a href="${r.onProgram ? `/program/${r.onProgram}/discussion` : r.onLesson ? lessonAt(r.onLesson) : "/"}#comment-${r.target}">${r.onProgram ? "a program" : r.onLesson ? "a lesson" : "a post"}</a>`,
     post: () => `<a href="/#post-${r.target}">Post</a> by ${personLink(r.by, r.byNick)}`,
     program: () => `<a href="/program/${r.target}">${esc(r.name)}</a> by ${personLink(r.by, r.byNick)}`,
     person: () => `Profile of ${personLink(r.name, r.nick)}`,

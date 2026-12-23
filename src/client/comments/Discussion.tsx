@@ -1,4 +1,4 @@
-// The Discussion screen: comments, and one level of replies under each
+// The Discussion screen, also under lessons and posts: comments, and one level of replies under each
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api } from "../account/account.ts";
@@ -12,7 +12,7 @@ import { copyLink, tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
 import { Text, VoteBar, Votes } from "./parts.tsx";
 import { voteBar } from "./settings.ts";
-import { score, type Scored } from "./score.ts";
+import { inOrder, sorts, type Scored } from "./score.ts";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
 
@@ -35,7 +35,7 @@ export type Comment = Scored & {
   developer?: boolean;
   team?: boolean;
 };
-type Props = { user?: string; nick?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; onCount?: (n: number) => void; saveTo?: string; img?: string };
+type Props = { user?: string; nick?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; canPin?: boolean; onCount?: (n: number) => void; saveTo?: string; img?: string };
 type Change = (id: string, to: Partial<Comment>) => Promise<string>;
 
 export async function loadComments(from: string): Promise<{ comments: Comment[]; error: string }> {
@@ -49,9 +49,9 @@ export async function loadComments(from: string): Promise<{ comments: Comment[];
 
 // Without saveTo it only changes this page
 // TODO: new comments need a Durable Object to show up live
-export function Discussion({ user, nick, owner, developers, start, ownerIs = "owner", onCount, saveTo, img }: Props) {
+export function Discussion({ user, nick, owner, developers, start, ownerIs = "owner", canPin = !!user && user === owner, onCount, saveTo, img }: Props) {
   const [all, setAll] = useState(start);
-  const [sort, setSort] = useState<"Recent" | "Top">("Recent");
+  const [sort, setSort] = useState(sorts[0]!);
   const [target, setTarget] = useState("");
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const now = useRef(all);
@@ -61,7 +61,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
     const timer = setInterval(tick, 60000);
     const look = (e?: Event) => {
       const id = location.hash.startsWith("#comment-") ? location.hash.slice(9) : "";
-      if (e && id && saveTo?.startsWith("/programs/") && !now.current.some(c => c.id === id)) return again(); // it isn't loaded yet. News does this itself
+      if (e && id && saveTo && !saveTo.startsWith("/posts/") && !now.current.some(c => c.id === id)) return again(); // it isn't loaded yet. News does this itself
       setTarget(id);
     };
     look();
@@ -106,17 +106,16 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
     else await sure("Delete this comment? You can't undo this.", "Delete", { save: () => remove(c) });
   };
 
-  const top = all.filter(c => !c.parent && (!c.deleted || repliesTo(c.id).length)).sort((a, b) =>
-    +!!b.pinned - +!!a.pinned || (sort === "Top" ? score(b) - score(a) : 0) || +b.at - +a.at);
-  const shared = { user, owner, ownerIs, developers, target, post, change, unhide: (id: string) => set(id, { reported: false, blocked: false }), ask };
+  const top = inOrder(all.filter(c => !c.parent && (!c.deleted || repliesTo(c.id).length)), sort);
+  const shared = { user, owner, ownerIs, canPin, developers, target, post, change, unhide: (id: string) => set(id, { reported: false, blocked: false }), ask };
 
-  const sorts = top.length > 1 && <Picks label="Sort" words={["Recent", "Top"]} now={sort} onPick={setSort} />;
+  const picks = top.length > 1 && <Picks label="Sort" words={sorts} now={sort} onPick={setSort} />;
 
   return (
     <div className="discussion">
       {user
-        ? <CommentBox label="Write a comment" button="Comment" side={sorts} onSend={text => post(text)} />
-        : <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account?up">sign up</a> to comment.</p>{sorts}</div>}
+        ? <CommentBox label="Write a comment" button="Comment" side={picks} onSend={text => post(text)} />
+        : <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account?up">sign up</a> to comment.</p>{picks}</div>}
 
       {!top.length && <p className="none">No comments yet.</p>}
       {top.map(c => <One key={c.id} comment={c} replies={repliesTo(c.id)} {...shared} />)}
@@ -133,6 +132,7 @@ type OneProps = {
   user?: string;
   owner: string;
   ownerIs: string;
+  canPin: boolean;
   developers: string[];
   target: string;
   post: (text: string, parent?: string) => Promise<string>;
@@ -143,7 +143,7 @@ type OneProps = {
 };
 
 function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
-  const { user, owner, ownerIs, developers, target, post, unhide, ask } = shared;
+  const { user, owner, ownerIs, canPin, developers, target, post, unhide, ask } = shared;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const box = useRef<HTMLElement>(null);
@@ -175,7 +175,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
     ["Copy link", () => copyLink(location.href.split("#")[0] + "#comment-" + c.id)],
     ...(user ? [[thread.muted ? "Unmute thread" : "Mute thread", () => change(thread.id, { muted: !thread.muted })]] satisfies Item[] : []),
     ...(develops && !c.parent ? [[c.locked ? "Let everyone reply" : "Developers only", () => change(c.id, { locked: !c.locked })]] satisfies Item[] : []),
-    ...(user === owner && !c.parent ? [[c.pinned ? "Unpin" : "Pin", () => change(c.id, { pinned: !c.pinned })]] satisfies Item[] : []),
+    ...(canPin && !c.parent ? [[c.pinned ? "Unpin" : "Pin", () => change(c.id, { pinned: !c.pinned })]] satisfies Item[] : []),
     ...(mine
       ? [["Edit", () => setEditing(true)], ["Delete", () => ask("delete", c)]] satisfies Item[]
       : [["Report", () => ask("report", c)]] satisfies Item[]),

@@ -1,24 +1,28 @@
-// Comments on programs and posts: reading, writing, voting, pinning, reporting
+// Comments on programs, posts and lessons: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { effectOf, report } from "../things.ts";
 import { img, onlyVisible } from "./programs.ts";
+import { moderators } from "./reports.ts";
 
 export const flag = (x: unknown) => x === true || x === false;
 export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? text.trim() : "";
 export const badText = (what: string) => `${what} are 1 to 2000 letters.`;
 
-// what's different between the two. Posts don't have developers. team is the teams it's on
+// what's different between them. Only programs have developers. team is the teams it's on, and pins is who can pin
 const kinds = {
-  program: { owner: "owner", team: "SELECT team FROM team_programs WHERE program = comments.program", develops: (program: string) => `EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ?3)` },
-  post: { owner: "author", team: "SELECT team FROM posts WHERE id = comments.post", develops: () => "0" },
+  program: { from: "programs", owner: "p.owner", pins: "?3 = (SELECT owner FROM programs WHERE id = ?2)", team: "SELECT team FROM team_programs WHERE program = comments.program", develops: (program: string) => `EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ?3)` },
+  post: { from: "posts", owner: "p.author", pins: "?3 = (SELECT author FROM posts WHERE id = ?2)", team: "SELECT team FROM posts WHERE id = comments.post", develops: () => "0" },
+  lesson: { from: "(SELECT ?1 AS id)", owner: "NULL", pins: `?3 IN ${moderators}`, team: "NULL", develops: () => "0" },
 };
 
-export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds) {
+export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds, lessons?: () => Promise<string[]>) {
   const router = Router();
-  const { owner, team, develops } = kinds[on];
+  const { from, owner, pins, team, develops } = kinds[on];
   // no comments while it's private, not even for its developers. There aren't any private messages on here
   if (on === "program") router.param("on", (req, res, next, id) => onlyVisible(db, async () => undefined)(req, res, next, id));
+  // only real ones, or people could talk where nobody would see it
+  if (lessons) router.param("on", async (_req, res, next, id) => (await lessons()).includes(id) ? next() : void res.status(404).json({ error: "There's no lesson here." }));
   const badges = `EXISTS (SELECT 1 FROM developers WHERE program = comments.program AND person = comments.author) AS developer,
         EXISTS (SELECT 1 FROM team_members WHERE person = comments.author AND team IN (${team})) AS team`;
 
@@ -51,9 +55,9 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
 
     const made = await db.prepare(`
       INSERT INTO comments (${on}, parent, author, text, created)
-      SELECT p.id, t.id, ?3, ?4, ?5 FROM ${on}s p LEFT JOIN comments t ON t.id = ?2 AND t.${on} = p.id AND t.parent IS NULL
+      SELECT p.id, t.id, ?3, ?4, ?5 FROM ${from} p LEFT JOIN comments t ON t.id = ?2 AND t.${on} = p.id AND t.parent IS NULL
       WHERE p.id = ?1 AND (?2 IS NULL OR t.locked = 0 OR t.locked = 1 AND ${develops("p.id")})
-        AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (p.${owner}, t.author)) -- they blocked you
+        AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (${owner}, t.author)) -- they blocked you
       RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = comments.author) AS byEffect, ${badges}`).bind(req.params.on, parent, person, text, now).first();
     if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted." : `You can't comment here. It might have been deleted.` });
     res.status(201).json(made);
@@ -71,7 +75,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
       if (!textFrom(text)) return void res.status(400).json({ error: badText("Comments") });
       done = await run(`UPDATE comments SET text = ?4, edited = ?5 WHERE ${here} AND deleted = 0 AND author = ?3`, textFrom(text), Date.now());
     } else if (flag(pinned)) {
-      done = await run(`UPDATE comments SET pinned = ?4 WHERE ${top} AND EXISTS (SELECT 1 FROM ${on}s WHERE id = ?2 AND ${owner} = ?3)`, +pinned);
+      done = await run(`UPDATE comments SET pinned = ?4 WHERE ${top} AND ${pins}`, +pinned);
     } else if (flag(locked)) {
       done = await run(`UPDATE comments SET locked = ?4 WHERE ${top} AND ${develops("?2")}`, +locked);
     } else if (flag(muted)) {

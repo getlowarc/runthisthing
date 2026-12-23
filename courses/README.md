@@ -24,9 +24,10 @@ Each folder here is a course on the Learn page. The folder's name is its address
 ```
 
 - `order` is where the course goes on the Learn page. `picture` is optional.
-- Units and lessons show up in the order they're listed. You can rename them, or move a lesson to another unit, but never change an `id`. It's how we know which lessons someone finished. Two lessons in a course can't have the same one.
+- Units and lessons show up in the order they're listed. You can rename them, or move a lesson to another unit, but never change an `id`. It's how we know which lessons someone finished, and which comments go under it. Two lessons in a course can't have the same one.
 - A lesson's text goes in `setup.md`, named after its `id`. Videos can have one too, for notes.
 - `video` is the end of the YouTube link, after `v=`.
+- Every article and video gets a discussion under it. Quizzes and tests don't.
 - Articles can use pictures from the same folder, like `![The player](player.png)`, and link to other lessons, like `[moving](moving.md)`.
 
 There's a made-up course in `tests/courses`. It only shows up with `npm run dev`. `npm test` checks that nothing is missing.

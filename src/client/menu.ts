@@ -5,7 +5,7 @@ export type Item = [word: string, go: () => void];
 type Spot = HTMLButtonElement | { x: number; y: number };
 
 const spots = new WeakMap<Element, Spot>(); // only for the ones openMenu made
-let open: HTMLElement | undefined;
+let open: HTMLElement | undefined, since = 0;
 let held = false, onLetGo: (() => void) | undefined;
 export const isMenuOpen = () => !!open;
 
@@ -66,6 +66,7 @@ if (globalThis.document) { // the docs test runs without a page
     if (!menu.matches(".menu")) return;
     if ((e as ToggleEvent).newState === "open") {
       open = menu;
+      since = performance.now();
       place(menu);
       menu.style.visibility = "";
       choices(".btn")[0]?.focus({ preventScroll: true });
@@ -82,7 +83,12 @@ if (globalThis.document) { // the docs test runs without a page
     item?.focus(); // Safari again
     if (item) close();
   }, true);
-  addEventListener("scroll", close, { passive: true });
+  // clicking its button can fold up the box you were in. At the bottom that moves the page, so it follows its button instead
+  addEventListener("scroll", () => {
+    const { scrollTop, clientHeight, scrollHeight } = document.documentElement;
+    if (open && performance.now() - since < 200 && scrollTop + clientHeight > scrollHeight - 2) place(open);
+    else close();
+  }, { passive: true });
   addEventListener("resize", close);
   addEventListener("keydown", e => {
     const way = { ArrowDown: 1, ArrowUp: -1 }[e.key];

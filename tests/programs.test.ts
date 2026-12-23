@@ -65,7 +65,7 @@ async function start(wait = 0) {
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( dev(fakeD1(db), who), people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), quizzes(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use("/lessons", comments(fakeD1(db), who, "lesson", async () => ["making-a-game.setup", "making-a-game.moving"])).use( dev(fakeD1(db), who), people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), quizzes(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -1252,6 +1252,31 @@ test("finish lessons", async () => {
   assert.deepEqual(await mine(), ["moving"]);
   db.exec("DELETE FROM people WHERE id = 'a'"); // it goes with the account
   assert.equal(db.prepare("SELECT count(*) AS n FROM progress").get()!.n, 0);
+  close();
+});
+
+test("lessons have comments, and moderators pin them", async () => {
+  const { call, db, close } = await start(), at = "/lessons/making-a-game.setup/comments";
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  const say = (who: string, text: string, parent?: number, to = at) => call("POST", to, who, { text, parent });
+  assert.deepEqual([(await say("a", "hi", undefined, "/lessons/making-a-game.secret/comments")).status, (await call("GET", "/lessons/nope/comments")).status, (await say("", "hi")).status], [404, 404, 401]);
+  const { id } = (await say("a", "first")).data, second = (await say("b", "second")).data.id, reply = (await say("b", "a reply", id)).data.id;
+  assert.equal((await say("b", "wrong lesson", id, "/lessons/making-a-game.moving/comments")).status, 403);
+  const all = async () => (await call("GET", at)).data.map((c: any) => c.id);
+  assert.deepEqual([await all(), (await call("GET", "/lessons/making-a-game.moving/comments")).data], [[second, id, reply], []]);
+
+  const change = async (who: string, id: number, body: object) => (await call("PATCH", `${at}/${id}`, who, body)).status;
+  assert.deepEqual([await change("a", id, { pinned: true }), await change("", id, { pinned: true }), await change("c", reply, { pinned: true }), await change("c", id, { locked: true }), await change("c", id, { pinned: true })], [403, 403, 403, 403, 200]);
+  assert.deepEqual(await all(), [id, reply, second]);
+  db.exec(`UPDATE "user" SET twoFactorEnabled = 0`); // pinning takes two-step sign-in, like the rest of what moderators do
+  assert.equal(await change("c", id, { pinned: false }), 403);
+  assert.deepEqual([await change("b", id, { vote: 1 }), await change("a", id, { text: "First" }), (await call("DELETE", `${at}/${second}`, "a")).status, (await call("DELETE", `${at}/${second}`, "b")).status], [200, 200, 403, 200]);
+
+  const [note] = (await call("GET", "/notifications", "a")).data;
+  assert.deepEqual([note.kind, note.lesson, note.text], ["reply", "making-a-game.setup", "a reply"]);
+  assert.equal((await call("GET", "/people/orbitkid/comments")).data.comments[0].lesson, "making-a-game.setup");
+  db.exec("INSERT INTO blocks (person, blocked) VALUES ('a', 'b')");
+  assert.equal((await say("b", "still here?", id)).status, 403);
   close();
 });
 

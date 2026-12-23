@@ -43,7 +43,7 @@ export function notifications(db: D1Database, userId: (req: Request) => Promise<
     const me = await userId(req);
     if (!me) return void res.status(401).json({ error: "Sign in to see notifications." });
     const [{ results }, { results: removed }] = await Promise.all([db.prepare(`
-      SELECT n.kind, n.at, n.program, n.post, n.comment, o.name, o.nick, p.name AS programName, t.name AS team,
+      SELECT n.kind, n.at, n.program, n.post, c.lesson, n.comment, o.name, o.nick, p.name AS programName, t.name AS team,
         substr(c.text, 1, 140) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
       FROM (${notes}) n JOIN people o ON o.id = n.who
         LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind NOT LIKE 'team%' LEFT JOIN teams t ON t.id = n.comment AND n.kind LIKE 'team%'

@@ -76,10 +76,20 @@ const keep: Plugin = {
   },
 };
 
+// Every lesson with a discussion, for the server. The made-up ones never go on the real site
+const lessons: Plugin = {
+  name: "lessons",
+  generateBundle() {
+    const found = ["courses", ...process.env.WORKERS_CI ? [] : ["tests/courses"]].flatMap(folder => readdirSync(folder).filter(id => existsSync(`${folder}/${id}/course.json`)).flatMap(id =>
+      JSON.parse(readFileSync(`${folder}/${id}/course.json`, "utf8")).units.flatMap((u: any) => u.lessons).filter((l: any) => !l.quiz && !l.test).map((l: any) => `${id}.${l.id}`)));
+    this.emitFile({ type: "asset", fileName: "lessons.json", source: JSON.stringify(found) });
+  },
+};
+
 export default defineConfig(({ command }) => command === "build" ? {
   root: "pages",
   publicDir: "../public",
-  plugins: [react(), early, licenses, theme, keep],
+  plugins: [react(), early, licenses, theme, lessons, keep],
   build: { outDir: "../dist", emptyOutDir: true, cssTarget: false, // otherwise it rewrites light-dark(), and the code colors go away
     modulePreload: { polyfill: false }, // browsers with light-dark() don't need it
     rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },

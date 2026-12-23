@@ -1,15 +1,16 @@
 // Notifications, in the bell's list and as they come in
+import { lessonAt } from "../address.ts";
 import { call } from "./account/account.ts";
 import { isMenuOpen } from "./menu.ts";
 import { $, ago, esc, setUnread, type Me } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 import { tell } from "./tell.ts";
 
-type Note = { kind: string; at: number; new?: number; name?: string; nick?: string; program?: string; programName?: string; post?: number; comment?: number; team?: string; text?: string; reason?: string; removedKind?: string };
+type Note = { kind: string; at: number; new?: number; name?: string; nick?: string; program?: string; programName?: string; post?: number; lesson?: string; comment?: number; team?: string; text?: string; reason?: string; removedKind?: string };
 
 /** What happened, and where to see it. link makes the names, since the whole line is one link in the bell's list */
 const about = (n: Note, link: (words: string, to: string) => string): [string, string] => {
-  const program = `/program/${n.program}`, at = n.program ? `${program}/discussion#comment-${n.comment}` : `/#comment-${n.comment}`;
+  const program = `/program/${n.program}`, at = (n.program ? program + "/discussion" : n.lesson ? lessonAt(n.lesson) : "/") + "#comment-" + n.comment;
   const who = link(n.nick || n.name || "", profileOf(n.name ?? "")), on = (to = program) => link(n.programName ?? "", to);
   const team = `/team/${encodeURIComponent(n.team ?? "")}`;
   const kinds: Record<string, () => [string, string]> = {
@@ -21,7 +22,7 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
     "team-ask": () => [`${who} wants to join ${link(n.team ?? "", team + "#members")}`, team + "#members"],
     "team-in": () => [`${who} let you join ${link(n.team ?? "", team)}`, team],
     comment: () => [`${who} commented on ${n.program ? on() : "your post"}`, at],
-    reply: () => [`${who} replied on ${n.program ? on() : "a post"}`, at],
+    reply: () => [`${who} replied on ${n.program ? on() : n.lesson ? "a lesson" : "a post"}`, at],
     removed: () => n.removedKind?.endsWith("-name") ? [{ "got-name": "You got the username you asked for", "no-name": "You can't have the username you asked for", "lost-name": "You weren't using your username, so someone else has it now" }[n.removedKind as "no-name"], n.removedKind === "no-name" ? "/settings" : "/profile"] : [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your username" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "nickname, picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind as "post"]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "/legal#guidelines"],
   };
   return kinds[n.kind]?.() ?? ["", "/"];

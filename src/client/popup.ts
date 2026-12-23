@@ -10,6 +10,11 @@ export function popup(fill: (box: HTMLDialogElement) => void, wide = false) {
   box.className = wide ? "ask is-wide" : "ask";
   fill(box);
   box.ariaLabel = box.querySelector("h2, p, legend, label")?.textContent?.trim() ?? "";
+  // clicking outside closes it, same as Escape. Not if you started inside, like when you're selecting text
+  const outside = (e: MouseEvent) => { const r = box.getBoundingClientRect(); return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+  let began = false;
+  box.onpointerdown = e => { began = outside(e); };
+  box.onclick = e => { if (began && outside(e)) box.requestClose(); };
   document.body.append(box);
   box.showModal();
   onLeave(() => box.remove());
