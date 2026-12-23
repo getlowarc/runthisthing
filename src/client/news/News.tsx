@@ -262,8 +262,8 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
           {p.from && <span className="badge">official</span>}
           <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
         </div>
-        {editing && choices.length > 0 && <div className="post-picks"><PickProgram programs={choices} url={picked} onPick={setPicked} /></div>}
         {program && <Thumb {...program} />}
+        {editing && choices.length > 0 && <PickProgram programs={choices} program={program} onPick={setPicked} />}
         {editing
           ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={() => setEditing(false)} onSend={async text => {
               const problem = text === p.text && program?.url === p.program?.url ? "" : await change({ text, program, edited: new Date() });

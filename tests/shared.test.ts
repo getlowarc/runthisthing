@@ -21,6 +21,7 @@ test("forms and loading buttons are only made in one place", () => {
 test("the small pieces are only made in one place", () => {
   const all = [...under("src/client"), ...under("pages")], made = (what: RegExp) => all.filter(([, text]) => what.test(text)).map(([f]) => f);
   assert.deepEqual(made(/"avatar\b/), ["src/client/page.ts"]);
+  assert.deepEqual(made(/card-dots|pick-dot/), ["src/client/cards.ts"]);
   assert.deepEqual(made(/is-selected/), []); // aria-pressed and aria-current do it
   assert.deepEqual(made(/"tabs" role="group"|className: "tabs"/).sort(), ["src/client/Card.tsx", "src/client/page.ts"]);
   // "No posts yet." always looks the same
@@ -28,6 +29,12 @@ test("the small pieces are only made in one place", () => {
   // a box only gets its own style where it isn't a normal one: search's icon, comments, the console, file names, the tip and pictures you pick
   const boxes = readFileSync("src/client/ui.css", "utf8").split("\n").filter(l => /(input|textarea|select)\b[^{]*\{.*(border|height|background|font):/.test(l) && !/^(:where|\.(box-input|comment-box|post-form|console-ask|image-picks|preset-sides|account \.account-check))/.test(l));
   assert.deepEqual(boxes, []);
+});
+
+test("everything in UI.md's table is real", () => {
+  const rows = [...readFileSync("UI.md", "utf8").matchAll(/^\| [^|]+ \| (`.+`) \| `(.+)` \|$/gm)];
+  assert.ok(rows.length > 15);
+  for (const [, names, file] of rows) for (const [, name] of names!.matchAll(/`(\w+)`/g)) assert.match(readFileSync(file!, "utf8"), new RegExp(`export (const|(async )?function) ${name}\\b|export const \\{[^}]*\\b${name}\\b`), `${name} isn't in ${file}`);
 });
 
 test("every style is in one spot, and used", () => {

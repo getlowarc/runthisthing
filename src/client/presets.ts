@@ -2,7 +2,8 @@
 import { call } from "./account/account.ts";
 import { $, esc, icon } from "./page.ts";
 import { most } from "../colors.ts";
-import { openMenu, type Item } from "./menu.ts";
+import { cardDots, cardMenu } from "./cards.ts";
+import type { Item } from "./menu.ts";
 import { ask, buttons, sure } from "./popup.ts";
 import { tell } from "./tell.ts";
 import { onLeave } from "./visit.ts";
@@ -74,7 +75,7 @@ export function showPresets(box: HTMLElement) {
   const draw = redraw = () => box.innerHTML = all().map(p => `<article class="card preset">
     <span class="card-thumb preset-look" aria-hidden="true">${eachMode(mode => half(p[mode]))}</span>
     <div class="card-info"><button class="card-name" value="${p.id}" aria-pressed="${p === picked()}" title="${esc(p.name)}">${esc(p.name)}</button></div>
-    ${options(p).length ? `<button class="btn btn-icon card-dots" style="color: ${isDark(p.dark.bg) ? "#fff" : "#000"}" value="${p.id}" aria-label="Options for ${esc(p.name)}" aria-haspopup="menu">${icon("dots")}</button>` : ""}
+    ${options(p).length ? cardDots(p.id, p.name, `--on: ${isDark(p.dark.bg) ? "#fff" : "#000"}`) : ""}
   </article>`).join("") + `<button class="card preset-add" aria-label="Add preset" title="Add preset"${all().length < most ? "" : " hidden"}>${icon("plus")}</button>`;
 
   /** Saves, then goes back to that preset, since drawing them again loses your place */
@@ -124,10 +125,10 @@ export function showPresets(box: HTMLElement) {
   };
 
   box.onclick = e => {
+    if (cardMenu(e, id => options(find(id)!))) return;
     const b = (e.target as Element).closest("button");
     if (!b) return;
     if (b.classList.contains("preset-add")) return void edit();
-    if (b.classList.contains("card-dots")) return openMenu(b, options(find(b.value)!));
     on = b.value;
     keep();
   };

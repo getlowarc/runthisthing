@@ -173,6 +173,8 @@ svg:has(> use), .icon-tabler {
 }
 
 .card {
+  --on: #fff; /* for what's on top of the picture */
+  --on-shadow: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px rgb(0 0 0 / .6));
   position: relative;
   min-width: 0;
   border-radius: 0 0 12px 12px;
@@ -258,6 +260,17 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 
 .btn-icon { position: relative; width: 36px; padding: 0; }
 .side-close { display: none; }
+
+/* on top of a card's picture: [...] on the right and the dot you select it with on the left. White with a shadow shows on any picture */
+.card:has(> .card-empty) { --on: var(--text); --on-shadow: none; }
+.card.preset { --on-shadow: none; }
+.card-dots { position: absolute; top: 2px; right: 2px; z-index: 3; width: 28px; min-height: 28px; height: 28px; color: var(--on); }
+.card-dots:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.card-dots svg { filter: var(--on-shadow); }
+.pick-dot { box-sizing: border-box; flex: none; width: 20px; height: 20px; border: 2px solid var(--on, var(--border)); border-radius: 50%; }
+.card .pick-dot { position: absolute; top: 6px; left: 6px; z-index: 3; filter: var(--on-shadow); pointer-events: none; }
+[aria-pressed="true"] + .pick-dot, [aria-pressed="true"] > .pick-dot { background: var(--select); }
+[aria-pressed="true"] > .pick-dot { border-color: var(--select); }
 
 .badge {
   position: absolute;
@@ -523,20 +536,14 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .people { margin: 0 -8px; padding: 0; list-style: none; }
 .people li { display: flex; align-items: center; gap: 4px; }
 .people button.btn { flex: none; }
-.developers-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.developers-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
 .developers-top p { margin: 0; overflow-wrap: anywhere; }
 .developers-top p a { color: inherit; }
-.developers-top > p { margin-left: auto; }
-.invite { display: flex; flex: 1; gap: 8px; min-width: min(280px, 100%); max-width: 400px; }
-.find { position: relative; flex: 1; min-width: 0; }
-#found { position: absolute; z-index: 5; inset: calc(100% + 4px) auto auto 0; box-sizing: border-box; width: max(100%, 240px); margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); list-style: none; }
-#found li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border-radius: 4px; font-size: 14px; white-space: nowrap; cursor: pointer; }
-#found li:is(:hover, [aria-selected="true"]) { background: var(--hover); }
 .invited { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .people a.btn { grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; min-height: 48px; padding: 0 8px; }
 .people a.btn > span { justify-content: start; width: 100%; gap: 10px; }
 .people .quiet { flex: none; }
-:is(.people, #found, .comment-top, .menu) .handle { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.people, .comment-top, .menu) .handle { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .people .quiet:last-child { margin-left: auto; }
 
 /* profile */
@@ -577,17 +584,14 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .teams-top > h1 { flex: 1; }
 #ask-list { margin-bottom: 20px; }
 
-/* popups where you pick more than one. The dot is hollow until it's picked */
+/* popups where you pick more than one. See pick.ts */
 .ask.is-picks { width: min(720px, calc(100vw - 16px)); }
 .pick-top, .pick-bar { display: flex; align-items: center; gap: 8px; }
 .pick-top { justify-content: space-between; }
 .pick-bar .search { flex: 1; min-width: 0; }
 .pick-list { align-content: start; height: min(420px, calc(100dvh - 190px)); overflow-y: auto; padding: 4px; }
+.pick-list.cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } /* two across on a phone */
 .pick-list .none { grid-column: 1 / -1; }
-.pick-dot { box-sizing: border-box; flex: none; width: 20px; height: 20px; border: 2px solid var(--border); border-radius: 50%; }
-.card .pick-dot { position: absolute; top: 6px; left: 6px; z-index: 3; border-color: #fff; background: rgb(0 0 0 / .2); box-shadow: 0 0 3px rgb(0 0 0 / .8); pointer-events: none; }
-[aria-pressed="true"] + .pick-dot, [aria-pressed="true"] > .pick-dot { background: var(--select); }
-[aria-pressed="true"] > .pick-dot { border-color: var(--select); }
 .pick-person { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pick-person:is(:hover, [aria-pressed="true"]) { background: var(--card); }
 .pick-person:focus-visible { outline: 2px solid var(--select); }
@@ -709,9 +713,11 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 }
 
 .post-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.post-program { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.post-program .cut { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; }
+.post-program .quiet { font-weight: 400; }
+.post-program .btn { flex: none; }
 .post-form > * { margin: 0; }
-.post-picks { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
-.post-picks label { flex: 1 1 180px; min-width: 0; }
 .post-form .post-thumb { max-height: 35dvh; }
 .post-form .comment-box textarea { min-height: 96px; max-height: 35dvh; }
 
@@ -916,7 +922,7 @@ section:has(> .lessons) { margin-top: 24px; }
 @media (max-width: 640px), (max-height: 479px) {
   .handle { display: none; }
   .people li:has(button + button) { flex-wrap: wrap; justify-content: end; }
-  :is(.person-list, #found, #list, #suspended, #usernames) .handle { display: inline; }
+  :is(.person-list, #list, #suspended, #usernames) .handle { display: inline; }
 }
 
 /* signing in and up */
@@ -969,9 +975,6 @@ section:has(> .lessons) { margin-top: 24px; }
 .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px; margin-top: 12px; }
 .preset .card-info { padding: 6px 8px; }
 .card-name:is(button) { display: block; overflow: hidden; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; font: 600 14px/1.5 system-ui, sans-serif; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.card-dots { position: absolute; top: 2px; right: 2px; z-index: 3; width: 28px; min-height: 28px; height: 28px; }
-.card-dots:not([style]) { background: rgb(0 0 0 / .6); color: #fff; } /* so it shows on any picture */
-.card-dots:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
 .preset-add { display: grid; place-items: center; min-height: 124px; border: 2px dashed var(--border); background: none; color: var(--quiet); cursor: pointer; }
 .preset-add svg { width: 32px; height: 32px; }
 /* light on one side, dark on the other */
