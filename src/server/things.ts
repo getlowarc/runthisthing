@@ -9,6 +9,8 @@ export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000, ${o}
 
 const number = "x.id = CAST(?1 AS INTEGER)", text = "substr(x.text, 1, 140)";
 
+const pictures = { picture: "(SELECT picture FROM programs WHERE id = x.picture)", banner: "(SELECT picture FROM programs WHERE id = x.banner)" };
+
 // who made it, what to call it when telling them it's gone, and what goes in a locked copy. blobs get added to the copy. ?1 is its id
 export const things: Record<string, { table: string; where: string; who: string; what: string; copy: string; blobs?: Record<string, string>; yours?: string }> = {
   comment: { table: "comments", where: `${number} AND x.deleted = 0`, who: "x.author", what: text, copy: "x.text" },
@@ -19,8 +21,8 @@ export const things: Record<string, { table: string; where: string; who: string;
     yours: "(x.owner IS ?2 OR x.private = 0 AND EXISTS (SELECT 1 FROM developers WHERE program = x.id AND person = ?2))",
   },
   person: { table: "people", where: "x.id = ?1", who: "x.id", what: "NULL", copy: "json_object('name', x.name, 'nick', x.nick, 'bio', x.bio)",
-    blobs: { picture: "(SELECT picture FROM programs WHERE id = x.picture)", banner: "(SELECT picture FROM programs WHERE id = x.banner)" } },
-  team: { table: "teams", where: number, who: "(SELECT person FROM team_members WHERE team = x.id AND role = 'leader')", what: "x.name", copy: "json_object('name', x.name, 'bio', x.bio)" },
+    blobs: pictures },
+  team: { table: "teams", where: number, who: "(SELECT person FROM team_members WHERE team = x.id AND role = 'leader')", what: "x.name", copy: "json_object('name', x.name, 'bio', x.bio)", blobs: pictures },
   suggestion: { table: "suggestions", where: number, who: "x.person", what: "substr(x.note, 1, 140)", copy: "json_object('note', x.note)", blobs: { files: "x.code" } },
 };
 

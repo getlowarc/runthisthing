@@ -6,6 +6,7 @@ import type { Email } from "../email.ts";
 import { effectOf, report, things } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { by, canSee, card, img, likeFrom, type } from "./programs.ts";
+import { yourTeams } from "./teams.ts";
 import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
 import { colorsFrom } from "../../colors.ts";
@@ -179,7 +180,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         (SELECT count(*) FROM comments c WHERE c.author = people.id AND c.deleted = 0 AND (c.program IS NULL OR c.program IN (SELECT id FROM programs WHERE private = 0))) AS comments
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>(), userId(req)]), viewer = me ?? "";
     if (!who) return void res.status(404).json({ error: "Nobody has that username." });
-    const [{ results: programs }, { results: related }, blocked, reported] = await Promise.all([
+    const [{ results: programs }, { results: related }, blocked, reported, { results: teams }] = await Promise.all([
       db.prepare(`SELECT ${card}, p.is_fork AS isFork, d.pinned FROM programs p JOIN developers d ON d.program = p.id WHERE d.person = ?1 AND ${canSee("?2")} ORDER BY p.updated DESC`).bind(who.id!, viewer).all(),
       // TODO: page these once someone has thousands
       db.prepare(`
@@ -192,11 +193,12 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       ORDER BY o.name LIMIT 3000`).bind(who.id!, viewer).all<{ name: string; nick: string; bio: string; img: string; followed: number; follower: number; you: number; them: number }>(),
       db.prepare("SELECT 1 FROM blocks WHERE person = ? AND blocked = ?").bind(viewer, who.id!).first(),
       db.prepare("SELECT 1 FROM reports WHERE kind = 'person' AND target = ? AND person = ?").bind(who.id!, viewer).first(),
+      db.prepare(yourTeams).bind(who.id!).all(),
     ]);
     delete who.id;
     const names = (keep: (p: typeof related[0]) => unknown) => related.filter(keep).map(p => p.name);
     res.json({
-      who, programs, blocked: !!blocked, reported: !!reported,
+      who, programs, teams, blocked: !!blocked, reported: !!reported,
       people: related.map(({ name, nick, bio, img }) => ({ name, nick, bio, img })),
       lists: { following: names(p => p.followed), followers: names(p => p.follower), friends: names(p => p.followed && p.follower) },
       bonds: Object.fromEntries(related.filter(p => p.you || p.them).map(p => [p.name, { you: p.you, them: p.them }])),
@@ -241,6 +243,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       db.prepare("DELETE FROM follows WHERE person IN (?1, ?2) AND follows IN (?1, ?2) AND changes() = 1").bind(me, them.id),
       db.prepare("DELETE FROM invites WHERE person IN (?1, ?2) AND program IN (SELECT id FROM programs WHERE owner IN (?1, ?2) AND owner <> invites.person)").bind(me, them.id),
       db.prepare("DELETE FROM team_invites WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role <> 'member' AND person <> team_invites.person)").bind(me, them.id),
+      db.prepare("DELETE FROM team_requests WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role = 'leader' AND person <> team_requests.person)").bind(me, them.id),
     ]);
     if (!done!.meta.changes) return void res.status(403).json({ error: "Pick a username first." });
     res.json({});

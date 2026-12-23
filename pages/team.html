@@ -13,28 +13,31 @@
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
-  <main data-page="team" class="program" id="team">
-    <header class="profile-top team-top">
+  <main data-page="team" class="program" id="team" inert>
+    <header class="profile-top" id="top">
       <div class="profile-who" id="who">
         <div class="profile-name"><h1 id="name"></h1></div>
-        <div class="profile-do" id="do"></div>
+        <div class="profile-do" id="do"><button class="btn btn-icon" id="options" aria-label="Options for this team" aria-haspopup="menu"><svg aria-hidden="true"><use href="#dots"/></svg></button></div>
       </div>
       <p class="profile-bio" id="bio"></p>
       <p class="profile-stats quiet" id="counts"></p>
     </header>
-    <div class="page-top"><h2>Members</h2></div>
-    <ul class="person-list" id="members"></ul>
-    <form class="team-row" id="invite" hidden>
-      <input name="name" placeholder="Username or nickname" aria-label="Username or nickname to invite" autocomplete="off" required>
-      <button class="btn btn-second can-load"><span>Invite</span></button>
-    </form>
-    <ul class="person-list" id="invites"></ul>
-    <div class="page-top"><h2>Programs</h2>
-      <form class="team-row" id="add" hidden><select name="program" aria-label="Your program" required></select><button class="btn btn-second can-load"><span>Add</span></button></form>
+    <div class="page-top team-bar">
+      <nav class="tabs" id="tabs" aria-label="Team"><a class="btn" href="#programs"><span>Programs</span></a><a class="btn" href="#posts"><span>Posts</span></a><a class="btn" href="#members"><span>Members</span></a></nav>
+      <button class="btn btn-main" id="add" aria-label="Add programs" aria-haspopup="dialog" hidden><span><svg aria-hidden="true"><use href="#plus"/></svg><span class="word">Add</span></span></button>
+      <button class="btn btn-main" id="invite" aria-label="Invite people" aria-haspopup="dialog" hidden><span><svg aria-hidden="true"><use href="#user-plus"/></svg><span class="word">Invite</span></span></button>
     </div>
-    <div class="cards" id="programs"></div>
-    <div class="page-top"><h2>Posts</h2></div>
-    <div id="posts"></div>
+    <div class="cards" id="program-list" data-tab="programs"></div>
+    <div id="post-list" data-tab="posts" hidden></div>
+    <div data-tab="members" hidden>
+      <section id="asking" hidden>
+        <div class="page-top"><h2>Asking to join</h2></div>
+        <ul class="person-list" id="ask-list"></ul>
+        <div class="page-top"><h2>Members</h2></div>
+      </section>
+      <ul class="person-list" id="member-list"></ul>
+      <ul class="person-list" id="invite-list"></ul>
+    </div>
   </main>
   </div>
 

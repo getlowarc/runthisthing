@@ -4,15 +4,16 @@ import { $, esc, icon, personLink, picks, short, typeIcon } from "./page.ts";
 import { send } from "./send.ts";
 import { tell } from "./tell.ts";
 
-/** icon is for when there's no picture. counts go at the bottom */
-export type Card = { name: string; url: string; icon: string; img?: string; by?: string; byNick?: string; counts?: string; newTab?: boolean };
+/** icon is for when there's no picture. counts go at the bottom. With picked it's one you select instead of open */
+export type Card = { name: string; url: string; icon: string; img?: string; by?: string; byNick?: string; counts?: string; newTab?: boolean; picked?: boolean };
 type Got<C> = { cards: C[]; more: boolean };
 
 export const count = (icon: string, n: number, word: string) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
-export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
+export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab, picked }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" loading="lazy" src="${img}" alt="">` : `<div class="card-thumb card-empty">${icon(i)}</div>`}
   <div class="card-info">
-    <a class="card-name" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>
+    ${picked === undefined ? `<a class="card-name" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>`
+      : `<button type="button" class="card-name" aria-pressed="${picked}" title="${esc(name)}">${esc(name)}</button><span class="pick-dot"></span>`}
     ${by ? personLink(by, byNick, "card-by") : ""}
     ${counts ? `<div class="card-counts">${counts}</div>` : ""}
   </div>

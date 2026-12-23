@@ -62,6 +62,7 @@ md.renderer.rules.image = (tokens, i, _options, env: any) => {
 export const renderDoc = (text: string, path: string, docs: string[], at: string) => md.render(text, { path, docs, at, heads: new Set() });
 /** Lessons are ours, so they can have pictures and link to the rest of the site */
 export const renderLesson = (text: string, course: string, picture: (file: string) => string | undefined) => md.render(text, { course, picture });
+export const renderInline = (text: string) => md.renderInline(text, { course: "-" });
 
 export function showDocs(box: HTMLElement, files: Record<string, string>, at: string, asked = "") {
   const docs = listDocs(Object.keys(files));

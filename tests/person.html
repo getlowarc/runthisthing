@@ -58,7 +58,7 @@
     const open = user => {
       root?.unmount();
       show(user ? "user" : "out");
-      root = openProfile($("profile"), { user, who, programs: theirs, people, lists, bonds: user ? bonds : {} });
+      root = openProfile($("profile"), { user, who, programs: theirs, teams: [], people, lists, bonds: user ? bonds : {} });
     };
     $("out").onclick = () => open();
     open("orbitkid");

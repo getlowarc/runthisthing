@@ -1,0 +1,30 @@
+[
+  {
+    "ask": "Which one moves the player right?",
+    "choices": [
+      "`x += 5`",
+      "`x -= 5`",
+      "`y += 5`"
+    ],
+    "right": "`x += 5`",
+    "why": "`x` gets bigger as you go right."
+  },
+  {
+    "ask": "What does this do?\n\n```js\nif (e.key === \"ArrowUp\") y -= 5;\n```",
+    "choices": [
+      "Moves the player up",
+      "Moves the player down",
+      "Nothing"
+    ],
+    "right": "Moves the player up",
+    "why": "On a canvas, `y` is 0 at the top."
+  },
+  {
+    "ask": "What runs when you press a key?",
+    "choices": [
+      "`keydown`",
+      "`click`"
+    ],
+    "right": "`keydown`"
+  }
+]

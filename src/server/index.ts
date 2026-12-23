@@ -14,6 +14,7 @@ import { people } from "./routes/people.ts";
 import { posts } from "./routes/posts.ts";
 import { programs } from "./routes/programs.ts";
 import { progress } from "./routes/progress.ts";
+import { quizzes } from "./routes/quizzes.ts";
 import { reports, suspended } from "./routes/reports.ts";
 import { cancelLeft, payments, webhook } from "./routes/payments.ts";
 import { notifications } from "./routes/notifications.ts";
@@ -80,7 +81,7 @@ app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests tha
 app.use(express.json());
 app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
-app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
+app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 // files from another version of the site, see keep in vite.config.ts

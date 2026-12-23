@@ -1,16 +1,18 @@
-// One course. /course/name lists its lessons, and /course/name/lesson is one of them
-import { call } from "./account/account.ts";
+// One course. /course/name lists its units and what's in them, and /course/name/lesson is one of them
+import { api, call } from "./account/account.ts";
 import type { Swap } from "./app.ts";
-import { courses, getFinished, picture, textOf } from "./courses.ts";
+import { courses, getProgress, kindOf, picture, textOf } from "./courses.ts";
 import { renderLesson } from "./docs.ts";
 import { $, esc, getMe, icon, show } from "./page.ts";
+import { bestText, showQuiz } from "./quiz.ts";
 import { tell } from "./tell.ts";
 import { here } from "./visit.ts";
 
 export default async (swap: Swap) => {
   const [, , id, part] = location.pathname.split("/");
   const course = courses.find(c => c.id === id), at = course?.lessons.findIndex(l => l.id === part) ?? -1, lesson = course?.lessons[at];
-  const [me, finished, text] = await Promise.all([getMe(), getFinished(), course && lesson ? here(textOf(course, lesson)) : ""]);
+  const asks = lesson?.quiz || lesson?.test;
+  const [me, { finished, best }, text, asked] = await Promise.all([getMe(), getProgress(), course && lesson ? here(textOf(course, lesson)) : "", asks ? api(`/quizzes/${id}/${part}`) : undefined]);
   swap(me);
   show(me, "learn");
   const box = $("course");
@@ -18,14 +20,18 @@ export default async (swap: Swap) => {
   const done = finished(course);
   document.title = `${lesson ? lesson.name + " - " : ""}${course.name}`;
   if (!lesson) return void (box.innerHTML = `<div class="page-top"><h1>${esc(course.name)}</h1>${done.size ? `<span class="quiet">${done.size} of ${course.lessons.length} finished</span>` : ""}</div>
-    <ol class="people lessons">${course.lessons.map(l => `<li><a class="btn" href="/course/${id}/${l.id}"><span>${icon(done.has(l.id) ? "circle-check" : l.video ? "player-play" : "file-text")}<span class="cut">${esc(l.name)}${done.has(l.id) ? `<span class="unseen">, finished</span>` : ""}</span><span class="quiet">${l.video ? "Video" : "Article"}</span></span></a></li>`).join("")}</ol>`);
+    ${course.units.map((u, i) => { const did = u.lessons.filter(l => done.has(l.id)).length; return `<section aria-labelledby="unit-${i + 1}"><div class="page-top"><h2 id="unit-${i + 1}">Unit ${i + 1}: ${esc(u.name)}</h2>${did ? `<span class="quiet">${did} of ${u.lessons.length}</span>` : ""}</div>
+      <ol class="people lessons">${u.lessons.map(l => `<li><a class="btn" href="/course/${id}/${l.id}"><span>${icon(done.has(l.id) ? "circle-check" : kindOf(l)[0])}<span class="cut">${esc(l.name)}${done.has(l.id) ? `<span class="unseen">, finished</span>` : ""}</span><span class="quiet">${kindOf(l)[1]}</span></span></a></li>`).join("")}</ol></section>`; }).join("")}`);
 
+  const unit = course.units.findIndex(u => u.lessons.includes(lesson));
   const img = picture(course), go = (l: typeof lesson | undefined, way: string, kind: string) => l ? `<a class="btn ${kind}" href="/course/${id}/${l.id}" aria-label="${way}: ${esc(l.name)}" title="${esc(l.name)}"><span>${way}</span></a>` : "";
   box.innerHTML = `
-    <div class="program-top"><div class="program-name"><h1>${esc(lesson.name)}</h1><p class="quiet">in <a href="/course/${id}">${esc(course.name)}</a></p></div></div>
+    <div class="program-top"><div class="program-name"><h1>${esc(lesson.name)}</h1><p class="quiet">Unit ${unit + 1} of <a href="/course/${id}">${esc(course.name)}</a><span id="best">${asks ? bestText(best(course, lesson)) : ""}</span></p></div></div>
     ${lesson.video ? `<div class="video"><div class="cover">${img ? `<img src="${img}" alt="">` : ""}<button class="btn btn-main" id="play" aria-label="Play">${icon("player-play")}</button></div></div>` : ""}
     ${text ? `<article class="doc">${renderLesson(text, course.id, file => picture(course, file))}</article>` : ""}
-    <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>${go(course.lessons[at + 1], "Next", "btn-main")}</nav>`;
+    ${asks ? `<div class="quiz" id="quiz"></div>` : ""}
+    <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}${asks ? "" : `<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>`}${go(course.lessons[at + 1], "Next", "btn-main")}</nav>`;
+  if (asked) return void (tell(asked.error) || showQuiz($("quiz"), course, lesson, asked.data));
   const finish = $("finish"), setFinished = (on: boolean) => finish.ariaPressed = String(on);
   setFinished(done.has(lesson.id));
   let waiting = false;
