@@ -1,11 +1,11 @@
 // Who can change the code: the list, and inviting people
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { avatar } from "../page.ts";
-import { findPeople } from "../people/find.ts";
+import { avatar, icon } from "../page.ts";
+import { pickPeople } from "../pick.ts";
 import { button, handle, link, make, person } from "./parts.ts";
 import { sure } from "../popup.ts";
-import { onSend, send } from "../send.ts";
+import { send } from "../send.ts";
 import { tell } from "../tell.ts";
 
 type Program = { id: string; name: string; isOwner: boolean };
@@ -57,9 +57,9 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
 
   const latest = people[0], top = make("div", "developers-top"), updated = make("p");
   if (latest?.updated) updated.append(`Updated ${ago(new Date(latest.updated))} by `, person(latest.name, latest.nick, to.person(latest.name)));
-  if (program.isOwner) top.append(invite());
   if (invitedYou) top.append(answer());
   top.append(updated);
+  if (program.isOwner) top.append(invite());
   box.replaceChildren(top, list);
 
   function answer() {
@@ -78,16 +78,15 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
   }
 
   function invite() {
-    const form = make("form", "invite") as HTMLFormElement;
-    const input = Object.assign(document.createElement("input"), { name: "name", placeholder: "Username or nickname", required: true, maxLength: 31, autocomplete: "off", autocapitalize: "none", spellcheck: false });
-    input.ariaLabel = "Username or nickname";
-    const b = button("Invite", "btn-main", () => {});
-    onSend(form, async () => api(at, { name: await who() }), async () => {
+    const b = button("", "btn-main", async () => {
+      if (!await pickPeople({ me: me!, taken: [...people, ...invited], save: async names => (await api(at, { names })).error })) return;
       await reload();
-      box.querySelector("input")?.focus();
+      box.querySelector<HTMLElement>("#invite")?.focus();
     });
-    form.append(input, b);
-    const who = findPeople(input);
-    return form;
+    b.id = "invite";
+    b.ariaLabel = "Invite people";
+    b.ariaHasPopup = "dialog";
+    b.innerHTML = `<span>${icon("user-plus")}Invite</span>`;
+    return b;
   }
 }

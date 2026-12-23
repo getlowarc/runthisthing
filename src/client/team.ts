@@ -1,12 +1,13 @@
 // One team, at /team/name
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
-import { card, toCard } from "./cards.ts";
+import { card, cardMenu, toCard } from "./cards.ts";
 import { openMenu, type Item } from "./menu.ts";
-import { $, avatar, esc, getMe, handle, icon, leave, personLink, typeIcon } from "./page.ts";
+import { $, avatar, esc, getMe, icon, leave, personLink } from "./page.ts";
 import { saveFollow } from "./people/bond.ts";
 import { loadPosts, openNews } from "./news/News.tsx";
-import { pickSome } from "./pick.ts";
+import { askPost } from "./news/PostForm.tsx";
+import { pickPeople, pickPrograms } from "./pick.ts";
 import { ask, askReport, buttons, imagePicks, joinPicks, programOf, sure } from "./popup.ts";
 import { goTo, send } from "./send.ts";
 import { copyLink, tell } from "./tell.ts";
@@ -75,6 +76,7 @@ export default async (swap: Swap) => {
     const tab = tabs.find(t => location.hash === "#" + t) ?? "programs";
     for (const a of $("tabs").children) a.ariaCurrent = a.hash === "#" + tab ? "page" : null;
     for (const s of document.querySelectorAll<HTMLElement>("[data-tab]")) s.hidden = s.dataset.tab !== tab;
+    $("write").hidden = tab !== "posts" || rank < 2;
     $("invite").hidden = tab !== "members" || rank < 2;
     $("add").hidden = tab !== "programs" || !rank || !toAdd.length;
   };
@@ -104,46 +106,23 @@ export default async (swap: Swap) => {
   $("invite-list").onclick = (e: MouseEvent) => { const b = (e.target as Element).closest<HTMLElement>("[data-cancel]"); if (b) go(b, `/invites/${encodeURIComponent(b.dataset.cancel!)}`, {}, "DELETE"); };
 
   $("add").onclick = async () => {
-    if (await pickSome<any>({
-      title: "Add programs", search: "Find a program", word: "Add", kind: "cards", none: "No programs.",
-      find: q => new Map(toAdd.filter((p: any) => p.name.toLowerCase().includes(q.toLowerCase())).map((p: any) => [p.id, p])),
-      draw: (p, picked) => card({ name: p.name, url: "", icon: typeIcon(p.type), img: p.img, picked }),
-      save: async ids => (await api(at + "/programs", { ids })).error,
-    })) again();
+    if (await pickPrograms({ title: "Add programs", word: "Add", programs: toAdd, save: async ids => (await api(at + "/programs", { ids })).error })) again();
   };
 
-  const taken = new Set([...t.members, ...t.invites].map((p: any) => p.name));
-  let known: Promise<any[]> | undefined; // people you know, until you type something
-  const friends = async () => {
-    const { data } = await api("/people/" + encodeURIComponent(me.name!));
-    const near = new Set(data?.lists.friends);
-    return (data?.people ?? []).sort((a: any, b: any) => +near.has(b.name) - +near.has(a.name));
-  };
   $("invite").onclick = async () => {
-    if (await pickSome<any>({
-      title: "Invite people", search: "Username or nickname", word: "Invite", kind: "people", none: "Nobody found.",
-      find: async q => {
-        const found = q ? (await api("/people?invite&q=" + encodeURIComponent(q))).data ?? [] : await (known ??= friends());
-        return new Map(found.filter((p: any) => !taken.has(p.name)).slice(0, 30).map((p: any) => [p.name, p]));
-      },
-      draw: (p, picked) => `<button type="button" class="pick-person" aria-pressed="${picked}"><span class="pick-dot"></span>${avatar(p.nick || p.name, p.img)}<span class="cut">${esc(p.nick || p.name)}</span>${handle(p.name, p.nick)}</button>`,
-      save: async names => (await api(at + "/invites", { names })).error,
-    })) again();
+    if (await pickPeople({ me: me.name!, taken: [...t.members, ...t.invites], save: async names => (await api(at + "/invites", { names })).error })) again();
   };
 
-  $("program-list").innerHTML = t.programs.map((p: any) => card(toCard(p))).join("") || `<p class="none">No programs yet.</p>`;
-  t.programs.forEach((p: any, i: number) => {
-    if (rank < 3 && p.by !== me.name) return;
-    $("program-list").children[i].insertAdjacentHTML("beforeend", `<button class="btn btn-icon card-dots" data-program="${p.id}" aria-label="Options for ${esc(p.name)}" aria-haspopup="menu">${icon("dots")}</button>`);
-  });
-  $("program-list").onclick = (e: MouseEvent) => {
-    const b = (e.target as Element).closest<HTMLElement>("[data-program]");
-    if (b) dots(b, [["Take off the team", () => go(b, `/programs/${b.dataset.program}`, {}, "DELETE")]]);
-  };
+  $("program-list").innerHTML = t.programs.map((p: any) => card({ ...toCard(p), dots: rank === 3 || p.by === me.name ? p.id : "" })).join("") || `<p class="none">No programs yet.</p>`;
+  $("program-list").onclick = (e: MouseEvent) => cardMenu(e, (id, b) => [["Take off the team", () => go(b, `/programs/${id}`, {}, "DELETE")]]);
 
+  const programs = (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id }));
+  $("write").onclick = async () => {
+    if (await askPost({ user: me.name!, programs, as: t.name, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) again();
+  };
   if (broke) tell(broke);
   else openNews($("post-list"), {
     user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.map(p => [p.by, p.bond!])), follow: saveFollow,
-    programs: (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, plain: true, saves: true,
+    programs, start: posts, plain: true, saves: true,
   });
 };

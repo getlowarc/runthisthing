@@ -207,17 +207,32 @@ test("suggest changes and accept them", async () => {
   close();
 });
 
+test("a program has 50 developers at most, counting invites", async () => {
+  const { call, db, close } = await start();
+  const { id } = (await call("POST", "/", "a", { name: "Full", files })).data, names = Array.from({ length: 50 }, (_, i) => "extra" + i);
+  for (const n of names) db.prepare("INSERT INTO people (id, name) VALUES (?1, ?1)").run(n);
+  const invite = async (names: string[]) => (await call("POST", `/${id}/developers`, "a", { names })).status;
+  assert.deepEqual([await invite([...names, "mossy"]), await invite(names), await invite(names.slice(1)), await invite(["extra0"]), await invite(names.slice(1, 3))], [400, 400, 201, 400, 201]);
+  close();
+});
+
 test("invite, join, remove and leave", async () => {
   const { call, close } = await start();
   const { id, updated } = (await call("POST", "/", "a", { name: "Space Dodge", files })).data;
-  const invite = (name: unknown, who = "a") => call("POST", `/${id}/developers`, who, { name });
+  const invite = (name: unknown, who = "a") => call("POST", `/${id}/developers`, who, { names: [name] });
   const list = async (who = "a") => { const { people, invited } = (await call("GET", `/${id}/developers`, who)).data; return [people.map((p: any) => p.name), invited.map((p: any) => p.name)]; };
   const save = (who: string, base: number) => call("PUT", `/${id}/files`, who, { base, files: { ...files, new: who + base } });
 
   assert.equal((await invite("mossy", "b")).status, 403);
   assert.equal((await invite("nobody")).status, 404);
-  assert.equal((await invite({})).status, 404);
+  assert.equal((await invite({})).status, 400);
+  assert.equal((await call("POST", `/${id}/developers`, "a", { names: [] })).status, 400);
+  assert.equal((await call("POST", `/${id}/developers`, "a", { names: ["mossy", "nobody"] })).status, 404); // all of them or none
   assert.equal((await invite("orbitkid")).status, 409);
+  assert.deepEqual(await list(), [["orbitkid"], []]);
+  assert.equal((await call("POST", `/${id}/developers`, "a", { names: ["mossy", "newperson"] })).status, 201);
+  assert.equal((await list())[1]!.length, 2);
+  for (const n of ["mossy", "newperson"]) await call("DELETE", `/${id}/developers/${n}`, "a");
   assert.equal((await invite("MOSSY")).status, 201);
   assert.equal((await invite("mossy")).status, 201);
   assert.deepEqual([await list(), await list("b")], [[["orbitkid"], ["mossy"]], [["orbitkid"], []]]);
@@ -261,7 +276,7 @@ test("handing a program over", async () => {
   const offered = async (who: string) => (await look(who)).people.filter((p: any) => p.offered).map((p: any) => p.name);
   const owner = async () => (await look("")).people.find((p: any) => p.isOwner).name;
   for (const [who, name] of [["b", "mossy"], ["c", "newperson"]] as const) {
-    await call("POST", `/${id}/developers`, "a", { name });
+    await call("POST", `/${id}/developers`, "a", { names: [name] });
     if (who === "b") assert.equal(await offer(name), 403); // not a developer yet
     await call("POST", `/${id}/join`, who, {});
   }
@@ -295,7 +310,7 @@ test("handing a program over", async () => {
 test("badges on comments", async () => {
   const { call, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: "x", files })).data;
-  for (const [path, to] of [["/teams", { name: "Rockets" }], ["/teams/Rockets/invites", { names: ["newperson"] }], [`/${id}/developers`, { name: "mossy" }]] as const) await call("POST", path, "a", to);
+  for (const [path, to] of [["/teams", { name: "Rockets" }], ["/teams/Rockets/invites", { names: ["newperson"] }], [`/${id}/developers`, { names: ["mossy"] }]] as const) await call("POST", path, "a", to);
   await call("POST", "/teams/Rockets/join", "c", {});
   await call("POST", `/${id}/join`, "b", {});
   const say = async (who: string, on: string) => { const { developer, team } = (await call("POST", on + "/comments", who, { text: "hi" })).data; return [developer, team]; };
@@ -677,7 +692,7 @@ test("blocking", async () => {
   const post = (await call("POST", "/posts", "a", { text: "hi" })).data.id;
   const comment = (await call("POST", `/${program}/comments`, "c", { text: "mine" })).data.id;
   await follow("a", "mossy"); await follow("b", "orbitkid");
-  await call("POST", `/${program}/developers`, "a", { name: "mossy" });
+  await call("POST", `/${program}/developers`, "a", { names: ["mossy"] });
 
   assert.deepEqual([await block("", "mossy"), await block("a", "orbitkid"), await block("a", "nobody"), await block("nameless", "mossy")], [401, 400, 404, 403]);
   assert.deepEqual([await block("a", "mossy"), await block("a", "mossy")], [200, 200]);
@@ -687,7 +702,7 @@ test("blocking", async () => {
 
   // they can't get back in, and you can't either until you unblock
   assert.deepEqual([await follow("b", "orbitkid"), await follow("a", "mossy")], [403, 403]);
-  assert.equal((await call("POST", `/${program}/developers`, "a", { name: "mossy" })).status, 403);
+  assert.equal((await call("POST", `/${program}/developers`, "a", { names: ["mossy"] })).status, 403);
   assert.deepEqual([(await call("POST", `/${program}/comments`, "b", { text: "x" })).status, (await call("POST", `/posts/${post}/comments`, "b", { text: "x" })).status], [403, 403]);
   assert.equal((await call("POST", `/${program}/comments`, "b", { text: "x", parent: comment })).status, 403); // not even replying to someone else there
   assert.equal((await call("POST", `/${program}/comments`, "a", { text: "still here" })).status, 201);
@@ -816,7 +831,7 @@ test("notifications", async () => {
   await call("POST", `/posts/${post}/comments`, "c", { text: "hey" });
   await call("POST", `/${program}/comments`, "a", { text: "my own" });
   const mine = (await call("POST", "/", "b", { name: "z", files })).data.id;
-  await call("POST", `/${mine}/developers`, "b", { name: "orbitkid" });
+  await call("POST", `/${mine}/developers`, "b", { names: ["orbitkid"] });
   db.exec("UPDATE follows SET created = 1; UPDATE programs SET created = 2 WHERE forked_from IS NOT NULL; UPDATE comments SET created = created - 100 + id * 10"); // so the order doesn't tie
 
   assert.deepEqual(await notes(), ["mossy invite new", "newperson comment new", "newperson reply new", "mossy comment new", "mossy fork new", "mossy follow new"]);
@@ -1083,7 +1098,7 @@ test("nicknames, and changing your username by email", async () => {
   assert.deepEqual([data.name, data.nick, (await call("GET", "/people?q=bit%20k")).data[0].name], ["orbitkid", "Orbit Kid", "orbitkid"]);
   // both show up on an invite
   const { id } = (await call("POST", "/", "b", { name: "Space Dodge", files })).data;
-  await call("POST", `/${id}/developers`, "b", { name: "orbitkid" });
+  await call("POST", `/${id}/developers`, "b", { names: ["orbitkid"] });
   assert.deepEqual((await call("GET", `/${id}/developers`, "b")).data.invited, [{ name: "orbitkid", nick: "Orbit Kid", img: null }]);
   assert.deepEqual([(await call("PUT", "/me", "d", { name: "-no" })).status, (await call("PUT", "/me", "d", { name: "MOSSY" })).status, (await call("PUT", "/me", "d", { name: "dee" })).status], [400, 409, 200]);
 
@@ -1490,9 +1505,9 @@ test("private programs don't show up anywhere", async () => {
   const version = (await call("GET", `/${id}/versions`, "a")).data.versions[0].id;
 
   // everything that could point at it, from when it was public
-  await call("POST", `/${id}/developers`, "a", { name: "mossy" });
+  await call("POST", `/${id}/developers`, "a", { names: ["mossy"] });
   await call("POST", `/${id}/join`, "b");
-  await call("POST", `/${id}/developers`, "a", { name: "invited" });
+  await call("POST", `/${id}/developers`, "a", { names: ["invited"] });
   await call("POST", "/teams", "a", { name: "Rockets" });
   assert.equal((await call("POST", "/teams/Rockets/programs", "a", { ids: [id] })).status, 201);
   await call("PUT", "/me", "a", { picture: id, banner: id });
@@ -1550,7 +1565,7 @@ test("private programs don't show up anywhere", async () => {
   // it's the same as one that was never there
   const gone = await look("c", "/ffffffffffff");
   for (const at of ["", "/thumb", "/forks", "/suggestions", "/developers", "/versions", "/versions/" + version]) assert.deepEqual(await look("c", `/${id}${at}`), gone);
-  const tries: [string, string, object?][] = [["PUT", "/like"], ["DELETE", "/like"], ["POST", "/report", { reason: "x" }], ["POST", "/fork", {}], ["PATCH", "", { name: "x" }], ["DELETE", ""], ["POST", "/developers", { name: "newperson" }],
+  const tries: [string, string, object?][] = [["PUT", "/like"], ["DELETE", "/like"], ["POST", "/report", { reason: "x" }], ["POST", "/fork", {}], ["PATCH", "", { name: "x" }], ["DELETE", ""], ["POST", "/developers", { names: ["newperson"] }],
     ["PUT", "/owner", { name: "newperson" }], ["DELETE", "/owner"], ["PUT", "/files", { base: 0, files }], ["POST", `/suggestions/${sent}/close`], ["POST", `/suggestions/${sent}/report`, { reason: "x" }], ["POST", "/suggest", { note: "x" }],
     ["POST", "/comments", { text: "x" }], ["PATCH", `/comments/${said}`, { vote: 1 }], ["POST", "/versions"], ["DELETE", `/versions/${version}`], ["DELETE", `/comments/${said}`], ["POST", `/comments/${said}/report`, { reason: "x" }]];
   for (const [method, at, body] of tries) {
@@ -1641,7 +1656,7 @@ test("version history", async () => {
   assert.deepEqual([await point(), await list(), await has("a"), count("blobs")], [403, [], false, 1]);
 
   db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
-  await call("POST", `/${id}/developers`, "a", { name: "mossy" });
+  await call("POST", `/${id}/developers`, "a", { names: ["mossy"] });
   await call("POST", `/${id}/join`, "b");
   const first = updated;
   assert.deepEqual([await point("b"), await point(), await point("c"), await point("")], [201, 409, 403, 403]); // only once for the same thing

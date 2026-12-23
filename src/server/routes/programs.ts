@@ -343,16 +343,19 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const { id } = req.params;
     const me = await userId(req) ?? "";
     if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can invite people." });
-    const name = typeof req.body?.name === "string" ? req.body.name : "";
-    const who = await db.prepare(`
-      SELECT id, EXISTS (SELECT 1 FROM developers WHERE program = ?1 AND person = people.id) AS already, EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) AS blocked,
-        (SELECT count(*) FROM developers WHERE program = ?1) + (SELECT count(*) FROM invites WHERE program = ?1) AS total
-      FROM people WHERE name = ?2`).bind(id, name, me).first<{ id: string; already: number; blocked: number; total: number }>();
-    if (!who) return void res.status(404).json({ error: "Nobody has that username." });
-    if (who.blocked) return void res.status(403).json({ error: "You can't invite them." });
-    if (who.already) return void res.status(409).json({ error: "They're already a developer." });
-    if (who.total >= 50) return void res.status(400).json({ error: "A program can have 50 developers." });
-    await db.prepare("INSERT INTO invites (program, person, created) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(id, who.id, Date.now()).run();
+    const names = req.body?.names;
+    if (!Array.isArray(names) || !names.length || names.length > 50 || names.some(n => typeof n !== "string")) return void res.status(400).json({ error: "Invite 1 to 50 people at a time." });
+    const { results: who } = await db.prepare(`
+      SELECT id, name, id IN (SELECT person FROM developers WHERE program = ?1) AS already, id IN (SELECT person FROM invites WHERE program = ?1) AS invited,
+        EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) AS blocked,
+        (SELECT count(*) FROM (SELECT person FROM developers WHERE program = ?1 UNION SELECT person FROM invites WHERE program = ?1)) AS total
+      FROM people WHERE name IN (SELECT value FROM json_each(?2))`).bind(id, JSON.stringify(names), me).all<{ id: string; name: string; already: number; invited: number; blocked: number; total: number }>();
+    if (who.length < new Set(names.map(n => n.toLowerCase())).size) return void res.status(404).json({ error: "Nobody has that username." });
+    const blocked = who.find(p => p.blocked), already = who.find(p => p.already);
+    if (blocked) return void res.status(403).json({ error: `You can't invite ${blocked.name}.` });
+    if (already) return void res.status(409).json({ error: `${already.name} is already a developer.` });
+    if (who[0]!.total + who.filter(p => !p.invited).length > 50) return void res.status(400).json({ error: "A program can have 50 developers." });
+    await db.prepare("INSERT INTO invites (program, person, created) SELECT ?1, value, ?3 FROM json_each(?2) WHERE true ON CONFLICT DO NOTHING").bind(id, JSON.stringify(who.map(p => p.id)), Date.now()).run();
     res.status(201).json({});
   });
 

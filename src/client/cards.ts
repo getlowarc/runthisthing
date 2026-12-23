@@ -1,22 +1,34 @@
 // Cards and grids of them, for the pages that aren't React
 import { api } from "./account/account.ts";
+import { openMenu, type Item } from "./menu.ts";
 import { $, esc, icon, personLink, picks, short, typeIcon } from "./page.ts";
 import { send } from "./send.ts";
 import { tell } from "./tell.ts";
 
-/** icon is for when there's no picture. counts go at the bottom. With picked it's one you select instead of open */
-export type Card = { name: string; url: string; icon: string; img?: string; by?: string; byNick?: string; counts?: string; newTab?: boolean; picked?: boolean };
+/** icon is for when there's no picture. counts go at the bottom. With dots it gets a [...], see cardMenu. With picked it's one you select instead of open */
+export type Card = { name: string; url: string; icon: string; img?: string; by?: string; byNick?: string; counts?: string; newTab?: boolean; dots?: string; picked?: boolean };
 type Got<C> = { cards: C[]; more: boolean };
 
 export const count = (icon: string, n: number, word: string) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
-export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab, picked }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
+
+export const pickDot = `<span class="pick-dot"></span>`;
+/** The [...] in a card's top right corner. id is what cardMenu gives back */
+export const cardDots = (id: string, name: string, style = "") => `<button type="button" class="btn btn-icon card-dots" value="${esc(id)}" ${style && `style="${style}"`} aria-label="Options for ${esc(name)}" aria-haspopup="menu">${icon("dots")}</button>`;
+/** For a click on a box of cards. Opens that card's menu, and gives back true if it was one */
+export const cardMenu = (e: Event, items: (id: string, button: HTMLButtonElement) => Item[]) => {
+  const b = (e.target as Element).closest<HTMLButtonElement>(".card-dots");
+  if (b) openMenu(b, items(b.value, b));
+  return !!b;
+};
+export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab, dots, picked }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" loading="lazy" src="${img}" alt="">` : `<div class="card-thumb card-empty">${icon(i)}</div>`}
   <div class="card-info">
     ${picked === undefined ? `<a class="card-name" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>`
-      : `<button type="button" class="card-name" aria-pressed="${picked}" title="${esc(name)}">${esc(name)}</button><span class="pick-dot"></span>`}
+      : `<button type="button" class="card-name" aria-pressed="${picked}" title="${esc(name)}">${esc(name)}</button>${pickDot}`}
     ${by ? personLink(by, byNick, "card-by") : ""}
     ${counts ? `<div class="card-counts">${counts}</div>` : ""}
   </div>
+  ${dots ? cardDots(dots, name) : ""}
 </article>`;
 
 // load(sort, page) gives back { cards, more }, or nothing if it didn't work

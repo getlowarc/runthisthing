@@ -1,0 +1,95 @@
+# UI rules
+
+Read this before you change how anything looks, and keep to it. If the site and this page don't match, one of them is a bug.
+
+## First
+
+1. **Use what's already here.** Look in the table below, then at a page that does something close to it.
+2. **Don't make a new kind of button, card, menu, popup, message or box.** If nothing fits, ask first.
+3. **If a shared piece is wrong, fix the shared piece.** Never patch one page to look different.
+4. **To change a rule, change it here and in the shared piece together.** Then every page gets it.
+
+## Shared pieces
+
+| For | Use | In |
+| --- | --- | --- |
+| A card | `card` | `src/client/cards.ts` |
+| A program's card | `toCard` | `src/client/cards.ts` |
+| A card in React | `Card`, `TeamCard` | `src/client/Card.tsx` |
+| A grid of cards with sorts | `cardGrid` | `src/client/cards.ts` |
+| The [...] on a card | `cardDots`, `cardMenu` | `src/client/cards.ts` |
+| The dot on something you select | `pickDot` | `src/client/cards.ts` |
+| A popup where you pick programs | `pickPrograms` | `src/client/pick.ts` |
+| A popup where you invite people | `pickPeople` | `src/client/pick.ts` |
+| A popup where you pick anything else | `pickSome` | `src/client/pick.ts` |
+| A popup with a form | `ask`, `buttons` | `src/client/popup.ts` |
+| "Are you sure?" | `sure` | `src/client/popup.ts` |
+| Any other popup | `popup` | `src/client/popup.ts` |
+| Reporting | `askReport` | `src/client/popup.ts` |
+| A menu | `openMenu`, `withMenu` | `src/client/menu.ts` |
+| A message | `tell` | `src/client/tell.ts` |
+| Sending something | `send`, `onSend`, `goTo` | `src/client/send.ts` |
+| A row where one is picked | `picks` | `src/client/page.ts` |
+| The same row in React | `Picks` | `src/client/Card.tsx` |
+| Someone's picture | `avatar` | `src/client/page.ts` |
+| Someone's name | `personLink` | `src/client/page.ts` |
+| An icon | `icon` | `src/client/page.ts` |
+
+Styles are in `src/client/ui.css`, shared pieces first and pages after.
+
+## Where things go
+
+- **Top of a page:** title on the left. Sorts and the main button on the right, with the main button last.
+- **Under a header:** tabs on the left, that tab's button on the right.
+- **Profiles and teams:** picture and name on the left. Main button, then [...], on the right.
+- **Popups:** title at the top. Cancel, then the main button, at the bottom right.
+- **Popups where you pick programs or people:** title and X at the top, then the search box with the main button beside it, then the list.
+- **Messages:** bottom right corner of the screen. Never inside a page or a popup.
+
+## Cards
+
+- Square picture on top, words under it. Only the bottom corners are round. With no picture it shows an icon.
+- Clicking anywhere on the card opens it, or selects it in a list you pick from.
+- **[...] goes in the top right**, clear, with nothing behind it until you point at it.
+- **The dot goes in the top left**, the same distance from its corner. It's hollow, and fills with the accent color once selected.
+- The pin goes by the name at the bottom.
+- Counts go along the bottom, in the middle.
+
+## Picking things
+
+- Programs and people get picked in a popup with a search, whether it's one or several. Never a dropdown.
+- For just one, the name is on the left and the buttons are on the right. It says "No program selected" with **Add program**, then the name with **Change** and **Remove**.
+- Dropdowns are only for short lists of words, like how long or which month.
+
+## Buttons
+
+- `btn-main` is filled, for the main thing to do. One in each spot.
+- `btn-second` has an outline, for everything else next to it.
+- `btn-danger` is red, for anything you can't undo. It always asks first.
+- `btn-icon` is only an icon. It needs an `aria-label`.
+- Things people do less often go in a [...] menu, with Delete last.
+- Buttons in a tight spot get an icon and a word, and drop to only the icon when there's no room. Put the word in a `word` span and add an `aria-label`.
+- Boxes are as tall as the buttons beside them.
+- A button that sends something says Loading, and never changes size.
+
+## Words
+
+- Short labels. No sentences that explain how something works.
+- Name a button for what it does, like Add or Invite, not OK.
+- Empty lists say "No posts yet." with the class `none`.
+
+## Colors and icons
+
+- Only use the color variables at the top of `ui.css`, so presets, light and dark all work. The exception is anything on top of a picture.
+- `--main` fills main buttons. `--select` is the accent, for anything picked or focused.
+- Green is good, yellow is careful, red is bad.
+- Icons are from [Tabler](https://tabler.io/icons).
+
+## Every screen
+
+- Check it on a computer, on a phone (375 wide) and on a phone on its side (740 by 360).
+- On phones, fit more by dropping words. Don't shrink things.
+- Everything works with the keyboard, and shows where you are.
+- Check it in light and dark.
+
+`npm test` checks that these pieces are only made in one place, and that everything in the table is real.
