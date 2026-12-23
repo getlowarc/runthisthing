@@ -1217,7 +1217,7 @@ test("urgent reports save a copy and email moderators, and old things get cleane
   await alertModerators(d1, "", send, now + 60000);
   assert.deepEqual(mail, ["c@x 3 urgent reports"]);
   await alertModerators(d1, "", send, now + 3700000);
-  assert.deepEqual(mail.slice(1), ["c@x Urgent report"]);
+  assert.deepEqual(mail.slice(1), ["c@x Urgent Report"]);
 
   const act = (id: number, body: object) => call("POST", "/reports/post/" + id, "c", body);
   await act(fine, {});

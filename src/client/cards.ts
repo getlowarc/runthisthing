@@ -33,7 +33,7 @@ export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab, dots
 
 // load(sort, page) gives back { cards, more }, or nothing if it didn't work
 export const cardGrid = <C extends Card>(row: HTMLElement, box: HTMLElement, sorts: string[], load: (sort: string, page: number) => Got<C> | undefined | Promise<Got<C> | undefined>) => {
-  box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more can-load" hidden><span>Show more</span></button>`;
+  box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more can-load" hidden><span>Show More</span></button>`;
   const [grid, more] = box.children as unknown as [HTMLElement, HTMLButtonElement];
   let sort: string, page = 0, seen = new Set<string>(), latest: object;
   const next = async () => {

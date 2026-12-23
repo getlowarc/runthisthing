@@ -1,10 +1,10 @@
-# Lua guide
+# Lua Guide
 
 This is real Lua 5.4. You don't need any setup: write `print("Hello!")`, press Run, and it shows up in the console.
 
 This file is only here to help. Change it or delete it whenever you want.
 
-## The basics
+## The Basics
 
 ```lua
 io.write("What's your name? ")
@@ -27,10 +27,10 @@ end
 | `.txt`, `.json`, `.csv` | Text your program can read with `io.open` |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-- To pick which file runs, open a `.lua` file's menu and choose "Set as main file".
+- To pick which file runs, open a `.lua` file's menu and choose "Set as Main File".
 - To put a file in a folder, make the folder first or name the file something like `enemies/bat.lua`.
 
-## Using other files
+## Using Other Files
 
 Use another file by its name, without the `.lua`. Put a `.` between folders:
 
@@ -53,7 +53,7 @@ return player
 
 Names start from the folder your main file is in.
 
-## Reading a file
+## Reading a File
 
 ```lua
 for line in io.lines("level.txt") do
@@ -61,7 +61,7 @@ for line in io.lines("level.txt") do
 end
 ```
 
-## Making games
+## Making Games
 
 LÖVE's way of making games works here. Write these and your game shows up in the program window:
 
@@ -111,11 +111,11 @@ end
 
 `love.event.quit()` stops the game.
 
-## Finding problems
+## Finding Problems
 
 Errors go in the console, with the file and the line. A loop that never ends gets stopped after about 5 seconds.
 
-## What doesn't work yet
+## What Doesn't Work Yet
 
 - Pictures, sounds and `love.physics`. Draw with shapes instead.
 - `os.execute` and anything else that starts another program.

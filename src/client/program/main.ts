@@ -118,7 +118,7 @@ screens.set("new", async box => () => {
 });
 
 const startNew = async (kind: string, starter?: typeof kinds[string]) => ({
-  data: { updated: 0, canSave: true, ...starter, name: "New program", files: { ...starter?.files, ...starter && { "GUIDE.md": await guides[`./guides/${kind}.md`]!() } } }, error: "",
+  data: { updated: 0, canSave: true, ...starter, name: "New Program", files: { ...starter?.files, ...starter && { "GUIDE.md": await guides[`./guides/${kind}.md`]!() } } }, error: "",
 });
 
 let drawn = ""; // what the top was made from
@@ -138,7 +138,7 @@ export default async (swap: Swap) => {
   if (staying) { leavePage(); show(me); }
   else swap(me);
   if (id === "new") {
-    $("top").innerHTML = `<h1 style="margin-bottom: 12px">New program</h1>${starter ? tabList(["Code", "Docs"], t => `/program/new/${asked}${t === "Docs" ? "/docs" : ""}`) : ""}`;
+    $("top").innerHTML = `<h1 style="margin-bottom: 12px">New Program</h1>${starter ? tabList(["Code", "Docs"], t => `/program/new/${asked}${t === "Docs" ? "/docs" : ""}`) : ""}`;
     pickTab(tab);
   }
   else {

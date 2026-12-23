@@ -71,19 +71,19 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const orWays = `<div class="account-ways" hidden><p class="account-or">or</p></div>`;
 
   const signUp = async () => (await api("/sign-ups")).data.open === false ? show({
-    title: "Sign-ups aren't open yet",
+    title: "Sign-Ups Aren't Open Yet",
     inside: "",
-    links: [["I was invited", askAge], ["I already have an account", signIn]],
+    links: [["I Was Invited", askAge], ["I Already Have an Account", signIn]],
   }) : askAge();
 
   const askAge = () => document.cookie.includes("no-account=1") ? tooYoung() : show({
-    title: "Sign up",
+    title: "Sign Up",
     inside: `<p>When were you born?</p><div class="account-row">
       <label>Month <select name="month" required><option value="">Month</option>${months.map((m, i) => `<option value="${`${i + 1}`.padStart(2, "0")}">${m}</option>`).join("")}</select></label>
       ${field("Year", 'name="year" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" title="4 numbers, like 2001" autocomplete="off"')}</div>
       <p class="quiet">We don't save this.</p>`,
     button: "Next",
-    links: [["I already have an account", signIn]],
+    links: [["I Already Have an Account", signIn]],
     send(get) {
       born = `${get("year")}-${get("month")}`;
       if (oldEnough(born)) return signUpEmail();
@@ -93,17 +93,17 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   });
 
   const tooYoung = () => show({
-    title: "You can't make an account right now",
+    title: "You Can't Make an Account Right Now",
     inside: "",
   });
 
   const signUpEmail = () => show({
-    title: "Sign up",
+    title: "Sign Up",
     inside: `<label class="account-check"><input type="checkbox" name="terms" required>
       <span>I agree to the <a href="/legal#terms" target="_blank">Terms</a> and <a href="/legal#privacy" target="_blank">Privacy Policy</a></span></label>` + orWays + email + newPassword,
     bots: true,
-    button: "Sign up",
-    links: [["I already have an account", signIn]],
+    button: "Sign Up",
+    links: [["I Already Have an Account", signIn]],
     async send(get, pass) {
       const to = get("email");
       const error = await checked("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here }, pass);
@@ -114,10 +114,10 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const checkEmail = (to: string) => {
     show({
-      title: "Check your email",
+      title: "Check Your Email",
       inside: `<p>We sent a link to <b></b>.</p>`,
-      button: "Send it again",
-      links: [["Use a different email", signUp]],
+      button: "Send It Again",
+      links: [["Use a Different Email", signUp]],
       async send() {
         const { error } = await api("/auth/send-verification-email", { email: to, callbackURL: here });
         if (error) return error;
@@ -128,10 +128,10 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   };
 
   const signIn = (): void => show({
-    title: "Sign in",
+    title: "Sign In",
     inside: orWays + email + field("Password", 'name="password" type="password" autocomplete="current-password"'),
-    button: "Sign in",
-    links: [["I forgot my password", forgot], ["Make an account", signUp]],
+    button: "Sign In",
+    links: [["I Forgot My Password", forgot], ["Make an Account", signUp]],
     async send(get) {
       const { data, error, code } = await api("/auth/sign-in/email", { email: get("email"), password: get("password"), callbackURL: here });
       if (code === "EMAIL_NOT_VERIFIED") return checkEmail(get("email"));
@@ -141,10 +141,10 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   // the password was right, or they came back from Google or GitHub, and two-step sign-in is on
   const askCode = (backup = false): void => show({
-    title: "Two-step sign-in",
-    inside: backup ? field("Backup code", 'name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20"') : codeBox,
-    button: "Sign in",
-    links: [backup ? ["Use my app", () => askCode()] : ["Use a backup code", () => askCode(true)], ["Back to sign in", signIn]],
+    title: "Two-Step Sign-In",
+    inside: backup ? field("Backup Code", 'name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20"') : codeBox,
+    button: "Sign In",
+    links: [backup ? ["Use My App", () => askCode()] : ["Use a Backup Code", () => askCode(true)], ["Back to Sign In", signIn]],
     async send(get) {
       const { error, code } = await api(`/auth/two-factor/verify-${backup ? "backup-code" : "totp"}`, { code: get("code").replace(/\s/g, "") });
       if (["INVALID_TWO_FACTOR_COOKIE", "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE"].includes(code)) signIn();
@@ -153,20 +153,20 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   });
 
   const forgot = () => show({
-    title: "Reset your password",
+    title: "Reset Your Password",
     inside: email,
     bots: true,
-    button: "Send a link",
-    links: [["Back to sign in", signIn]],
+    button: "Send a Link",
+    links: [["Back to Sign In", signIn]],
     async send(get, pass) {
       const error = await checked("/auth/request-password-reset", { email: get("email"), redirectTo: here + "/reset" }, pass);
       if (error) return error;
-      show({ title: "Check your email", inside: "<p>If that email has an account, we sent it a link.</p>", links: [["Back to sign in", signIn]] });
+      show({ title: "Check Your Email", inside: "<p>If that email has an account, we sent it a link.</p>", links: [["Back to Sign In", signIn]] });
     },
   });
 
   const reset = (token: string) => show({
-    title: "Pick a new password",
+    title: "Pick a New Password",
     inside: newPassword,
     button: "Save",
     async send(get) {
@@ -178,7 +178,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   });
 
   const pickName = () => show({
-    title: "Pick a username",
+    title: "Pick a Username",
     inside: field("Username", 'name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false"')
       + `<label>Nickname (optional) <input name="nick" maxlength="30" autocomplete="off"></label><p class="quiet">Don't use your real name.</p>`,
     button: "Done",
@@ -189,9 +189,9 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   });
 
   const oldLink = () => show({
-    title: "That link doesn't work anymore",
+    title: "That Link Doesn't Work Anymore",
     inside: "",
-    links: [["Sign in to get a new one", signIn], ["I forgot my password", forgot]],
+    links: [["Sign In to Get a New One", signIn], ["I Forgot My Password", forgot]],
   });
 
   const next = async () => {

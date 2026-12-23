@@ -12,7 +12,7 @@ import { again } from "./visit.ts";
 type Row = Promo & { code: string; created: number; used: number; ends: number | null; uses: number | null; fresh: number };
 const day = (at: number) => new Date(at).toLocaleDateString(undefined, { dateStyle: "long" });
 
-const newCode = () => ask(`<h2>New promo code</h2>
+const newCode = () => ask(`<h2>New Promo Code</h2>
   <label>Code <input name="code" minlength="20" maxlength="200" pattern="\\S+" title="No spaces" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
   <div class="ask-row"><label>Percent off <input type="number" name="percent" min="1" max="100" value="100" required></label>
   <label>Plan <select name="every"><option value="">Yearly or monthly</option><option value="year">Yearly only</option><option value="month">Monthly only</option></select></label></div>
@@ -24,7 +24,7 @@ const newCode = () => ask(`<h2>New promo code</h2>
   <label>Most uses <input type="number" name="uses" min="1" max="1000000" placeholder="No limit"></label></div>
   <label><input type="checkbox" name="fresh"> Only people who haven't upgraded before</label>
   <label>Note <textarea name="note" rows="2" maxlength="300"></textarea></label>
-  ${buttons("Put up")}`, {
+  ${buttons("Put Up")}`, {
   fill: box => {
     const at = (name: string) => box.querySelector<HTMLInputElement>(`[name=${name}]`)!;
     (box.oninput = () => {
@@ -52,8 +52,8 @@ export default async (swap: Swap) => {
     words.append(make("h3", "promo-code", p.code), make("p", "", [p.percent === 100 ? "Free" : p.percent + "% off", forHow(p.months), p.every && p.every + "ly only", p.fresh && "only people who haven't upgraded before"].filter(Boolean).join(" · ")));
     if (p.note) words.append(make("p", "promo-note", p.note));
     words.append(make("p", "quiet", [`Used ${p.used}${p.uses ? " of " + p.uses : ""} ${(p.uses ?? p.used) === 1 ? "time" : "times"}`, "Up since " + day(p.created), p.ends && (p.ends < Date.now() ? "Ended " : "Until ") + day(p.ends)].filter(Boolean).join(" · ")));
-    const down = button("Take down", "btn-second", async () => {
-      if (await sure("Take down this code? People who used it keep what it gave them.", "Take down", { save: async () => (await api("/dev/promos", { code: p.code }, "DELETE")).error })) again();
+    const down = button("Take Down", "btn-second", async () => {
+      if (await sure("Take down this code? People who used it keep what it gave them.", "Take Down", { save: async () => (await api("/dev/promos", { code: p.code }, "DELETE")).error })) again();
     });
     top.append(words, down);
     row.append(top);

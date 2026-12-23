@@ -1,10 +1,10 @@
-# C guide
+# C Guide
 
 This is C, built by [xcc](https://github.com/tyfkda/xcc) right in your browser. You don't need any setup: press Run, and what you print shows up in the console.
 
 This file is only here to help. Change it or delete it whenever you want.
 
-## The basics
+## The Basics
 
 ```c
 #include <stdio.h>
@@ -25,7 +25,7 @@ int main(void) {
 
 `scanf`, `fgets` and `getchar` wait for you to type in the console and press Enter.
 
-## Drawing and games
+## Drawing and Games
 
 [raylib](https://www.raylib.com) is built in. Include it, and your program gets a window. Move with the arrow keys and grab the coins:
 
@@ -93,7 +93,7 @@ Use another file's functions by putting them in a header:
 #include "player.h"
 ```
 
-## Reading a file
+## Reading a File
 
 ```c
 FILE *file = fopen("level.txt", "r");
@@ -113,7 +113,7 @@ sleep(1);        // a second
 usleep(500000);  // half of one
 ```
 
-## Random numbers
+## Random Numbers
 
 ```c
 #include <stdlib.h>
@@ -123,13 +123,13 @@ srand(time(0));
 int dice = rand() % 6 + 1;
 ```
 
-## Finding problems
+## Finding Problems
 
 Errors go in the console, with the file and the line. Press Stop to end a loop that never finishes.
 
 If a program crashes while it runs, it can't say which line did it. Print a few things along the way to find the spot.
 
-## What doesn't work
+## What Doesn't Work
 
 - `goto` can't jump back up. Use a loop.
 - `system`, threads and anything else that starts another program.

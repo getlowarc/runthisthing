@@ -67,7 +67,7 @@ async function check(me?: Me) {
   if (first) return;
   const came = unread.filter(n => n.at > from).reverse(), more = came.length - most;
   waiting.push(...came.slice(0, most).map(n => () => void tell(noteToast(n), "note")));
-  if (more > 0) waiting.push(() => void tell(`${more} more notification${more > 1 ? "s" : ""}`, "note", { word: "See all", go: () => $("notes")?.click() }));
+  if (more > 0) waiting.push(() => void tell(`${more} more notification${more > 1 ? "s" : ""}`, "note", { word: "See All", go: () => $("notes")?.click() }));
   if (!timer) next();
 }
 

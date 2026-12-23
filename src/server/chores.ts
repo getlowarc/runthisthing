@@ -14,7 +14,7 @@ export async function alertModerators(db: D1Database, site: string, send: (to: s
   const { results: moderators } = await db.prepare(`SELECT u.email FROM moderators m JOIN "user" u ON u.id = m.person`).all<{ email: string }>();
   const n = results.length;
   const sent = await Promise.allSettled(moderators.map(m => send(m.email, {
-    subject: n === 1 ? "Urgent report" : `${n} urgent reports`, before: `Someone reported ${n === 1 ? "something" : "things"} on RunThisThing that can't wait.`,
+    subject: n === 1 ? "Urgent Report" : `${n} urgent reports`, before: `Someone reported ${n === 1 ? "something" : "things"} on RunThisThing that can't wait.`,
     button: "Open Reports", url: `${site}/reports`, after: "You're getting this because you're a moderator.",
   })));
   // if every one failed, the next run tries again

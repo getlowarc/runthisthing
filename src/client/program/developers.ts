@@ -30,7 +30,7 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
 
   const own = (word: string, p: Person) => {
     const b = button(word, "", async () => {
-      const making = word === "Make owner", call = () => api(`/programs/${program.id}/owner`, { name: p.name }, making ? "PUT" : "DELETE");
+      const making = word === "Make Owner", call = () => api(`/programs/${program.id}/owner`, { name: p.name }, making ? "PUT" : "DELETE");
       if (await (making ? sure(`Make ${p.nick || p.name} the owner of ${program.name}?`, word, { save: async () => (await call()).error }) : send(b, call))) reload();
     });
     b.ariaLabel = `${word} ${p.name}`;
@@ -50,7 +50,7 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
   for (const p of people) row(p.name, p.nick, p.img,
     !!p.isOwner && make("span", "quiet", "Owner"),
     make("span", "quiet", p.offered ? "Asked to be owner" : p.updated ? ago(new Date(p.updated)) : "No changes yet"),
-    !p.isOwner && program.isOwner && own(p.offered ? "Cancel" : "Make owner", p),
+    !p.isOwner && program.isOwner && own(p.offered ? "Cancel" : "Make Owner", p),
     !p.isOwner && program.isOwner && remove("Remove", p.name, `Remove ${p.nick || p.name} from ${program.name}?`, reload),
     !p.isOwner && p.name === me && remove("Leave", p.name, `Leave ${program.name}?`, to.done));
   for (const { name, nick, img } of invited) row(name, nick, img, make("span", "quiet", "Invited"), remove("Cancel", name, "", reload));
@@ -84,7 +84,7 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
       box.querySelector<HTMLElement>("#invite")?.focus();
     });
     b.id = "invite";
-    b.ariaLabel = "Invite people";
+    b.ariaLabel = "Invite People";
     b.ariaHasPopup = "dialog";
     b.innerHTML = `<span>${icon("user-plus")}Invite</span>`;
     return b;

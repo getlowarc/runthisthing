@@ -174,14 +174,14 @@ const made: Record<string, (workspace: Blockly.WorkspaceSvg) => object[]> = {
   variables: workspace => {
     const all = workspace.getVariableMap().getVariablesOfType("").map(v => ({ fields: { VAR: { id: v.getId() } } })), newest = all.at(-1);
     return [
-      { kind: "button", text: "Make a variable", callbackkey: "variable" },
+      { kind: "button", text: "Make a Variable", callbackkey: "variable" },
       ...newest ? [block("variables_set", { VALUE: 0 }, {}, newest), block("variables_set", {}, { VALUE: "Hello!" }, newest), block("math_change", { DELTA: 1 }, {}, newest)] : [],
       ...all.map(v => block("variables_get", {}, {}, v)),
     ];
   },
   lists: workspace => {
     const newest = workspace.getVariableMap().getVariablesOfType("list").at(-1), more = { fields: { LIST: { id: newest?.getId() } } };
-    const button = { kind: "button", text: "Make a list", callbackkey: "list" };
+    const button = { kind: "button", text: "Make a List", callbackkey: "list" };
     if (!newest) return [button];
     const set = (count: number) => ({ ...block("list_set", {}, {}, more), inputs: { TO: { block: { ...block("lists_create_with", Object.fromEntries(Array.from({ length: count }, (_, i) => ["ADD" + i, i + 1])), {}, { extraState: { itemCount: count }, inline: true }) } } } });
     return [

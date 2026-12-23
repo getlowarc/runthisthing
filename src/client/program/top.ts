@@ -19,9 +19,9 @@ export function programTop(selected: Tab | undefined, name: string, about: About
   const copy = (word: string, more = "") => `<button class="btn copy ${more}"><span>${icon("share")}${word}</span></button>`;
   const post = (more = "") => `<button class="btn post-it ${more}"><span>${icon("news")}Post</span></button>`;
   // you can only post programs you're a developer on, and not private ones, so for the rest Share just copies the link
-  const share = canSave && !isPrivate ? withMenu("share-it", `class="btn"><span>${icon("share")}Share</span>`, copy("Copy link") + post()) : copy("Share");
+  const share = canSave && !isPrivate ? withMenu("share-it", `class="btn"><span>${icon("share")}Share</span>`, copy("Copy Link") + post()) : copy("Share");
   const forkCount = counts.Forks || "";
-  const send = `<span>${icon("git-pull-request")}Suggest changes</span>`;
+  const send = `<span>${icon("git-pull-request")}Suggest Changes</span>`;
   $("top").innerHTML = `
   <div class="program-top">
     <div class="program-name">
@@ -37,9 +37,9 @@ export function programTop(selected: Tab | undefined, name: string, about: About
       ${withMenu("more-do", `class="btn btn-icon" aria-label="More">${icon("dots")}`, `
           ${isPrivate ? "" : `<button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>`}
           ${canSuggest ? `<button class="btn when-small suggest">${send}</button>` : ""}
-          ${canSave && !isPrivate ? copy("Copy link", "when-small") + post("when-small") : copy("Share", "when-small")}
+          ${canSave && !isPrivate ? copy("Copy Link", "when-small") + post("when-small") : copy("Share", "when-small")}
           ${canSave ? `<button class="btn" id="program-settings"><span>${icon("settings")}Settings</span></button>` : ""}
-          ${isOwner ? `<button class="btn" id="rename"><span>${icon("pencil")}Rename</span></button><button class="btn" id="hide"><span>${icon(isPrivate ? "world" : "lock")}Make ${isPrivate ? "public" : "private"}</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : !canReport ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}`)}
+          ${isOwner ? `<button class="btn" id="rename"><span>${icon("pencil")}Rename</span></button><button class="btn" id="hide"><span>${icon(isPrivate ? "world" : "lock")}Make ${isPrivate ? "Public" : "Private"}</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : !canReport ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}`)}
     </div>
   </div>
 

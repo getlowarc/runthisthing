@@ -63,7 +63,7 @@ export const pickPeople = ({ me, taken, save }: { me: string; taken: Person[]; s
     return ((data?.people ?? []) as Person[]).sort((a, b) => +near.has(b.name) - +near.has(a.name));
   };
   return pickSome<Person>({
-    title: "Invite people", search: "Username or nickname", word: "Invite", kind: "people", none: "Nobody found.", save,
+    title: "Invite People", search: "Username or nickname", word: "Invite", kind: "people", none: "Nobody found.", save,
     find: async q => {
       const found: Person[] = q ? (await api("/people?invite&q=" + encodeURIComponent(q))).data ?? [] : await (known ??= friends());
       return new Map(found.filter(p => !out.has(p.name)).slice(0, 30).map(p => [p.name, p]));

@@ -9,7 +9,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 3. **If a shared piece is wrong, fix the shared piece.** Never patch one page to look different.
 4. **To change a rule, change it here and in the shared piece together.** Then every page gets it.
 
-## Shared pieces
+## Shared Pieces
 
 | For | Use | In |
 | --- | --- | --- |
@@ -33,11 +33,12 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | The same row in React | `Picks` | `src/client/Card.tsx` |
 | Someone's picture | `avatar` | `src/client/page.ts` |
 | Someone's name | `personLink` | `src/client/page.ts` |
+| Code in an article | `openExample` | `src/client/editor/Example.tsx` |
 | An icon | `icon` | `src/client/page.ts` |
 
 Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
-## Where things go
+## Where Things Go
 
 - **Top of a page:** title on the left. Sorts and the main button on the right, with the main button last.
 - **Under a header:** tabs on the left, that tab's button on the right.
@@ -55,10 +56,10 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 - The pin goes by the name at the bottom.
 - Counts go along the bottom, in the middle.
 
-## Picking things
+## Picking Things
 
 - Programs and people get picked in a popup with a search, whether it's one or several. Never a dropdown.
-- For just one, the name is on the left and the buttons are on the right. It says "No program selected" with **Add program**, then the name with **Change** and **Remove**.
+- For just one, the name is on the left and the buttons are on the right. It says "No program selected" with **Add Program**, then the name with **Change** and **Remove**.
 - Dropdowns are only for short lists of words, like how long or which month.
 
 ## Buttons
@@ -75,17 +76,19 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 ## Words
 
 - Short labels. No sentences that explain how something works.
+- **Title case for titles, headings, buttons, tabs, menus and field names:** Start Over, Set as Main File, Back to Sign In. That goes for courses, units, lessons and headings in guides too. Small words like a, the, of, to, in and with stay lowercase, unless they're first or last or part of the verb, like Sign In.
+- Normal sentences for everything else: messages, questions, hints inside a box, choices in a list, checkboxes, and links in the middle of a sentence.
 - Name a button for what it does, like Add or Invite, not OK.
 - Empty lists say "No posts yet." with the class `none`.
 
-## Colors and icons
+## Colors and Icons
 
 - Only use the color variables at the top of `ui.css`, so presets, light and dark all work. The exception is anything on top of a picture.
 - `--main` fills main buttons. `--select` is the accent, for anything picked or focused.
 - Green is good, yellow is careful, red is bad.
 - Icons are from [Tabler](https://tabler.io/icons).
 
-## Every screen
+## Every Screen
 
 - Check it on a computer, on a phone (375 wide) and on a phone on its side (740 by 360).
 - On phones, fit more by dropping words. Don't shrink things.

@@ -18,7 +18,7 @@ export async function listVersions(box: HTMLElement, id: string, to: Links) {
   const { data, error } = await api(`/programs/${id}/versions`);
   if (error) return void tell(error);
   const list = make("ul", "person-list"), top = make("div", "invited"), saved = data.versions.filter((v: any) => v.checkpoint).length;
-  const add = button("Save checkpoint", "btn-main", async () => {
+  const add = button("Save Checkpoint", "btn-main", async () => {
     if (readDraft(id)) return void tell("Save your changes first.", "caution");
     if (await send(add, () => api(`/programs/${id}/versions`, {}))) await listVersions(box, id, to);
   });
@@ -27,7 +27,7 @@ export async function listVersions(box: HTMLElement, id: string, to: Links) {
     const row = make("li"), words = make("div"), by = make("p", "quiet", v.byNick || v.by || "Deleted account"), at = new Date(v.created);
     if (v.by) by.append(...handle(v.by, v.byNick));
     words.append(Object.assign(link(ago(at), to.version(v.id)), { title: at.toLocaleString() }), by);
-    row.append(words, make("span", v.checkpoint ? "" : "quiet", v.checkpoint ? "Checkpoint" : "Last version"));
+    row.append(words, make("span", v.checkpoint ? "" : "quiet", v.checkpoint ? "Checkpoint" : "Last Version"));
     list.append(row);
   }
   box.replaceChildren(top, data.versions.length ? list : make("p", "none", "No versions yet."));

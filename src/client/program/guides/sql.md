@@ -1,4 +1,4 @@
-# SQL guide
+# SQL Guide
 
 SQL is how you ask a database for things. Press Run, and every `SELECT` shows up as a table.
 
@@ -13,10 +13,10 @@ The database is SQLite. It starts empty every time you press Run, so your progra
 | `.sql` | SQL code. One of them is the main file, and that's the one that runs |
 | `.md` | Docs, like this one. They all show up in the Docs tab |
 
-- To pick which file runs, open a `.sql` file's menu and choose "Set as main file".
+- To pick which file runs, open a `.sql` file's menu and choose "Set as Main File".
 - To run another file, put `.read pets.sql` on its own line.
 
-## Making a table
+## Making a Table
 
 ```sql
 CREATE TABLE pets (
@@ -45,7 +45,7 @@ INSERT INTO pets (name, kind, age) VALUES
 
 `NULL` means there's nothing there.
 
-## Asking for things
+## Asking for Things
 
 ```sql
 SELECT name, age FROM pets
@@ -78,7 +78,7 @@ HAVING count(*) > 1;
 
 `count`, `sum`, `avg`, `min` and `max` squish rows into one. `GROUP BY` does it for each kind, and `HAVING` is `WHERE` for the groups.
 
-## Using two tables
+## Using Two Tables
 
 ```sql
 CREATE TABLE toys (pet INTEGER REFERENCES pets, toy TEXT);
@@ -91,7 +91,7 @@ JOIN toys ON toys.pet = pets.id;
 
 `LEFT JOIN` keeps pets that don't have a toy too.
 
-## Changing things
+## Changing Things
 
 ```sql
 UPDATE pets SET age = age + 1 WHERE name = 'Olive';
@@ -101,7 +101,7 @@ DROP TABLE toys;
 
 Without a `WHERE`, `UPDATE` and `DELETE` change every row.
 
-## Finding problems
+## Finding Problems
 
 Errors go in the console, with the file and the line. The program stops there, but tables from before it still show.
 

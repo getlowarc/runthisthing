@@ -76,7 +76,7 @@ export function showPresets(box: HTMLElement) {
     <span class="card-thumb preset-look" aria-hidden="true">${eachMode(mode => half(p[mode]))}</span>
     <div class="card-info"><button class="card-name" value="${p.id}" aria-pressed="${p === picked()}" title="${esc(p.name)}">${esc(p.name)}</button></div>
     ${options(p).length ? cardDots(p.id, p.name, `--on: ${isDark(p.dark.bg) ? "#fff" : "#000"}`) : ""}
-  </article>`).join("") + `<button class="card preset-add" aria-label="Add preset" title="Add preset"${all().length < most ? "" : " hidden"}>${icon("plus")}</button>`;
+  </article>`).join("") + `<button class="card preset-add" aria-label="Add Preset" title="Add Preset"${all().length < most ? "" : " hidden"}>${icon("plus")}</button>`;
 
   /** Saves, then goes back to that preset, since drawing them again loses your place */
   const keep = (id = on) => {
@@ -92,7 +92,7 @@ export function showPresets(box: HTMLElement) {
   const edit = async (old?: Preset) => {
     const from = old ?? picked();
     const read = (form: HTMLElement, mode: Mode) => Object.fromEntries(Object.keys(parts).map(part => [part, form.querySelector<HTMLInputElement>(`[name=${mode}-${part}]`)!.value])) as Colors;
-    const done = await ask(`<h2>${old ? "Edit preset" : "New preset"}</h2>${nameBox(old?.name ?? "")}
+    const done = await ask(`<h2>${old ? "Edit Preset" : "New Preset"}</h2>${nameBox(old?.name ?? "")}
       <div class="preset-sides">${eachMode(mode => `<fieldset><legend>${modes[mode]}</legend>${half(from[mode])}
         ${Object.entries(parts).map(([part, word]) => `<label>${word} <input type="color" name="${mode}-${part}" value="${from[mode][part as keyof Colors]}"></label>`).join("")}</fieldset>`)}</div>${buttons("Save")}`, { wide: true, fill: form => {
       form.oninput = () => form.querySelectorAll<HTMLElement>(".preset-half").forEach((side, i) => side.style.cssText = css(read(form, i ? "dark" : "light")));

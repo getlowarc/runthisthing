@@ -64,6 +64,6 @@ export function Text({ text }: { text: string }) {
     <div className={tall && !open ? "is-cut" : ""}>
       <div className="doc" ref={inside} onClick={spoiler} onKeyDown={spoiler} dangerouslySetInnerHTML={html} />
     </div>
-    {tall && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show more"}</button>}
+    {tall && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show Less" : "Show More"}</button>}
   </>;
 }

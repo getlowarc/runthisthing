@@ -47,7 +47,7 @@ export default async (swap: Swap) => {
     const code = get("code").trim(), { data, error } = await api("/upgrade/promo", { code });
     if (error) return { error };
     const free = data.percent === 100, plan = (which: Every, name: string) => data.every && data.every !== which ? "" : `<p><b>${name}:</b> ${deal(data, which)}</p>`;
-    void ask(`<h2>Promo code</h2>${free ? `<p>Free ${forHow(data.months)}</p>` : plan("year", "Yearly") + plan("month", "Monthly")}${data.note ? `<p class="promo-note">${esc(data.note)}</p>` : ""}${buttons("Use it")}`, {
+    void ask(`<h2>Promo Code</h2>${free ? `<p>Free ${forHow(data.months)}</p>` : plan("year", "Yearly") + plan("month", "Monthly")}${data.note ? `<p class="promo-note">${esc(data.note)}</p>` : ""}${buttons("Use It")}`, {
       save: async () => { if (free) return (await api("/upgrade/promo", { code, yes: true })).error; },
     }).then(yes => {
       if (!yes) return;

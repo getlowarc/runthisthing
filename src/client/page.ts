@@ -96,8 +96,8 @@ const header = (user?: Me) => `<header class="header">
   </form>
   <div>
     <a class="btn btn-icon phone" href="/search" aria-label="Search">${icon("search")}</a>
-    <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="/program/new"><span>${icon("plus")}New program</span></a>
-    ${user ? `<a class="btn btn-main btn-icon phone" href="/program/new" aria-label="New program">${icon("plus")}</a>
+    <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="/program/new"><span>${icon("plus")}New Program</span></a>
+    ${user ? `<a class="btn btn-main btn-icon phone" href="/program/new" aria-label="New Program">${icon("plus")}</a>
     ${withMenu("notes", `class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${Math.min(user.unread, 99)}</span>` : ""}`, `<div id="notes-list" aria-live="polite"></div>`, "notes")}
     ${withMenu("you", `class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img, user.name)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}`, `
         <a class="btn" href="${profileOf(user.name!)}"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
@@ -106,9 +106,9 @@ const header = (user?: Me) => `<header class="header">
         <a class="btn" href="/upgrade"><span>${icon("star")}Upgrade</span></a>
         ${user.moderator ? `<a class="btn" href="/reports"><span>${icon("shield")}Reports${user.reports ? ` (${user.reports})` : ""}</span></a>` : ""}
         ${user.dev ? `<a class="btn" href="/dev"><span>${icon("terminal-2")}Dev</span></a>` : ""}
-        <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>`)}` :
-    `<a class="btn" href="/account"><span>Sign in</span></a>
-    <a class="btn btn-main" href="/account/sign-up"><span>Sign up</span></a>`}
+        <button class="btn" id="sign-out"><span>${icon("logout")}Sign Out</span></button>`)}` :
+    `<a class="btn" href="/account"><span>Sign In</span></a>
+    <a class="btn btn-main" href="/account/sign-up"><span>Sign Up</span></a>`}
   </div>
 </header>`;
 
@@ -131,25 +131,25 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)
 export const ago = (date: Date) => `<time datetime="${date.toISOString()}" title="${date.toLocaleString()}">${words(date)}</time>`;
 
 const sidebar = (programs: Me["programs"], name = "") => `<div>
-  <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
+  <button class="btn btn-icon side-close" id="close" aria-label="Close Menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
     ${([["news", "News", "/"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => `<a class="btn" href="${to}"><span>${icon(image)}${name}</span></a>`).join("")}
   </nav>
   <hr>
-  ${!programs ? `<a class="btn btn-main" href="/account/sign-up"><span>Sign up</span></a>` : `
-  <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="/program/new" aria-label="New program">${icon("plus")}</a></div>
+  ${!programs ? `<a class="btn btn-main" href="/account/sign-up"><span>Sign Up</span></a>` : `
+  <div class="side-row"><h2>Your Programs</h2><a class="btn btn-icon" href="/program/new" aria-label="New Program">${icon("plus")}</a></div>
   ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
   <ul id="mine"></ul>
   <p class="none" id="none" hidden></p>
   <div class="side-row">
-    ${programs.length ? `<a class="btn" href="${profileOf(name)}"><span>View all</span></a>` : ""}
-    <button class="btn" id="more"><span>Show more</span></button>
+    ${programs.length ? `<a class="btn" href="${profileOf(name)}"><span>View All</span></a>` : ""}
+    <button class="btn" id="more"><span>Show More</span></button>
   </div>`}
   <nav class="side-legal quiet" aria-label="More">
     <a href="/upgrade">Upgrade</a> <a href="/tip">Tip</a>
     ${[["terms", "Terms"], ["privacy", "Privacy"], ["guidelines", "Guidelines"], ["copyright", "Copyright"], ["parents", "Parents"]].map(([at, name]) => `<a href="/legal#${at}">${name}</a>`).join("")}
-    <a href="https://github.com/getlowarc/runthisthing">Source code</a>
-    <a href="/licenses">Open source</a>
+    <a href="https://github.com/getlowarc/runthisthing">Source Code</a>
+    <a href="/licenses">Open Source</a>
   </nav>
 </div>`;
 

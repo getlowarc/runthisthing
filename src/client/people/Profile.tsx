@@ -113,7 +113,7 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
     [who.posts, "post", "posts"], [who.comments, "comment", "comments"],
   ];
 
-  const items: Item[] = [["Copy link", () => copyLink(location.href.split("#")[0]!)]];
+  const items: Item[] = [["Copy Link", () => copyLink(location.href.split("#")[0]!)]];
   if (user && !mine) items.push(...followItems(bond, b => setFollow(start.name, b)), ["Block", () => sure(`Block ${shown}?`, "Block", { save: () => setBlock(true) })]);
   if (!mine) items.push(["Report", () => askReport("profile", shown, async (reason, details) => {
     const error = await report?.(reason, details);
@@ -124,7 +124,7 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
   if (hidden) return (
     <p className="quiet">
       {hidden === "blocked" ? `You blocked ${shown}.` : "You reported this profile."}{" "}
-      <button className="link" onClick={e => hidden === "blocked" ? send(e.currentTarget, async () => ({ error: await setBlock(false) })) : setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show it"}</button>
+      <button className="link" onClick={e => hidden === "blocked" ? send(e.currentTarget, async () => ({ error: await setBlock(false) })) : setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show It"}</button>
     </p>
   );
 
@@ -163,7 +163,7 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
     <div className="page-top">
       {view ? <>
         <h2>{view[0]!.toUpperCase() + view.slice(1)}</h2>
-        <a className="btn" href="#programs"><span>Back to programs</span></a>
+        <a className="btn" href="#programs"><span>Back to Programs</span></a>
       </> : <nav className="tabs" aria-label="What they made">
         {kinds.map(k => <a key={k} className="btn" href={"#" + k} aria-current={k === kind ? "page" : undefined}><span>{k[0]!.toUpperCase() + k.slice(1)}</span></a>)}
       </nav>}
@@ -195,7 +195,7 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
     : kind === "teams" ? <TeamCards teams={teams} sort={filter} mine={mine} /> : <>
       {!sorted.length && <p className="none">No {filter === "Private" ? "private programs" : filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
       <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} onPin={mine ? () => setPin(p.id!, !p.pinned) : undefined} />)}</div>
-      {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
+      {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
     </>}
 
   </>;
@@ -239,15 +239,15 @@ function Comments({ by, sort }: { by: string; sort: string }) {
         );
       })}
     </ul>
-    {more && <button className="btn btn-second show-more can-load" onClick={e => send(e.currentTarget, load)}><span>Show more</span></button>}
+    {more && <button className="btn btn-second show-more can-load" onClick={e => send(e.currentTarget, load)}><span>Show More</span></button>}
   </>;
 }
 
 const edit = (who: Person, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
   const pick = (name: string, value: string, now = "") => `<input type="radio" name="${name}" value="${esc(value)}" ${value === now ? "checked" : ""}>`;
-  return ask(`<h2>Edit your profile</h2>${imagePicks(programs, who)}
+  return ask(`<h2>Edit Your Profile</h2>${imagePicks(programs, who)}
     <label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>
-    ${paid ? `<fieldset><legend>Nickname effect</legend><div class="effect-picks">${["", ...effects].map(e => `<label>${pick("effect", e, who.effect)}${nickname(e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</label>`).join("")}</div></fieldset>` : ""}
+    ${paid ? `<fieldset><legend>Nickname Effect</legend><div class="effect-picks">${["", ...effects].map(e => `<label>${pick("effect", e, who.effect)}${nickname(e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</label>`).join("")}</div></fieldset>` : ""}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
     <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
     wide: true,

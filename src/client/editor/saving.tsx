@@ -55,12 +55,12 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     if (!start) return;
     if (busy || cooling) return void (wanted.current = changed);
     if (!start.signedIn) {
-      if (await sure("You need to sign in first.", "Sign in", { kind: "btn-main" })) location.href = "/account?next=" + encodeURIComponent(location.pathname);
+      if (await sure("You need to sign in first.", "Sign In", { kind: "btn-main" })) location.href = "/account?next=" + encodeURIComponent(location.pathname);
       return;
     }
     setBusy(true);
     const thumb = (await picture()).split("base64,")[1];
-    const named = start.id ? undefined : await askName("Name your program", "", undefined, { canHide: start.paid });
+    const named = start.id ? undefined : await askName("Name Your Program", "", undefined, { canHide: start.paid });
     if (!start.id && !named?.name) return setBusy(false);
     const body = { files: Object.fromEntries(files), thumb };
     const { data, error } = !start.id ? await api("/programs", { ...body, ...named })
@@ -127,7 +127,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
   const askNewer = async (at: number) => {
     if (document.querySelector("dialog.ask")) return;
     let newer = false;
-    const box = await ask(`<p>A newer version was saved after you opened this.</p>${buttons("Save mine", "btn-main", "Cancel", `<button class="btn btn-second" value="yes"><span>Open newest</span></button>`)}`, {
+    const box = await ask(`<p>A newer version was saved after you opened this.</p>${buttons("Save Mine", "btn-main", "Cancel", `<button class="btn btn-second" value="yes"><span>Open Newest</span></button>`)}`, {
       fill: box => box.querySelector<HTMLElement>(".btn-second[value]")!.onclick = () => { newer = true; },
     });
     if (box) newer ? throwAway() : void latest.current(at);
@@ -136,7 +136,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     if (!start || !draft) return;
     if (!changed) return setBase(start.updated);
     if (!theirs && draft.base !== start.updated) void askNewer(start.updated);
-    else tell("Unsaved changes.", "caution", { word: start.id ? "Go back to the saved version" : "Start over", go: throwAway });
+    else tell("Unsaved changes.", "caution", { word: start.id ? "Go Back to the Saved Version" : "Start Over", go: throwAway });
   }, []);
 
   if (!start) return {};

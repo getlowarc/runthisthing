@@ -172,9 +172,9 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
     box.current!.querySelector<HTMLElement>(".thread > .comment-box textarea")!.focus();
   };
   const items: Item[] = [
-    ["Copy link", () => copyLink(location.href.split("#")[0] + "#comment-" + c.id)],
-    ...(user ? [[thread.muted ? "Unmute thread" : "Mute thread", () => change(thread.id, { muted: !thread.muted })]] satisfies Item[] : []),
-    ...(develops && !c.parent ? [[c.locked ? "Let everyone reply" : "Developers only", () => change(c.id, { locked: !c.locked })]] satisfies Item[] : []),
+    ["Copy Link", () => copyLink(location.href.split("#")[0] + "#comment-" + c.id)],
+    ...(user ? [[thread.muted ? "Unmute Thread" : "Mute Thread", () => change(thread.id, { muted: !thread.muted })]] satisfies Item[] : []),
+    ...(develops && !c.parent ? [[c.locked ? "Let Everyone Reply" : "Developers Only", () => change(c.id, { locked: !c.locked })]] satisfies Item[] : []),
     ...(canPin && !c.parent ? [[c.pinned ? "Unpin" : "Pin", () => change(c.id, { pinned: !c.pinned })]] satisfies Item[] : []),
     ...(mine
       ? [["Edit", () => setEditing(true)], ["Delete", () => ask("delete", c)]] satisfies Item[]
@@ -187,7 +187,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
       <Avatar name={hidden ? "" : shown} img={hidden ? "" : c.img} who={hidden ? undefined : c.by} />
       <div className="comment-body">
         {hidden ? (
-          <p className="quiet">{hidden} {(c.reported || c.blocked) && <button className="link" onClick={() => unhide(c.id)}>Show it</button>}</p>
+          <p className="quiet">{hidden} {(c.reported || c.blocked) && <button className="link" onClick={() => unhide(c.id)}>Show It</button>}</p>
         ) : <>
           <div className="comment-top">
             <PersonLink name={c.by} nick={c.byNick} effect={c.byEffect} className="cut" />

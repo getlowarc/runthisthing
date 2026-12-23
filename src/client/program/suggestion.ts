@@ -66,16 +66,16 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   };
   const accept = button("Accept", "btn-main", () => answer(accept, () =>
     api(`/programs/${program.id}/files`, { base: program.updated, files: Object.fromEntries(files), suggestion: s.id, seen: s.updated }, "PUT")));
-  const close = button(program.canSave ? "Decline" : "Take it back", "btn-second", () => answer(close, () => api(at + "/close", {})));
+  const close = button(program.canSave ? "Decline" : "Take It Back", "btn-second", () => answer(close, () => api(at + "/close", {})));
   if (program.canSave) buttons.append(accept);
   if (program.canSave || s.isMine) buttons.append(close);
   if (!s.isMine) buttons.append(report);
 
   if (clashes.length && program.canSave) {
     accept.disabled = true;
-    picks(clash, "Files you both changed", ["Keep current", "Use suggested"], undefined, word => {
+    picks(clash, "Files You Both Changed", ["Keep Current", "Use Suggested"], undefined, word => {
       accept.disabled = false;
-      show(word === "Keep current" ? "now" : "theirs");
+      show(word === "Keep Current" ? "now" : "theirs");
     });
   }
   box.replaceChildren(...top, buttons, clash, diffs);
@@ -96,7 +96,7 @@ export function showDiffs(box: HTMLElement, before: Files, after: Files, views: 
   box.replaceChildren(...changed.map(path => {
     const read = (files: Files) => { const text = files.get(path); return text && isBlocks(path) ? toCode(text, path, files) : text; };
     const old = read(before), text = read(after);
-    const part = make("section", "diff editor"), top = make("h3", "", path === mainKey ? "Main file" : path);
+    const part = make("section", "diff editor"), top = make("h3", "", path === mainKey ? "Main File" : path);
     if (old === undefined || text === undefined) top.append(make("span", "quiet", old === undefined ? " New" : " Deleted"));
     part.append(top);
     if (!isFolder(path)) views.push(new EditorView({

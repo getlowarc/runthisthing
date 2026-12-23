@@ -121,7 +121,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     <div className="discussion feed">
       {!plain && createPortal(<div className="feed-do">
         {picker}
-        {user && <button className="btn btn-main" aria-haspopup="dialog" onClick={() => askPost({ user, nick, programs, teams, onSend: send })}><span><Icon svg={icons.plus} />New post</span></button>}
+        {user && <button className="btn btn-main" aria-haspopup="dialog" onClick={() => askPost({ user, nick, programs, teams, onSend: send })}><span><Icon svg={icons.plus} />New Post</span></button>}
       </div>, document.querySelector(".page-top")!)}
       {!plain && !user && <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p></div>}
       {!all.length && <p className="none">No posts yet.</p>}
@@ -134,7 +134,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
             const error = await follow?.(p.by, b);
             if (error) { setBonds(all => ({ ...all, [p.by]: before })); tell(error); }
           }} ask={what => ask(what, p)} />)}
-      {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
+      {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
 
     </div>
   );
@@ -223,7 +223,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
 
   if (p.hidden) return (
     <article className="comment">
-      <p className="quiet">{p.hidden === "hid" ? "You hid this post." : "You reported this post."} <button className="link" onClick={() => change({ hidden: undefined })}>Show it</button></p>
+      <p className="quiet">{p.hidden === "hid" ? "You hid this post." : "You reported this post."} <button className="link" onClick={() => change({ hidden: undefined })}>Show It</button></p>
     </article>
   );
 
@@ -233,10 +233,10 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
     history.replaceState(null, "", location.pathname + location.search); // so the same link works again
     dispatchEvent(new HashChangeEvent("hashchange"));
   };
-  const items: MenuItem[] = [["Copy link", () => copyLink(location.origin + "/#post-" + p.id)]];
+  const items: MenuItem[] = [["Copy Link", () => copyLink(location.origin + "/#post-" + p.id)]];
   if (user) {
     if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
-    items.push([p.muted ? "Unmute post" : "Mute post", () => change({ muted: !p.muted })]);
+    items.push([p.muted ? "Unmute Post" : "Mute Post", () => change({ muted: !p.muted })]);
     if (mine) items.push(["Edit", () => { setPicked(p.program?.url ?? ""); setEditing(true); }], ["Delete", () => ask("delete")]);
     else items.push(["Hide", () => change({ hidden: "hid" })]);
   }

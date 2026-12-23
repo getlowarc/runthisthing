@@ -1,22 +1,24 @@
 {
-  "name": "Making a game",
+  "name": "Making a Game",
   "order": 1,
+  "version": "1.2",
+  "updated": "2026-12-23",
   "picture": "cover.svg",
   "units": [
     {
-      "name": "Getting started",
+      "name": "Getting Started",
       "lessons": [
-        { "id": "setup", "name": "Set up your files" },
-        { "id": "moving", "name": "Move the player", "video": "aqz-KE-bpKQ" },
-        { "id": "moving-quiz", "name": "Moving around", "quiz": true }
+        { "id": "setup", "name": "Set Up Your Files" },
+        { "id": "moving", "name": "Move the Player", "video": "aqz-KE-bpKQ" },
+        { "id": "moving-quiz", "name": "Moving Around", "quiz": true }
       ]
     },
     {
-      "name": "Making it fun",
+      "name": "Making It Fun",
       "lessons": [
         { "id": "jumping", "name": "Jump", "video": "aqz-KE-bpKQ" },
-        { "id": "score", "name": "Keep score" },
-        { "id": "final", "name": "Final test", "test": true }
+        { "id": "score", "name": "Keep Score" },
+        { "id": "final", "name": "Final Test", "test": true }
       ]
     }
   ]
