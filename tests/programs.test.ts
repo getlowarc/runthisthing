@@ -816,6 +816,9 @@ test("notifications", async () => {
   assert.deepEqual(await notes(), ["mossy invite new", "newperson comment new", "newperson reply new", "mossy comment new", "mossy fork new", "mossy follow new"]);
   assert.deepEqual([await unread(), await notes("b"), await unread("c")], [6, ["newperson reply new", "orbitkid reply new"], 0]);
 
+  const quiet = async (quiet: unknown, who = "a") => [(await call("PUT", "/me/quiet", who, { quiet })).status, (await call("GET", "/me", who)).data.quiet];
+  assert.deepEqual([await quiet(true), await quiet("no"), await quiet(false), await quiet(true, "")], [[200, 1], [400, 1], [200, 0], [401, undefined]]);
+
   await call("POST", "/notifications/seen", "a", {});
   await call("PATCH", `/${program}/comments/${top}`, "a", { muted: true });
   await call("PATCH", `/posts/${post}`, "a", { muted: true });

@@ -4,6 +4,7 @@ import { isMenuOpen, withMenu } from "./menu.ts";
 import { splitEmoji } from "../effects.ts";
 import { api, call } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
+import { clearToasts, noteRow, watchNotes } from "./notes.ts";
 import { profileOf } from "./people/bond.ts";
 import { goTo, send } from "./send.ts";
 import { tell } from "./tell.ts";
@@ -80,7 +81,7 @@ export const handle = (name: string, nick?: string) => nick && nick !== name ? `
 export const nickname = (text: string, effect?: string) => effect ? `<span class="nick nick-${effect}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; moderator?: number; dev?: number; twoStep?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
+export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; quiet?: number; moderator?: number; dev?: number; twoStep?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
@@ -138,8 +139,8 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
   <ul id="mine"></ul>
   <p class="none" id="none" hidden></p>
   <div class="side-row">
-    <button class="btn" id="more"><span>Show more</span></button>
     ${programs.length ? `<a class="btn" href="${profileOf(name)}"><span>View all</span></a>` : ""}
+    <button class="btn" id="more"><span>Show more</span></button>
   </div>`}
   <nav class="side-legal quiet" aria-label="More">
     <a href="/upgrade">Upgrade</a> <a href="/tip">Tip</a>
@@ -197,6 +198,17 @@ export const setSide = (closed?: string) => {
   if (!side.matches(":modal")) fitSide();
 };
 
+/** Changes the number on the bell without redrawing the rest */
+export const setUnread = (n: number) => {
+  const bell = $("notes");
+  if (!bell || !known || known.unread === n) return;
+  known.unread = n;
+  shown = JSON.stringify(known);
+  bell.querySelector(".badge")?.remove();
+  if (n) bell.insertAdjacentHTML("beforeend", `<span class="badge">${Math.min(n, 99)}</span>`);
+  bell.ariaLabel = "Notifications" + (n ? `, ${n} new` : "");
+};
+
 const draw = (me: Me) => {
   const typed = $("q")?.value;
   const user = me.name ? me : undefined, programs = user && (user.programs ?? []);
@@ -208,11 +220,10 @@ const draw = (me: Me) => {
     if (e.newState !== "open") return;
     const { data: list, error } = await api("/notifications");
     if (error) return void tell(error);
-    $("notes-list").innerHTML = list.length ? list.map(note).join("") : `<p class="none">No notifications yet.</p>`;
-    if (!user?.unread) return;
-    user.unread = 0;
-    $("notes").querySelector(".badge")?.remove();
-    $("notes").ariaLabel = "Notifications";
+    $("notes-list").innerHTML = list.length ? list.map(noteRow).join("") : `<p class="none">No notifications yet.</p>`;
+    clearToasts();
+    if (!user?.unread && !list.some((n: { new?: number }) => n.new)) return;
+    setUnread(0);
     api("/notifications/seen", {});
   };
   if ($("sign-out")) $("sign-out").onclick = () => send($("sign-out"), async () => {
@@ -244,22 +255,7 @@ const draw = (me: Me) => {
   list();
 };
 
-const note = (n: any) => {
-  const who = `<b>${esc(n.nick || n.name || "")}</b>`, on = n.program ? `<b>${esc(n.programName)}</b>` : "a post";
-  const [did, to] = ({
-    follow: [`${who} followed you`, profileOf(n.name)],
-    fork: [`${who} forked ${on}`, `/program/${n.program}`],
-    invite: [`${who} invited you to ${on}`, "/"],
-    owner: [`${who} wants you to be the owner of ${on}`, `/program/${n.program}/developers`],
-    team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `/team/${encodeURIComponent(n.team ?? "")}`],
-    comment: [`${who} commented on ${n.program ? on : "your post"}`],
-    reply: [`${who} replied on ${on}`],
-    removed: n.removedKind?.endsWith("-name") ? [{ "got-name": "You got the username you asked for", "no-name": "You can't have the username you asked for", "lost-name": "You weren't using your username, so someone else has it now" }[n.removedKind as "no-name"], n.removedKind === "no-name" ? "/settings" : "/profile"] : [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your username" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "nickname, picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind as "post"]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "/legal#guidelines"],
-  } as Record<string, string[]>)[n.kind] ?? [];
-  const link = to ?? (n.program ? `/program/${n.program}/discussion#comment-${n.comment}` : `/#comment-${n.comment}`);
-  return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text && n.removedKind !== "suspended" ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
-};
-
 side.onclose = sync;
 side.onclick = (e: Event) => { if (side.matches(":modal") && (e.target === side || (e.target as Element).closest("a"))) side.close(); }; // without the braces it gives back false, which stops links
 const fitSide = small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };
+watchNotes(() => known);

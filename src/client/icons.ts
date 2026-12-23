@@ -1,4 +1,5 @@
 // Icons are from tabler/tabler-icons (MIT). Only the ones listed here get shipped
+export { default as bell } from "@tabler/icons/outline/bell.svg?raw";
 export { default as check } from "@tabler/icons/outline/check.svg?raw";
 export { default as chevron } from "@tabler/icons/outline/chevron-right.svg?raw";
 export { default as circleX } from "@tabler/icons/outline/circle-x.svg?raw";

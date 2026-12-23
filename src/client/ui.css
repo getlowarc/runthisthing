@@ -345,6 +345,10 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .toast > svg { flex: none; width: 24px; height: 24px; color: var(--tone); }
 .toast > div { flex: 1; min-width: 0; }
 .toast > .btn { flex: none; }
+.toast-note { font-weight: 400; }
+.toast a { color: inherit; font-weight: 600; }
+.toast .said { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 400; text-decoration: none; }
+.toast .said:hover { text-decoration: underline; }
 
 /* every popup. See popup.ts */
 .ask { box-sizing: border-box; width: min(400px, calc(100vw - 16px)); max-width: none; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; overflow-wrap: anywhere; }

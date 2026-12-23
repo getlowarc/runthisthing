@@ -1,4 +1,4 @@
-import { api } from "./account/account.ts";
+import { api, call } from "./account/account.ts";
 import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
 import { money } from "../promos.ts";
@@ -31,7 +31,7 @@ export default async (swap: Swap) => {
   swap(me.name || error ? me : { ...me, name: session.user.email, programs: [] });
   if (tell(error || broke)) return document.querySelector("main")!.replaceChildren();
   $("now").textContent = session.user.email;
-  $("username").hidden = $("profile-group").hidden = !me.name;
+  $("username").hidden = $("profile-group").hidden = $("notes-group").hidden = !me.name;
   $("username-now").textContent = "@" + me.name;
   if (problem || oldLink) tell(problem || "That link doesn't work anymore.");
 
@@ -67,6 +67,14 @@ export default async (swap: Swap) => {
     setTheme();
   });
   showPresets($("presets"));
+
+  const showQuiet = () => picks($("quiet"), "Notification pop-ups", ["On", "Off"], me.quiet ? "Off" : "On", async word => {
+    const was = me.quiet;
+    me.quiet = +(word === "Off");
+    const { error } = await call("/me/quiet", { quiet: word === "Off" }, "PUT");
+    if (tell(error)) { me.quiet = was; showQuiet(); }
+  });
+  showQuiet();
 
   type Said = { error?: string; done?: string; next?: string };
   const form = (id: string, call: (get: Get) => Promise<Said | void>) => onSend<Said>($(id), async get => {
