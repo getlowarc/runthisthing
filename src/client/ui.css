@@ -871,15 +871,18 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .doc :is(th, td) { padding: 6px 12px; border: 1px solid var(--press); }
 .doc img { max-width: 100%; border-radius: 4px; }
 .lessons { margin-top: 12px; }
-.video { position: relative; overflow: hidden; max-width: min(960px, 130dvh); aspect-ratio: 16 / 9; margin: 12px 0 16px; border-radius: 12px; }
+.video { position: relative; overflow: hidden; max-width: min(960px, 130dvh); aspect-ratio: 16 / 9; margin: 12px auto 16px; border-radius: 12px; }
 .video iframe { width: 100%; height: 100%; border: 0; }
 .program-top + .doc { margin-top: 12px; }
-.lesson-go { display: flex; gap: 8px; max-width: 760px; margin-top: 24px; }
+main:has(> .lesson-go) > :not(.video) { max-width: 760px; margin-inline: auto; }
+main:has(> .lesson-go) > .program-top { display: flex; }
+main:has(> .lesson-go) .program-name { max-width: 100%; }
+.lesson-go { display: flex; gap: 8px; margin-top: 24px; }
 .lesson-go #finish { margin-left: auto; }
 .lesson-go > .btn-main { margin-left: auto; }
 #finish + .btn-main { margin-left: 0; }
 section:has(> .lessons) { margin-top: 24px; }
-.lesson-talk { max-width: 760px; margin-top: 32px; }
+.lesson-talk { margin-top: 32px; }
 .lesson-talk .quiet { font-weight: 400; }
 .quiz { max-width: 760px; margin-top: 16px; }
 .questions { display: grid; gap: 28px; margin: 16px 0 20px; padding: 0; list-style: none; counter-reset: question; }

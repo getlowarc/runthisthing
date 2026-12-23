@@ -6,19 +6,19 @@ Each folder here is a course on the Learn page. The folder's name is its address
 
 ```json
 {
-  "name": "Making a game",
+  "name": "Making a Game",
   "order": 1,
   "version": "1.0",
   "updated": "2026-12-23",
   "picture": "cover.png",
   "units": [
     {
-      "name": "Getting started",
+      "name": "Getting Started",
       "lessons": [
-        { "id": "setup", "name": "Set up your files" },
-        { "id": "moving", "name": "Move the player", "video": "aqz-KE-bpKQ" },
-        { "id": "moving-quiz", "name": "Moving around", "quiz": true },
-        { "id": "final", "name": "Final test", "test": true }
+        { "id": "setup", "name": "Set Up Your Files" },
+        { "id": "moving", "name": "Move the Player", "video": "aqz-KE-bpKQ" },
+        { "id": "moving-quiz", "name": "Moving Around", "quiz": true },
+        { "id": "final", "name": "Final Test", "test": true }
       ]
     }
   ]

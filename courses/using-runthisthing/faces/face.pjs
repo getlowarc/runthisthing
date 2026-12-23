@@ -1,0 +1,14 @@
+var face = function(x, y) {
+    noStroke();
+    fill(255, 200, 0);
+    ellipse(x, y, 120, 120);
+
+    fill(0, 0, 0);
+    ellipse(x - 20, y - 15, 15, 15);
+    ellipse(x + 20, y - 15, 15, 15);
+
+    noFill();
+    stroke(0, 0, 0);
+    strokeWeight(5);
+    arc(x, y + 10, 60, 50, 0, 180);
+};

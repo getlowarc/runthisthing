@@ -1,0 +1,10 @@
+background(20, 50, 75);
+noStroke();
+fill(255, 200, 0);
+
+draw = function() {
+    // it's 0 until you move the mouse
+    if (mouseX > 0) {
+        ellipse(mouseX, mouseY, 30, 30);
+    }
+};
