@@ -36,6 +36,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | Someone's picture | `avatar` | `src/client/page.ts` |
 | Someone's name | `personLink` | `src/client/page.ts` |
 | Code in an article | `openExample` | `src/client/editor/Example.tsx` |
+| Pictures that might be bad | `covered` | `src/client/covered.ts` |
 | A row of bars over time | `bars`, `barKey` | `src/client/bars.ts` |
 | An icon | `icon` | `src/client/page.ts` |
 

@@ -6,24 +6,27 @@ import type { Email } from "../email.ts";
 import { canTurnOff } from "../../noteKinds.ts";
 import { effectOf, report, things } from "../things.ts";
 import { unread } from "./notifications.ts";
-import { by, canSee, card, img, likeFrom, type } from "./programs.ts";
+import { by, canSee, card, hidden, img, likeFrom, type } from "./programs.ts";
 import { yourTeams } from "./teams.ts";
 import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
 import { colorsFrom } from "../../colors.ts";
 import { effects } from "../../effects.ts";
+import { badName, clean, isBad } from "../words.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
 
 const usernameError = (name: unknown) => typeof name !== "string" || !nameRule.test(name) ? "Usernames are 2 to 30 letters, numbers, - and _, and start and end with a letter or number."
-  : reserved.test(name) ? "That username is taken." : "";
+  : reserved.test(name) ? "That username is taken." : isBad(name) ? badName : "";
+
+export const cleanBio = (bio: unknown = "") => typeof bio === "string" && bio.length <= 200 ? clean(bio.trim()) : undefined;
 
 /** Any language and emoji, but nothing that's invisible, flips the text around it, or piles up marks */
 const nickFrom = (nick: unknown) => {
   if (typeof nick !== "string") return;
-  const clean = nick.normalize().trim().replace(/\s+/g, " ");
-  const ok = [...clean].length <= 30 && /(?!\p{DI})[\p{L}\p{N}\p{P}\p{S}]/u.test(clean) && !/[\p{Cc}\p{Cs}\p{Co}\u200e\u200f\u202a-\u202e\u2066-\u2069]|\p{M}{4}/u.test(clean) && !reserved.test(clean);
-  return !clean || ok ? clean : undefined;
+  const nice = nick.normalize().trim().replace(/\s+/g, " ");
+  const ok = [...nice].length <= 30 && /(?!\p{DI})[\p{L}\p{N}\p{P}\p{S}]/u.test(nice) && !/[\p{Cc}\p{Cs}\p{Co}\u200e\u200f\u202a-\u202e\u2066-\u2069]|\p{M}{4}/u.test(nice) && !reserved.test(nice) && !isBad(nice);
+  return !nice || ok ? nice : undefined;
 };
 
 type Setup = { site: string; send: (to: string, email: Email) => Promise<void> };
@@ -40,7 +43,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, colors, notes_off AS notesOff, paid > ?2 AS paid, iif(paid > ?2 AND paid < 8640000000000000 AND subscription IS NULL, paid, NULL) AS until, customer IS NOT NULL AS billing, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM devs WHERE person = people.id) AS dev, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator, (SELECT twoFactorEnabled FROM "user" WHERE id = people.id) = 1 AS twoStep,
       iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
         + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?1`).bind(id, Date.now()).first(),
-      db.prepare(`SELECT p.id, p.name, p.private, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
+      db.prepare(`SELECT p.id, p.name, ${hidden}, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
       unread(db, id),
       db.prepare(`SELECT 1 FROM "user" WHERE id = ? AND terms IS NOT ?`).bind(id, terms).first(),
       db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND (coalesce(active, 0) < ?2 - 86400000 OR active < (SELECT max(approved) FROM username_requests WHERE owner = ?1 AND closed IS NULL))`).bind(id, Date.now()).run()]);
@@ -77,16 +80,16 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.put("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.status(401).json({ error: "Sign in first." });
-    const { name, bio = "", picture, banner, effect } = req.body ?? {}, nick = nickFrom(req.body?.nick ?? "");
+    const { name, picture, banner, effect } = req.body ?? {}, bio = cleanBio(req.body?.bio), nick = nickFrom(req.body?.nick ?? "");
     const problem = await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(id).first() ? "" : usernameError(name);
     if (problem) return void res.status(400).json({ error: problem });
     if (nick === undefined) return void res.status(400).json({ error: "That nickname doesn't work. Try another." });
-    if (typeof bio !== "string" || bio.length > 200) return void res.status(400).json({ error: "That bio is too long." });
+    if (bio === undefined) return void res.status(400).json({ error: "That bio is too long." });
     if (effect && !effects.includes(effect)) return void res.status(400).json({ error: "That request doesn't look right." });
     if (effect && !await db.prepare("SELECT 1 FROM people WHERE id = ? AND paid > ?").bind(id, Date.now()).first()) return void res.status(403).json({ error: "Upgrade to use nickname effects." });
     try {
-      const { meta } = await db.prepare("UPDATE people SET nick = ?, bio = ? WHERE id = ?").bind(nick, bio.trim(), id).run();
-      if (!meta.changes) await db.prepare("INSERT INTO people (id, name, nick, bio) VALUES (?, ?, ?, ?)").bind(id, name, nick, bio.trim()).run();
+      const { meta } = await db.prepare("UPDATE people SET nick = ?, bio = ? WHERE id = ?").bind(nick, bio, id).run();
+      if (!meta.changes) await db.prepare("INSERT INTO people (id, name, nick, bio) VALUES (?, ?, ?, ?)").bind(id, name, nick, bio).run();
     } catch (error) {
       if (!String(error).includes("UNIQUE")) throw error;
       return void res.status(409).json({ error: "That username is taken." });
@@ -97,7 +100,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       await db.prepare(`UPDATE people SET ${column} = (SELECT p.id FROM programs p WHERE p.id = ?2 AND p.private = 0 AND p.thumb IS NOT NULL
         AND (p.id = people.${column} OR EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1))) WHERE id = ?1`).bind(id, program).run();
     }
-    res.json({ nick, bio: bio.trim() });
+    res.json({ nick, bio });
   });
 
   const hash = (token: unknown) => createHash("sha256").update(String(token)).digest("hex");

@@ -172,7 +172,7 @@ function drawTop(p: any, me: Me, tab: string) {
     if (!programs.some((o: any) => o.id === id)) programs.unshift({ id, name: p.name, by: p.by, byNick: p.byNick, img: p.img, url });
     if (await askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()), start: url, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) tell("Posted.", "good");
   };
-  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, canSuggest: p.canSave && p.fromId });
+  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, held: p.private === 2, canSuggest: p.canSave && p.fromId });
   let forking = -1;
   const forkIt = async () => {
     if (forking === turn()) return; // a double click would make two
@@ -207,7 +207,7 @@ function drawTop(p: any, me: Me, tab: string) {
   };
   if (!p.isOwner) return;
   $("rename").onclick = async () => { if (await rename(id, p.name)) again(); };
-  $("hide").onclick = async () => {
+  if (p.private !== 2) $("hide").onclick = async () => {
     if (!p.private && !me.paid) return void (location.href = "/upgrade");
     if (await hide(id, p.name, !p.private)) again();
   };

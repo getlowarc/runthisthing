@@ -51,7 +51,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team) SELECT ?1, ?2, ?3, ?4, ?5
       WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) AND ?2 IN (SELECT id FROM programs WHERE private = 0) RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null).first();
     if (!made) return void res.status(403).json({ error: "You can only add public programs you're a developer on." });
-    res.status(201).json(made);
+    res.status(201).json({ ...made, text });
   });
 
   // changes one thing at a time, but text can bring a new program
@@ -80,7 +80,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     } else return void res.status(400).json({ error: "That request doesn't look right." });
 
     if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
-    res.json({});
+    res.json(text === undefined ? {} : { text: textFrom(text) });
   });
 
   router.delete("/:id", async (req, res) => {

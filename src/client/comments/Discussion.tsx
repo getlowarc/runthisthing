@@ -76,14 +76,15 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
   const change: Change = async (id, to) => {
     const before = all.find(c => c.id === id)!;
     set(id, to);
-    const { error } = await send("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : to, "PATCH");
+    const { data, error } = await send("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : to, "PATCH");
     if (error) set(id, Object.fromEntries(Object.keys(to).map(k => [k, before[k as keyof Comment]])));
+    else if (data?.text) set(id, { text: data.text }); // what the word filter left
     return error;
   };
   const post = async (text: string, parent?: string) => {
     const { data, error } = await send("", { text, parent }, "POST");
     if (error) return error;
-    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0, developer: !!data.developer, team: !!data.team }]);
+    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, up: 0, down: 0, developer: !!data.developer, team: !!data.team }]);
     if (!parent) setSort("Recent");
     return "";
   };

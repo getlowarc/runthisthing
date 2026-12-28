@@ -4,16 +4,18 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type NextFunction, type Request, type Response } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
+import { checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
 import { report } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
+import { badName, clean, isBad } from "../words.ts";
 import { readSettings } from "../../programSettings.ts";
 
 // biggest is for everyone, the server runs out of memory not far past it
 const biggest = 5_000_000, perDay = 60, mostCheckpoints = 10, slowDown = { error: "That was too fast. Wait a second, then try again." };
 
-/** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
-export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
+/** The address of p's thumbnail, or nothing, like while it's held. It changes with each new one, so browsers can hold on to them */
+export const img = "iif(p.held, '', coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '')) AS img";
 /** What kind of program p is, like pjs. Nothing on webpages */
 export const type = "(SELECT type FROM blobs WHERE id = p.code) AS type";
 /** Who made p: their username, and the nickname people see */
@@ -27,8 +29,10 @@ export const onlyVisible = (db: D1Database, userId: (req: Request) => Promise<st
   if (found) next();
   else res.status(404).json({ error: "There's no program here. It might have been deleted." });
 };
+/** 1 when p is private, 2 when it's held for a moderator */
+export const hidden = "p.private + p.held AS private";
 /** What p's card shows */
-export const card = `p.id, p.name, p.updated, p.private, ${img}, ${type}, ${by},
+export const card = `p.id, p.name, p.updated, ${hidden}, ${img}, ${type}, ${by},
   1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
   (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks,
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
@@ -115,6 +119,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
+    if (isBad(name)) return void res.status(400).json({ error: badName });
     const { files, error } = read(req.body?.files), hide = req.body?.private === true;
     if (error) return void res.status(400).json({ error });
     if (hide && !await paid(person)) return void res.status(403).json(upgrade);
@@ -124,8 +129,9 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     await db.batch([
       addBlob(db, code),
       ...thumb ? [addBlob(db, thumb)] : [],
-      db.prepare(`INSERT INTO programs (id, owner, name, created, updated, thumb, code, picture, private) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ${blobId("?6")}, ${blobId("?7")}, ?8)`).bind(id, person, name, now, thumb ? now : null, code.hash, thumb?.hash ?? null, +hide),
+      db.prepare(`INSERT INTO programs (id, owner, name, created, updated, thumb, code, picture, private, unchecked, next_picture) VALUES (?1, ?2, ?3, ?4, ?4, iif(?9 AND NOT ?8, NULL, ?5), ${blobId("?6")}, iif(?9 AND NOT ?8, NULL, ${blobId("?7")}), ?8, ?9, iif(?9 AND NOT ?8, ${blobId("?7")}, NULL))`).bind(id, person, name, now, thumb ? now : null, code.hash, thumb?.hash ?? null, +hide, unchecked(now)),
     ]);
+    checkSoon(db, id);
     res.status(201).json({ id, updated: now });
   });
 
@@ -148,7 +154,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const { id } = req.params;
     const person = userId(req), mine = async (sql: string) => db.prepare(sql).bind(id, await person ?? "").first();
     const [program, code, developer, liked, reported] = await Promise.all([db.prepare(`
-      SELECT p.id, p.name, p.created, p.updated, p.owner, p.settings, p.private, p.is_fork AS isFork, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
+      SELECT p.id, p.name, p.created, p.updated, p.owner, p.settings, ${hidden}, p.is_fork AS isFork, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
         (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy, fo.nick AS fromNick,
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
@@ -229,11 +235,12 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     // without files, it's the same code as the original, so there's nothing to store
     const made = (await db.batch([
       ...[code, was, thumb].filter(b => !!b).map(b => addBlob(db, b, "EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND private = 0)", from)),
-      db.prepare(`INSERT INTO programs (id, owner, name, forked_from, is_fork, created, updated, thumb, code, forked_code, picture, settings)
-        SELECT ?1, ?2, iif(name LIKE 'Fork of "%', name, 'Fork of "' || substr(name, 1, 90) || '"'), id, 1, ?3, ?3, iif(?5 IS NULL, thumb, ?3), coalesce(${blobId("?6")}, code), coalesce(${blobId("?7")}, code), coalesce(${blobId("?5")}, picture), settings FROM programs WHERE id = ?4 AND private = 0`)
-        .bind(id, person, now, from, thumb?.hash ?? null, code?.hash ?? null, was?.hash ?? null),
+      db.prepare(`INSERT INTO programs (id, owner, name, forked_from, is_fork, created, updated, thumb, code, forked_code, picture, settings, unchecked, next_picture)
+        SELECT ?1, ?2, iif(name LIKE 'Fork of "%', name, 'Fork of "' || substr(name, 1, 90) || '"'), id, 1, ?3, ?3, iif(?5 IS NULL OR ?8, thumb, ?3), coalesce(${blobId("?6")}, code), coalesce(${blobId("?7")}, code), coalesce(iif(?8, NULL, ${blobId("?5")}), picture), settings, ?8, iif(?8, ${blobId("?5")}, NULL) FROM programs WHERE id = ?4 AND private = 0`)
+        .bind(id, person, now, from, thumb?.hash ?? null, code?.hash ?? null, was?.hash ?? null, unchecked(now)),
     ])).at(-1)!;
     if (!made.meta.changes) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
+    checkSoon(db, id);
     res.status(201).json({ id, updated: now });
   });
 
@@ -241,18 +248,21 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (typeof req.body?.private === "boolean") {
       const { id } = req.params, me = await userId(req) ?? "", hide = req.body.private as boolean;
       if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can do that." });
+      if (await db.prepare("SELECT 1 FROM programs WHERE id = ? AND held = 1").bind(id).first()) return void res.status(403).json({ error: "A moderator has to look at this first." });
       if (hide && !await paid(me)) return void res.status(403).json(upgrade);
-      const hidden = "?1 IN (SELECT id FROM programs WHERE private = 1)";
+      const nowHidden = "?1 IN (SELECT id FROM programs WHERE private = 1)";
       await db.batch([
-        db.prepare("UPDATE programs SET private = ? WHERE id = ? AND owner = ?").bind(+hide, id, me),
+        db.prepare(`UPDATE programs SET ${hide ? hideIt : show} WHERE id = ? AND owner = ? AND private = ?`).bind(id, me, +!hide),
         // these would keep showing its picture to everyone
-        ...["people", "teams"].flatMap(t => ["picture", "banner"].map(c => db.prepare(`UPDATE ${t} SET ${c} = NULL WHERE ${c} = ?1 AND ${hidden}`).bind(id))),
-        db.prepare(`DELETE FROM team_programs WHERE program = ?1 AND ${hidden}`).bind(id),
+        ...["people", "teams"].flatMap(t => ["picture", "banner"].map(c => db.prepare(`UPDATE ${t} SET ${c} = NULL WHERE ${c} = ?1 AND ${nowHidden}`).bind(id))),
+        db.prepare(`DELETE FROM team_programs WHERE program = ?1 AND ${nowHidden}`).bind(id),
       ]);
+      if (!hide) checkSoon(db, id);
       return void res.json({});
     }
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
+    if (isBad(name)) return void res.status(400).json({ error: badName });
     const { meta } = await db.prepare("UPDATE programs SET name = ? WHERE id = ? AND owner = ?").bind(name, req.params.id, await userId(req) ?? "").run();
     if (!meta.changes) return void res.status(403).json({ error: "Only the owner can rename this." });
     res.json({ name });
@@ -276,7 +286,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const fork = req.params.id;
     const person = await userId(req);
     if (!await canSave(fork, person)) return void res.status(403).json({ error: "Only the fork's developers can do that." });
-    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    const note = typeof req.body?.note === "string" ? clean(req.body.note.trim()) : "";
     if (!note || note.length > 500) return void res.status(400).json({ error: "Say what you changed, in 500 letters or less." });
 
     const [from, base, code] = await Promise.all([
@@ -454,10 +464,12 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       db.prepare(`UPDATE developers SET updated = ?3 WHERE program = ?1 AND person = ?4 AND ${unchanged}`).bind(...all),
       // the fork's next suggestion starts from here
       db.prepare(`UPDATE programs SET forked_code = (SELECT code FROM suggestions WHERE id = ?5) WHERE id = (SELECT fork FROM suggestions WHERE id = ?5) AND ${unchanged}`).bind(...all),
-      db.prepare(`UPDATE programs SET updated = ?3, thumb = iif(?7 IS NULL, thumb, ?3), picture = coalesce(${blobId("?7")}, picture), code = ${blobId("?8")} WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb?.hash ?? null, code.hash),
+      db.prepare(`UPDATE programs SET updated = ?3, code = ${blobId("?8")}, unchecked = ?9,
+        thumb = iif(?7 IS NULL OR ?9 AND NOT private, thumb, ?3), picture = iif(?9 AND NOT private, picture, coalesce(${blobId("?7")}, picture)), next_picture = iif(?9 AND NOT private, coalesce(${blobId("?7")}, next_picture), NULL) WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb?.hash ?? null, code.hash, unchecked(at)),
       db.prepare("UPDATE suggestions SET closed = ?1, accepted = 1, code = NULL WHERE id = ?2 AND changes() = 1").bind(at, suggestion), // only if the line above worked
     ]);
     if (!done.at(-2)!.meta.changes) return clash((await newest())?.updated ?? 0);
+    checkSaved(db, id, files!);
     res.json({ updated: at });
   });
 

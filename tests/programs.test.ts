@@ -19,6 +19,7 @@ import { programs } from "../src/server/routes/programs.ts";
 import { randomBytes } from "node:crypto";
 import { money, prices, saving } from "../src/promos.ts";
 import { apply, changes, emptyTrash, readCode, useFiles } from "../src/server/blobs.ts";
+import { checkRest, usePictures } from "../src/server/pictures.ts";
 import { progress } from "../src/server/routes/progress.ts";
 import { quizzes } from "../src/server/routes/quizzes.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
@@ -1606,7 +1607,7 @@ test("private programs don't show up anywhere", async () => {
     "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
     "people.ts": ["/me", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
     "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
-    "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions"], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
+    "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos"],
   };
   // a new GET route has to be added above before this passes
@@ -1993,4 +1994,179 @@ test("upgrading through Stripe", async () => {
 
   globalThis.fetch = realFetch;
   server.close();
+});
+
+test("reported programs hide until a moderator looks", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'dee'), ('e', 'eve'), ('m', 'mod'); INSERT INTO moderators (person) VALUES ('m')");
+  const sexual = "Sexual content or a child in danger", make = async (who = "a") => (await call("POST", "/", who, { name: "Space Dodge", files, thumb: "/9j/4AAQ" })).data.id as string;
+  const flagIt = (id: string, who: string, reason: string) => call("POST", `/${id}/report`, who, { reason, details: "" }), seen = async (id: string, who = "") => (await call("GET", "/" + id, who)).status === 200;
+
+  const id = await make();
+  await flagIt(id, "b", sexual);
+  assert.deepEqual([await seen(id), await seen(id, "b"), await seen(id, "a"), await seen(id, "m")], [false, false, true, true]);
+  assert.equal((await call("GET", `/${id}/thumb`)).status, 404);
+  assert.deepEqual([(await call("GET", "/" + id, "a")).data.private, (await call("GET", "/" + id, "a")).data.img], [2, ""]);
+  db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
+  for (const to of [true, false]) assert.equal((await call("PATCH", "/" + id, "a", { private: to })).status, 403); // no way around it
+  assert.equal((await call("POST", `/${id}/fork`, "a", {})).status, 403);
+
+  // suspending someone doesn't bring it back, keeping it does
+  const answer = (id: string, body: object) => call("POST", `/reports/program/${id}`, "m", body);
+  assert.equal((await answer(id, { suspend: 1 })).data.waiting, true);
+  assert.equal(await seen(id), false);
+  assert.equal((await answer(id, {})).status, 200);
+  assert.deepEqual([await seen(id), (await call("GET", "/" + id)).data.private], [true, 0]);
+  // and nobody can hide it again until its code changes
+  await flagIt(id, "c", sexual);
+  assert.equal(await seen(id), true);
+  db.prepare("UPDATE programs SET updated = ? WHERE id = ?").run(Date.now() + 1000, id);
+  await flagIt(id, "d", sexual);
+  assert.equal(await seen(id), false);
+
+  db.exec("DELETE FROM suspensions");
+  // anything else takes 3 people, and suspended ones don't count
+  const two = await make();
+  db.exec("INSERT INTO suspensions (person, until, created) VALUES ('e', NULL, 0)");
+  for (const who of ["b", "c", "e"]) await flagIt(two, who, "Spam");
+  assert.equal(await seen(two), true);
+  await flagIt(two, "d", "Spam");
+  assert.equal(await seen(two), false);
+  const three = await make();
+  await flagIt(three, "e", sexual);
+  assert.equal(await seen(three), true);
+
+  // one person can't hide everything, and a private program stays private
+  const lots: string[] = [];
+  for (let i = 0; i < 6; i++) { db.exec("UPDATE developers SET updated = 0"); lots.push(id && (db.prepare("INSERT INTO programs (id, owner, name, created, updated, code) SELECT ?, 'a', 'x', 1, 1, code FROM programs WHERE id = ? RETURNING id").get("f" + i, two) as any).id); }
+  for (const one of lots) await flagIt(one, "m", sexual);
+  assert.deepEqual(await Promise.all(lots.map(one => seen(one))), [false, false, false, false, false, true]);
+  close();
+});
+
+test("bad pictures hide a program until a moderator looks", async () => {
+  // the first letters after the start say what the pretend AI answers
+  const { call, db, close } = await start(), jobs: Promise<unknown>[] = [], asked: string[] = [];
+  let down = false, gate: Promise<unknown> | undefined;
+  usePictures(async (_model, input: any) => {
+    await gate;
+    const url = input.messages[1].content[0].image_url.url as string;
+    asked.push(url);
+    if (down) throw new Error("The AI is down");
+    if (url.includes("BROKEN")) throw new Error("AiError: 8006: Invalid data for image");
+    return { choices: [{ message: { content: url.includes("SEXUAL") ? "SEXUAL" : url.includes("REFUSE") ? "I can't help with that." : url.includes("GORE") ? "gore" : "Fine." } }] };
+  }, work => { jobs.push(work); });
+  const done = async () => { await Promise.all(jobs.splice(0)); };
+  try {
+    db.exec("INSERT INTO people (id, name) VALUES ('m', 'mod'); INSERT INTO moderators (person) VALUES ('m')");
+    const pic = (word: string) => "/9j/" + word.padEnd(200, "A"), inCode = (...words: string[]) => ({ "index.html": words.map(w => `<img src="data:image/png;base64,iVBORw0KGgo${w.padEnd(200, "A")}">`).join("") });
+    const make = async (thumb: string, files: object = { "index.html": "hi" }) => (await call("POST", "/", "a", { name: "Rocket", files, thumb })).data.id as string;
+    const seen = async (id: string, who = "") => { const { status, data } = await call("GET", "/" + id, who); return status === 200 ? data.img ? "all" : "no picture" : "hidden"; };
+    const row = (id: string) => ({ ...db.prepare("SELECT private, held, unchecked > 0 AS waiting FROM programs WHERE id = ?").get(id) as any });
+
+    const timer = () => checkRest(fakeD1(db), Date.now() + 120000), save = async (id: string, thumb: string, files: object) => call("PUT", `/${id}/files`, "a", { base: (await call("GET", "/" + id, "a")).data.updated, files, thumb });
+
+    // a new program gets checked right away, and its thumbnail waits for that
+    let answer = () => {};
+    gate = new Promise<void>(r => { answer = r; });
+    const good = await make(pic("GOOD"));
+    assert.deepEqual([(await call("GET", `/${good}/thumb`).catch(() => ({ status: 0 }))).status === 200, await seen(good)], [false, "no picture"]);
+    answer();
+    await done();
+    assert.equal(await seen(good), "all");
+
+    // saving a lot is one check, and the old thumbnail stays up until then
+    asked.length = 0;
+    const first = (await call("GET", "/" + good)).data.img;
+    for (let i = 0; i < 10; i++) await save(good, pic("SAVE" + i), { "index.html": "save " + i });
+    await done();
+    assert.deepEqual([asked.length, (await call("GET", "/" + good)).data.img, row(good).waiting], [0, first, 1]);
+    await timer();
+    assert.deepEqual([asked.map(a => a.slice(23, 32)), (await call("GET", "/" + good)).data.img === first, row(good).waiting], [["/9j/SAVE9"], false, 0]);
+    // but a new picture in the code doesn't wait, and only that gets checked
+    const swapped = await make(pic("GOOD"));
+    await done();
+    asked.length = 0;
+    await save(swapped, pic("NEWTHUMB"), inCode("OKAY"));
+    await done();
+    assert.deepEqual([asked.length, row(swapped).waiting], [1, 1]);
+    await save(swapped, pic("NEWTHUMB"), inCode("OKAY", "SEXUALFOUR"));
+    await done();
+    assert.deepEqual([asked.length, await seen(swapped)], [2, "hidden"]);
+    db.prepare("DELETE FROM programs WHERE id = ?").run(swapped);
+    db.exec("DELETE FROM reports");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM blobs WHERE id IN (SELECT id FROM unused)").get()!.n, 0); // nothing left behind
+
+    // bad ones, and when it won't answer
+    const [bad, refused, gore] = [await make(pic("SEXUAL")), await make(pic("REFUSE")), await make(pic("GORE"))];
+    await done();
+    assert.deepEqual([await seen(bad), await seen(refused), await seen(gore), await seen(bad, "a")], ["hidden", "hidden", "hidden", "no picture"]);
+    assert.notEqual((await call("GET", `/${bad}/thumb`).catch(() => ({ status: 0 }))).status, 200);
+    const list = (await call("GET", "/reports", "m")).data;
+    assert.deepEqual(list.map((r: any) => [r.count, r.pictures, r.said[0].reason]).sort(), [[1, 1, "Not appropriate"], [1, 1, "Sexual content or a child in danger"], [1, 1, "Sexual content or a child in danger"]]);
+    assert.ok(db.prepare("SELECT 1 FROM evidence WHERE target = ?").get(bad));
+
+    // ones inside the code, and moderators see which. The same one never gets checked twice
+    asked.length = 0;
+    const inside = await make(pic("GOOD"), inCode("FINEONE", "SEXUAL", "BROKEN"));
+    await done();
+    assert.deepEqual([await seen(inside), asked.length], ["hidden", 3]);
+    const pictures = await call("GET", `/reports/program/${inside}/pictures`, "m");
+    assert.deepEqual(pictures.data.map((p: string) => p.slice(0, 48)), ["data:image/jpeg;base64,/9j/GOODAAAAAAAAAAAAAAAAA", "data:image/png;base64,iVBORw0KGgoSEXUALAAAAAAAAA"]);
+    assert.deepEqual([(await call("GET", `/reports/program/${inside}/pictures`, "a")).status, (await call("GET", `/reports/program/${good}/pictures`, "m")).status], [403, 409]);
+
+    // keeping it is about what the moderator saw, not something swapped in after
+    const { updated } = (await call("GET", "/" + inside, "a")).data;
+    await call("PUT", `/${inside}/files`, "a", { base: updated, files: inCode("SEXUAL", "SEXUALTWO") });
+    await call("POST", `/reports/program/${inside}`, "m", {});
+    await done();
+    assert.equal(await seen(inside), "hidden");
+    await call("POST", `/reports/program/${inside}`, "m", {});
+    await done();
+    assert.deepEqual([await seen(inside), row(inside)], ["all", { private: 0, held: 0, waiting: 0 }]);
+    assert.deepEqual([db.prepare("SELECT count(*) AS n FROM evidence WHERE target = ?").get(inside)!.n], [0]);
+
+    // private ones wait until they're public, and still show their developers a thumbnail
+    db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
+    asked.length = 0;
+    const own = (await call("POST", "/", "a", { name: "Mine", files: inCode("SEXUALTHREE"), thumb: pic("OWN"), private: true })).data.id;
+    await done();
+    assert.deepEqual([asked.length, await seen(own, "a")], [0, "all"]);
+    await call("PATCH", "/" + own, "a", { private: false });
+    await done();
+    assert.equal(await seen(own), "hidden");
+
+    // if the AI is down, the picture stays hidden and the timer tries again
+    down = true;
+    const quiet = console.error; console.error = () => {};
+    const later = await make(pic("LATER"));
+    await done();
+    console.error = quiet;
+    assert.deepEqual([await seen(later), row(later).waiting], ["no picture", 1]);
+    down = false;
+    await checkRest(fakeD1(db));
+    assert.equal(row(later).waiting, 1); // it was just saved, so that check might still be going
+    await timer();
+    assert.equal(await seen(later), "all");
+
+    // more than it does at once
+    const many = await make(pic("GOOD"), inCode(...Array.from({ length: 45 }, (_, i) => "N" + i)));
+    await done();
+    for (let i = 0; i < 2; i++) { assert.equal(row(many).waiting, 1); await timer(); }
+    assert.equal(row(many).waiting, 0);
+  } finally { usePictures(undefined, () => {}); close(); }
+});
+
+test("bad words get starred in text and refused in names", async () => {
+  const { call, close } = await start(), [bad, fancy] = ["c2gxdA==", "8J2TvPCdk7HwnZOy8J2TvQ=="].map(w => Buffer.from(w, "base64").toString());
+  assert.equal((await call("POST", "/", "a", { name: `My ${fancy} game`, files })).status, 400);
+  const { id } = (await call("POST", "/", "a", { name: "Dang Good Game", files })).data;
+  assert.equal((await call("PATCH", "/" + id, "a", { name: bad })).status, 400);
+  const made = (await call("POST", `/${id}/comments`, "b", { text: `holy ${bad}, dang` })).data;
+  assert.equal(made.text, "holy ∗∗∗∗, dang");
+  assert.equal((await call("PATCH", `/${id}/comments/${made.id}`, "b", { text: `well ${bad}` })).data.text, "well ∗∗∗∗");
+  assert.equal((await call("GET", `/${id}/comments`)).data[0].text, "well ∗∗∗∗");
+  const post = (await call("POST", "/posts", "a", { text: `${bad} it` })).data;
+  assert.equal(post.text, "∗∗∗∗ it");
+  close();
 });

@@ -2,6 +2,7 @@
 import { lessonAt } from "../address.ts";
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
+import { covered } from "./covered.ts";
 import { $, ago, esc, getMe, icon, leave, personLink } from "./page.ts";
 import { ask, buttons } from "./popup.ts";
 import { onSend, send } from "./send.ts";
@@ -103,7 +104,7 @@ export default async (swap: Swap) => {
     row.className = "comment";
     row.innerHTML = `<div class="comment-body">
       <div class="comment-top"><span>${r.gone || r.deleted ? `Already gone${r.by ? `, by ${personLink(r.by, r.byNick)}` : ""}` : what(r)}</span>
-        <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
+        <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.held ? " · Hidden" : ""}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
       <p class="said"></p>
       <ul class="quiet">${r.said.map((s: any) => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>
       <div class="program-do">
@@ -117,6 +118,7 @@ export default async (swap: Swap) => {
     const said = row.querySelector<HTMLElement>(".said")!;
     said.textContent = r.text ?? "";
     said.hidden = !r.text;
+    if (r.kind === "program" && r.pictures) row.querySelector(".program-do")!.before(covered(`/reports/program/${encodeURIComponent(r.target)}/pictures`));
     talk(row, r.kind, r.target, r.notes);
     row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
       const b = (e.target as Element).closest<HTMLButtonElement>(".btn");

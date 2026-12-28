@@ -6,6 +6,7 @@ import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
+import { checkRest, usePictures } from "./pictures.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
 import { dev } from "./routes/dev.ts";
@@ -46,6 +47,7 @@ const userId = (req: Request) => {
 };
 
 useFiles(env.FILES);
+usePictures(local || !env.AI ? undefined : (model, input) => env.AI!.run(model, input), waitUntil);
 const app = express();
 app.disable("x-powered-by");
 
@@ -122,5 +124,5 @@ export default {
     }
     return (node as { fetch: Function }).fetch(req, ...rest);
   },
-  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB), emptyTrash(env.DB)]) : Promise.all([alertModerators(env.DB, env.SITE!, send), cancelLeft(env.DB, env.STRIPE_KEY)]),
+  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB), emptyTrash(env.DB)]) : Promise.all([alertModerators(env.DB, env.SITE!, send), cancelLeft(env.DB, env.STRIPE_KEY), checkRest(env.DB)]),
 };

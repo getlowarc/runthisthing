@@ -711,6 +711,15 @@ dialog.ask.ask :is(.profile-top, .post-pic) { margin: 0 calc(-1 * var(--pad)); b
 .history .votes { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
 .history .votes svg { width: 18px; height: 18px; }
 
+/* pictures that might be bad: blocked, then blurry, then clear. See covered.ts */
+.covered { margin: 8px 0 12px; }
+.covered-pics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.covered-pic { position: relative; display: grid; place-items: center; width: 160px; height: 160px; border-radius: 8px; background: var(--card); color: var(--quiet); overflow: hidden; }
+.covered-pic svg { width: 32px; height: 32px; }
+.covered-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--card); filter: blur(16px); }
+.covered:not([data-step="1"], [data-step="2"]) img { display: none; }
+.covered[data-step="2"] img { filter: none; }
+
 /* discussion */
 .discussion .avatar { --size: 36px; }
 .discussion p a { color: inherit; }

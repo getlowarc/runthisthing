@@ -2,6 +2,7 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
 import { urgent } from "../../reasons.ts";
+import { allFine, checkSoon, known, picturesIn, show } from "../pictures.ts";
 import { keepCopy, things } from "../things.ts";
 import { vote, voters } from "../votes.ts";
 
@@ -36,7 +37,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         coalesce(c.text, w.text, iif(o.nick = '', o.bio, trim(o.nick || char(10) || o.bio, char(10))), t.bio, s.note) AS text, coalesce(p.name, o.name, t.name) AS name,
         ${maker("name")} AS by, ${maker("nick")} AS byNick, o.nick,
         EXISTS (SELECT 1 FROM evidence WHERE kind = r.kind AND target = r.target) AS saved, (SELECT count(*) FROM notes WHERE kind = r.kind AND target = r.target) AS notes, ${voters("iif(r.kind = 'person', 'account', r.kind)", "r.target")} AS votes, s.program AS suggestedTo,
-        c.program AS onProgram, c.post AS onPost, c.lesson AS onLesson, c.deleted, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL AND t.id IS NULL AND s.id IS NULL) AS gone
+        c.program AS onProgram, c.post AS onPost, c.lesson AS onLesson, c.deleted, p.held, coalesce(p.picture, p.next_picture) IS NOT NULL OR coalesce(p.held, 0) AS pictures, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL AND t.id IS NULL AND s.id IS NULL) AS gone
       FROM reports r
         LEFT JOIN comments c ON r.kind = 'comment' AND c.id = CAST(r.target AS INTEGER)
         LEFT JOIN posts w ON r.kind = 'post' AND w.id = CAST(r.target AS INTEGER)
@@ -47,6 +48,15 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
       WHERE r.closed IS NULL GROUP BY r.kind, r.target ORDER BY max(r.reason IN (${urgent.map(() => "?")})) DESC, count DESC, last DESC LIMIT 100`).bind(...urgent).all<{ said: string; votes: string; kind: string; name: string; by: string | null }>();
     const mine = (await db.prepare("SELECT name FROM people WHERE id = ?").bind(me).first<{ name: string }>())!.name;
     res.json(results.filter(r => (r.kind === "person" ? r.name : r.by) !== mine).map(r => ({ ...r, said: JSON.parse(r.said), votes: JSON.parse(r.votes) })));
+  });
+
+  // a reported program's thumbnail, and any picture in its code that didn't pass the check
+  router.get("/reports/program/:id/pictures", async (req, res) => {
+    const { id } = req.params;
+    if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
+    if (!await db.prepare("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND closed IS NULL").bind(id).first()) return void res.status(409).json({ error: "Someone already dealt with this." });
+    const all = await picturesIn(db, id), said = await known(db, all);
+    res.json(all.filter(p => p.thumb || said.get(p.hash) === 0).map(p => p.url));
   });
 
   // a request to let programs load from a site. Allowing it means adding it to sandbox/_headers
@@ -102,7 +112,9 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         : db.prepare("UPDATE people SET nick = '', bio = '', picture = NULL, banner = NULL WHERE id = ?").bind(target)],
     };
     // it stays open until there are enough votes
-    const waiting = remove === "account" && !await vote(db, "account", target, me, yes);
+    // and suspending whoever made a hidden program doesn't decide if the program comes back
+    const held = kind === "program" && !!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND held = 1").bind(target).first();
+    const waiting = remove === "account" && !await vote(db, "account", target, me, yes) || held && !remove && suspend !== undefined;
 
     // suspending only ever makes it longer. Until lifted takes a vote, so the first one gives them 30 days
     const canLock = suspend !== undefined && !!who && !isModerator;
@@ -120,11 +132,14 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
       ] : [],
       // nothing wrong with it, so there's no reason to hold on to a copy
       ...!remove && suspend === undefined && found ? [db.prepare("DELETE FROM evidence WHERE kind = ?1 AND target = ?2 AND created >= (SELECT min(created) FROM reports WHERE kind = ?1 AND target = ?2 AND closed IS NULL)").bind(kind, target)] : [],
+      ...held && !remove && !waiting ? [db.prepare(`UPDATE programs SET ${show} WHERE id = ? AND held = 1`).bind(target)] : [],
       ...waiting ? [] : [db.prepare("DELETE FROM votes WHERE kind = ? AND target = ?").bind(kind === "person" ? "account" : kind, target),
       db.prepare("UPDATE reports SET closed = ?, closed_by = ?, outcome = ? WHERE kind = ? AND target = ? AND closed IS NULL").bind(now, me, remove ? "removed" : "kept", kind, target),
       ...remove && thing ? gone[kind] ?? [db.prepare(`DELETE FROM ${thing.table} WHERE id = ?`).bind(target)] : []],
     ];
+    if (held && !remove && !waiting) await allFine(db, target);
     if (work.length) await db.batch(work); // a vote that's still waiting has nothing else to do
+    if (held && !remove && !waiting) checkSoon(db, target); // it might have been saved while it was hidden
     res.json({ waiting });
   });
 

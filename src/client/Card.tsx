@@ -35,12 +35,12 @@ export const PersonLink = ({ name, nick, effect, className }: { name: string; ni
   {nick && nick !== name && className !== "card-by" && <>{" "}<span className="handle quiet">@{name}</span></>}
 </>;
 
-type Shell = Pin & { name: string; url: string; picture: ReactNode; who: ReactNode; counts?: readonly (readonly [svg: string, n: number, word: string])[]; hidden?: boolean; newTab?: boolean };
+type Shell = Pin & { name: string; url: string; picture: ReactNode; who: ReactNode; counts?: readonly (readonly [svg: string, n: number, word: string])[]; hidden?: string; newTab?: boolean };
 const Shell = ({ name, url, picture, who, counts, hidden, newTab, pinned, onPin }: Shell) => (
   <article className="card">
     {picture}
     <div className="card-info">
-      <a className="card-name" href={url} target={newTab ? "_blank" : undefined} title={name}>{hidden && <span className="is-private" title="Private"><Icon svg={icons.lock} /><span className="unseen">Private </span></span>}{name}</a>
+      <a className="card-name" href={url} target={newTab ? "_blank" : undefined} title={name}>{hidden && <span className="is-private" title={hidden}><Icon svg={icons.lock} /><span className="unseen">{hidden} </span></span>}{name}</a>
       <div className="card-who">
         {who}
         {onPin ? <button className="card-pin" aria-label={"Pin " + name} title={pinned ? "Unpin" : "Pin"} aria-pressed={!!pinned} onClick={onPin}><Icon svg={icons.pin} /></button>
@@ -58,7 +58,7 @@ const Shell = ({ name, url, picture, who, counts, hidden, newTab, pinned, onPin 
 );
 
 export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers, private: hidden, pinned, onPin }: CardInfo & Pin) => (
-  <Shell name={name} url={url} newTab hidden={!!hidden} pinned={pinned} onPin={onPin} picture={<Picture img={img} type={type} kind="card-thumb" />} who={<PersonLink name={by} nick={byNick} className="card-by" />}
+  <Shell name={name} url={url} newTab hidden={hidden ? hidden === 2 ? "Under Review" : "Private" : undefined} pinned={pinned} onPin={onPin} picture={<Picture img={img} type={type} kind="card-thumb" />} who={<PersonLink name={by} nick={byNick} className="card-by" />}
     counts={likes === undefined ? undefined : [[icons.thumbUp, likes, "likes"], [icons.fork, forks ?? 0, "forks"], [icons.users, developers ?? 1, "developers"]]} />
 );
 

@@ -1,8 +1,9 @@
 // Everything people can report, and what reporting and moderating need to know about each
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Response } from "express";
-import { saved } from "../reasons.ts";
+import { hides, saved } from "../reasons.ts";
 import { readCode, readPicture } from "./blobs.ts";
+import { hide } from "./pictures.ts";
 
 /** SQL for someone's nickname effect, while their upgrade lasts */
 export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000, ${o}.effect, '')`;
@@ -56,6 +57,16 @@ export async function keepCopy(db: D1Database, kind: string, target: string, rea
   } catch (error) { console.error(error); }
 }
 
+/** Hides a reported program until a moderator looks: right away if it's sexual, or once 3 people report it. Suspended people don't count.
+ * One person can only hide 5 a day on their own, and once a moderator keeps it, it stays up until its code changes */
+const hold = (db: D1Database, id: string, me: string, reason: string) => db.prepare(`
+  UPDATE programs SET ${hide}, held = 1 WHERE id = ?1 AND private = 0
+    AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'program' AND target = ?1 AND outcome = 'kept' AND closed >= programs.updated)
+    AND (?3 = ?4 AND ?2 NOT IN (SELECT person FROM suspensions WHERE until IS NULL OR until > ?5)
+        AND (SELECT count(*) FROM reports WHERE kind = 'program' AND person = ?2 AND reason = ?4 AND created > ?5 - 86400000) <= 5
+      OR (SELECT count(*) FROM reports WHERE kind = 'program' AND target = ?1 AND closed IS NULL AND person NOT IN (SELECT person FROM suspensions WHERE until IS NULL OR until > ?5)) >= 3)`)
+  .bind(id, me, reason, hides, Date.now()).run();
+
 export async function report(db: D1Database, res: Response, kind: string, target: string, me: string | undefined, body: any) {
   const { reason, details = "" } = body ?? {}, { table, where, who, yours } = things[kind]!;
   if (typeof reason !== "string" || !reason || reason.length > 100 || typeof details !== "string" || details.length > 500) return void res.status(400).json({ error: "Pick what's wrong with it." });
@@ -67,5 +78,6 @@ export async function report(db: D1Database, res: Response, kind: string, target
     ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(target, me ?? "", kind, reason, details).run();
   if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or it might be gone already." });
   if (saved.includes(reason)) await keepCopy(db, kind, target, reason);
+  if (kind === "program") await hold(db, target, me!, reason);
   res.json({});
 }

@@ -88,14 +88,15 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     const before = all.find(p => p.id === id)!;
     set(id, to);
     if (before.hidden === "reported") return ""; // showing it again doesn't take back the report
-    const { error } = await save("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : "hidden" in to ? { hidden: !!to.hidden } : "text" in to ? { text: to.text, program: to.program?.id ?? null } : to, "PATCH");
+    const { data, error } = await save("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : "hidden" in to ? { hidden: !!to.hidden } : "text" in to ? { text: to.text, program: to.program?.id ?? null } : to, "PATCH");
     if (error) set(id, Object.fromEntries(Object.keys(to).map(k => [k, before[k as keyof Post]])));
+    else if (data?.text) set(id, { text: data.text }); // what the word filter left
     return error;
   };
   const send = async (text: string, program?: CardInfo, team?: string) => {
     const { data, error } = await save("", { text, program: program?.id, team }, "POST");
     if (error) return error;
-    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text, program, team, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, program, team, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     return "";
   };
   const remove = async (p: Post) => {

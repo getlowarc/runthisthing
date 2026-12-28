@@ -2,11 +2,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { effectOf, report } from "../things.ts";
+import { clean } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
 import { moderators } from "./reports.ts";
 
 export const flag = (x: unknown) => x === true || x === false;
-export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? text.trim() : "";
+export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? clean(text.trim()) : "";
 export const badText = (what: string) => `${what} are 1 to 2000 letters.`;
 
 // what's different between them. Only programs have developers. team is the teams it's on, and pins is who can pin
@@ -60,7 +61,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (${owner}, t.author)) -- they blocked you
       RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = comments.author) AS byEffect, ${badges}`).bind(req.params.on, parent, person, text, now).first();
     if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted." : `You can't comment here. It might have been deleted.` });
-    res.status(201).json(made);
+    res.status(201).json({ ...made, text });
   });
 
   // changes one thing at a time
@@ -92,7 +93,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     } else return void res.status(400).json({ error: "That request doesn't look right." });
 
     if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
-    res.json({});
+    res.json(text === undefined ? {} : { text: textFrom(text) });
   });
 
   // one with replies leaves a gap, which goes away with its last reply

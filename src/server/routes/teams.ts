@@ -2,6 +2,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type Response } from "express";
 import { report } from "../things.ts";
+import { badName, clean, isBad } from "../words.ts";
 import { card, img } from "./programs.ts";
 
 const rank = { leader: 3, captain: 2, member: 1 } as Record<string, number>;
@@ -41,12 +42,13 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     const { name, bio = "", open = false } = req.body ?? {};
     if (typeof name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/.test(name)) return void res.status(400).json({ error: "Names are 2 to 30 letters, numbers, - and _." });
     if (typeof bio !== "string" || bio.length > 200) return void res.status(400).json({ error: "That bio is too long." });
+    if (isBad(name)) return void res.status(400).json({ error: badName });
     if (reserved.test(name) || await db.prepare("SELECT 1 FROM people WHERE name = ?").bind(name).first()) return void res.status(409).json({ error: "That name is taken." });
     if (!await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(me).first()) return void res.status(403).json({ error: "Pick a username first." });
     if ((await db.prepare("SELECT count(*) AS n FROM team_members WHERE person = ? AND role = 'leader'").bind(me).first<{ n: number }>())!.n >= 10) return void res.status(403).json({ error: "You can lead up to 10 teams." });
     try {
       await db.batch([
-        db.prepare("INSERT INTO teams (name, bio, open) VALUES (?, ?, ?)").bind(name, bio.trim(), +(open === true)),
+        db.prepare("INSERT INTO teams (name, bio, open) VALUES (?, ?, ?)").bind(name, clean(bio.trim()), +(open === true)),
         db.prepare("INSERT INTO team_members (team, person, role) VALUES ((SELECT id FROM teams WHERE name = ?), ?, 'leader')").bind(name, me),
       ]);
     } catch (error) {
@@ -77,7 +79,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     const team = await where(req), { bio, picture, banner, open } = req.body ?? {};
     if (typeof bio !== "string" || bio.length > 200) return void res.status(400).json({ error: "That bio is too long." });
     if (team?.rank !== 3) return void res.status(403).json({ error: "Only the leader can change that." });
-    await db.prepare("UPDATE teams SET bio = ? WHERE id = ?").bind(bio.trim(), team.id).run();
+    await db.prepare("UPDATE teams SET bio = ? WHERE id = ?").bind(clean(bio.trim()), team.id).run();
     if (typeof open === "boolean") await db.prepare("UPDATE teams SET open = ? WHERE id = ?").bind(+open, team.id).run();
     // from the team's programs or the leader's own
     for (const [column, program] of [["picture", picture], ["banner", banner]]) {
