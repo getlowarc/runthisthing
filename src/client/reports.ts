@@ -97,7 +97,23 @@ export default async (swap: Swap) => {
       return row;
     }));
   };
-  if (me.moderator) { suspended(); usernames(); }
+  const newPeople = async () => {
+    const { data } = await api("/new-people");
+    if (!Array.isArray(data)) return;
+    $("new-box").hidden = !data.length;
+    $("new-people").replaceChildren(...data.map((p: any) => {
+      const row = document.createElement("article");
+      row.className = "comment";
+      row.innerHTML = `<div class="comment-body">
+        <div class="comment-top"><span>${personLink(p.name, p.nick)}</span><span class="quiet">Joined ${ago(new Date(p.joined))} · ${p.programs} ${p.programs === 1 ? "program" : "programs"}</span></div>
+        <div class="program-do"><button class="btn btn-second can-load"><span>Approve</span></button></div>
+      </div>`;
+      const b = row.querySelector("button")!;
+      b.onclick = async () => { if (await send(b, () => api(`/new-people/${encodeURIComponent(p.id)}`, {}))) await newPeople(); };
+      return row;
+    }));
+  };
+  if (me.moderator) { suspended(); usernames(); newPeople(); }
 
   for (const r of Array.isArray(data) ? data : []) {
     const row: HTMLElement = $("list").appendChild(document.createElement("article"));

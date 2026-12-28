@@ -1,7 +1,7 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { effectOf, report } from "../things.ts";
+import { effectOf, report, talksAt, tooNew } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
@@ -42,8 +42,9 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     if (!person) return void res.status(401).json({ error: "Sign in to post." });
     const text = textFrom(req.body?.text), program = typeof req.body?.program === "string" ? req.body.program : null, now = Date.now();
     if (!text) return void res.status(400).json({ error: badText("Posts") });
-    const who = await db.prepare("SELECT (SELECT count(*) FROM posts WHERE author = people.id AND created > ?2) AS lately FROM people WHERE id = ?1").bind(person, now - 60000).first<{ lately: number }>();
+    const who = await db.prepare(`SELECT (SELECT count(*) FROM posts WHERE author = people.id AND created > ?2 - 60000) AS lately, ${talksAt("?2")} AS wait FROM people WHERE id = ?1`).bind(person, now).first<{ lately: number; wait: number | null }>();
     if (!who) return void res.status(403).json({ error: "Pick a username first." });
+    if (who.wait) return void res.status(403).json({ error: tooNew });
     if (who.lately >= 3) return void res.status(429).json({ error: "Too many posts. Wait a minute, then try again." });
     const { team } = req.body;
     const as = team === undefined ? null : await db.prepare("SELECT t.id FROM teams t JOIN team_members m ON m.team = t.id WHERE t.name = ? AND m.person = ? AND m.role IN ('leader', 'captain')").bind(String(team), person).first<{ id: number }>();

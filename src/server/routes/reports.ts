@@ -3,7 +3,7 @@ import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
 import { Router, type Request, type RequestHandler } from "express";
 import { urgent } from "../../reasons.ts";
 import { allFine, checkSoon, known, picturesIn, show } from "../pictures.ts";
-import { keepCopy, things } from "../things.ts";
+import { keepCopy, talksAt, things } from "../things.ts";
 import { vote, voters } from "../votes.ts";
 
 const day = 86400000;
@@ -141,6 +141,21 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     if (work.length) await db.batch(work); // a vote that's still waiting has nothing else to do
     if (held && !remove && !waiting) checkSoon(db, target); // it might have been saved while it was hidden
     res.json({ waiting });
+  });
+
+  // who can't comment or post yet
+  router.get("/new-people", async (req, res) => {
+    if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
+    const { results } = await db.prepare(`SELECT id, name, nick, joined, ${talksAt("?1")} AS talksAt, (SELECT count(*) FROM programs WHERE owner = people.id AND private = 0) AS programs FROM people
+      WHERE ${talksAt("?1")} IS NOT NULL AND id NOT IN (SELECT person FROM suspensions WHERE until IS NULL OR until > ?1) ORDER BY joined DESC LIMIT 100`).bind(Date.now()).all();
+    res.json(results);
+  });
+  router.post("/new-people/:id", async (req, res) => {
+    const me = await moderator(req), { id } = req.params;
+    if (!me || me === id) return void res.status(403).json({ error: me ? "Another moderator has to handle this one." : "Only moderators can do that." });
+    const { meta } = await db.prepare("UPDATE people SET approved = 1 WHERE id = ? AND approved = 0").bind(id).run();
+    if (!meta.changes) return void res.status(409).json({ error: "Someone already dealt with this." });
+    res.json({});
   });
 
   router.get("/suspensions", async (req, res) => {

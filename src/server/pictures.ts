@@ -2,7 +2,7 @@
 // New programs and new pictures in code get checked right away. New thumbnails wait for the timer, so saving a lot is still only one check every 5 minutes, and the old one stays up.
 // It can't see SVGs, or pictures that load from another site
 import { createHash } from "node:crypto";
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { hides } from "../reasons.ts";
 import { readCode, readPicture } from "./blobs.ts";
 import { keepCopy } from "./things.ts";
@@ -16,6 +16,22 @@ type Ask = (model: string, input: object) => Promise<any>;
 let ask: Ask | undefined, later: (work: Promise<unknown>) => void;
 /** Without this nothing gets checked, like on your own computer */
 export const usePictures = (ai: Ask | undefined, wait: typeof later) => { ask = ai; later = wait; };
+
+let thumbs: { bucket: Pick<R2Bucket, "put">; url: string } | undefined;
+export const useScanner = (where: typeof thumbs) => { thumbs = where; };
+/** Cloudflare checks for known pictures of child abuse, but only in what goes through the site's cache, and a Worker's answers don't.
+ *  So public thumbnails also go in a bucket that does. False if it blocked this one */
+export async function scan(hash: string, data: Buffer) {
+  if (!thumbs) return true;
+  const { bucket, url } = thumbs, name = Buffer.from(hash, "base64").toString("base64url") + ".jpg";
+  try {
+    const { ok, status } = await fetch(url + name);
+    // it remembers a 404 for 3 minutes, so ask a little differently
+    if (status === 404) later(bucket.put(name, data, { httpMetadata: { contentType: "image/jpeg", cacheControl: "public, max-age=86400" } }).then(() => fetch(url + name + "?new")));
+    else if (!ok && status < 500 && status !== 429) { console.error("Blocked thumbnail", name, status); return false; }
+  } catch (error) { console.error(error); }
+  return true;
+}
 
 /** SQL for putting a program back where everyone can see it. Its thumbnail stays hidden if it hasn't been checked */
 export const show = "private = 0, held = 0, next_picture = iif(unchecked, picture, NULL), thumb = iif(unchecked, NULL, thumb), picture = iif(unchecked, NULL, picture)";

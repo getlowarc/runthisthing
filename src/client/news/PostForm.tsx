@@ -4,8 +4,10 @@ import { api } from "../account/account.ts";
 import { Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { mount } from "../mount.ts";
+import { talksAt } from "../page.ts";
 import { pickRow } from "../pick.ts";
 import { popup } from "../popup.ts";
+import { tell } from "../tell.ts";
 
 type Props = { user: string; nick?: string; programs: CardInfo[]; teams?: string[]; as?: string; start?: string; onSend: (text: string, program?: CardInfo, team?: string) => Promise<string> };
 
@@ -41,6 +43,7 @@ function PostForm({ user, nick, programs, teams = [], as = "", start = "", onSen
 
 /** start is the address of the program to begin with. as is for only posting as that team. Gives back true once it's posted */
 export async function askPost({ onSend, ...form }: Props) {
+  if (talksAt()) return void tell(`You can post after ${talksAt()}.`);
   let box!: HTMLDialogElement, root!: ReturnType<typeof mount>;
   const done = popup(made => {
     box = made;

@@ -19,7 +19,7 @@ import { programs } from "../src/server/routes/programs.ts";
 import { randomBytes } from "node:crypto";
 import { money, prices, saving } from "../src/promos.ts";
 import { apply, changes, emptyTrash, readCode, useFiles } from "../src/server/blobs.ts";
-import { checkRest, usePictures } from "../src/server/pictures.ts";
+import { checkRest, scan, usePictures, useScanner } from "../src/server/pictures.ts";
 import { progress } from "../src/server/routes/progress.ts";
 import { quizzes } from "../src/server/routes/quizzes.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
@@ -60,6 +60,8 @@ async function start(wait = 0) {
   const db = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
+  // nobody's new here, unless a test says so
+  db.exec("UPDATE people SET approved = 1; CREATE TRIGGER not_new AFTER INSERT ON people BEGIN UPDATE people SET approved = 1 WHERE id = new.id; END");
   // moderators and devs need two-step sign-in, so here they get it right away
   const safe = (id: string) => `INSERT OR IGNORE INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES (${id}, '', ${id} || '@safe', 1, 0, 0); UPDATE "user" SET twoFactorEnabled = 1 WHERE id = ${id};`;
   for (const table of ["moderators", "devs"]) db.exec(`CREATE TRIGGER safe_${table} AFTER INSERT ON ${table} BEGIN ${safe("new.person")} END`);
@@ -1607,7 +1609,7 @@ test("private programs don't show up anywhere", async () => {
     "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
     "people.ts": ["/me", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
     "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
-    "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
+    "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", "/new-people", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos"],
   };
   // a new GET route has to be added above before this passes
@@ -2155,6 +2157,50 @@ test("bad pictures hide a program until a moderator looks", async () => {
     for (let i = 0; i < 2; i++) { assert.equal(row(many).waiting, 1); await timer(); }
     assert.equal(row(many).waiting, 0);
   } finally { usePictures(undefined, () => {}); close(); }
+});
+
+test("new accounts wait to comment and post, unless a moderator approves them", async () => {
+  const { call, db, close } = await start();
+  const now = Date.now(), day = 86400000;
+  db.exec("INSERT INTO people (id, name) VALUES ('m', 'mod'), ('n', 'newbie'); INSERT INTO moderators (person) VALUES ('m')");
+  const joined = (when: number, approved = 0) => db.prepare("UPDATE people SET joined = ?, approved = ? WHERE id = 'n'").run(when, approved);
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id, post = (await call("POST", "/posts", "a", { text: "hi" })).data.id;
+  const tries = async () => (await Promise.all([`/${program}/comments`, `/posts/${post}/comments`, "/lessons/making-a-game.setup/comments", "/posts"].map(path => call("POST", path, "n", { text: "hello" })))).map(r => r.status);
+  const wait = async () => (await call("GET", "/me", "n")).data.talksAt, list = async () => (await call("GET", "/new-people", "m")).data.map((p: any) => p.name);
+
+  joined(now - 3 * day + 60000);
+  assert.deepEqual([await tries(), await wait(), await list()], [[403, 403, 403, 403], now + 60000, ["newbie"]]);
+  assert.equal((await call("POST", "/", "n", { name: "mine", files })).status, 201); // programs don't wait
+  joined(now - 3 * day);
+  assert.deepEqual([await tries(), await wait(), await list()], [[201, 201, 201, 201], null, []]);
+
+  joined(now);
+  assert.deepEqual([(await call("POST", "/new-people/n", "n")).status, (await call("GET", "/new-people", "n")).status, (await tries())[0]], [403, 403, 403]);
+  assert.deepEqual([(await call("POST", "/new-people/n", "m")).status, (await call("POST", "/new-people/n", "m")).status], [200, 409]);
+  assert.deepEqual([await tries(), await wait(), await list()], [[201, 201, 201, 201], null, []]);
+  joined(now);
+  db.exec("INSERT INTO suspensions (person, created) VALUES ('n', 0)");
+  assert.deepEqual(await list(), []);
+  close();
+});
+
+test("thumbnails go through the scanner, and blocked ones don't show", async () => {
+  const real = globalThis.fetch, saved: string[] = [], asked: string[] = [], hash = Buffer.from([251, 255]).toString("base64"), data = Buffer.from("x"), waiting: Promise<unknown>[] = [];
+  let status = 404;
+  assert.equal(await scan(hash, data), true); // off
+  usePictures(undefined, work => { waiting.push(work); });
+  useScanner({ bucket: { put: async (name: string) => { saved.push(name); } } as any, url: "https://thumbs/" });
+  globalThis.fetch = async url => { asked.push(String(url)); if (!status) throw new Error("down"); return new Response("", { status }); };
+  const log = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(await scan(hash, data), true);
+    await Promise.all(waiting);
+    assert.deepEqual([saved, asked], [["-_8.jpg"], ["https://thumbs/-_8.jpg", "https://thumbs/-_8.jpg?new"]]);
+    const said = [];
+    for (status of [200, 451, 403, 500, 429, 0]) said.push(await scan(hash, data));
+    assert.deepEqual([said, saved.length], [[true, false, false, true, true, true], 1]);
+  } finally { globalThis.fetch = real; console.error = log; useScanner(undefined); usePictures(undefined, () => {}); }
 });
 
 test("bad words get starred in text and refused in names", async () => {

@@ -7,6 +7,7 @@ import { Avatar, PersonLink, Picks } from "../Card.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { openMenu, type Item } from "../menu.ts";
+import { talksAt } from "../page.ts";
 import { askReport, sure } from "../popup.ts";
 import { copyLink, tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
@@ -114,8 +115,8 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
 
   return (
     <div className="discussion">
-      {user
-        ? <CommentBox label="Write a comment" button="Comment" side={picks} onSend={text => post(text)} />
+      {user && talksAt() ? <div className="box-row"><p>You can comment after {talksAt()}.</p>{picks}</div>
+        : user ? <CommentBox label="Write a comment" button="Comment" side={picks} onSend={text => post(text)} />
         : <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account?up">sign up</a> to comment.</p>{picks}</div>}
 
       {!top.length && <p className="none">No comments yet.</p>}
@@ -159,7 +160,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
   };
   const mine = c.by === user, shown = c.byNick || c.by;
   const develops = !!user && developers.includes(user);
-  const canReply = thread.locked ? develops : !!user;
+  const canReply = !talksAt() && (thread.locked ? develops : !!user);
 
   useEffect(() => {
     if (replies.some(r => r.id === target)) setOpen(true);

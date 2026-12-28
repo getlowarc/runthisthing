@@ -6,7 +6,7 @@ import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
-import { checkRest, usePictures } from "./pictures.ts";
+import { checkRest, usePictures, useScanner } from "./pictures.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
 import { dev } from "./routes/dev.ts";
@@ -48,6 +48,7 @@ const userId = (req: Request) => {
 
 useFiles(env.FILES);
 usePictures(local || !env.AI ? undefined : (model, input) => env.AI!.run(model, input), waitUntil);
+useScanner(local || !env.THUMBS ? undefined : { bucket: env.THUMBS, url: "https://thumbs.runthisthing.com/" });
 const app = express();
 app.disable("x-powered-by");
 

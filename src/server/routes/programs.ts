@@ -4,7 +4,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type NextFunction, type Request, type Response } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
-import { checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
+import { scan, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
 import { report } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
@@ -177,8 +177,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   router.get("/:id/thumb", async (req, res) => {
     const [found, open] = await Promise.all([readPicture(db, "SELECT picture FROM programs WHERE id = ?", req.params.id),
-      db.prepare("SELECT 1 FROM programs WHERE id = ? AND private = 0").bind(req.params.id).first()]);
-    if (!found) return void res.sendStatus(404);
+      db.prepare("SELECT hash FROM blobs WHERE id = (SELECT picture FROM programs WHERE id = ? AND private = 0)").bind(req.params.id).first<{ hash: string }>()]);
+    if (!found || open && !await scan(open.hash, found)) return void res.sendStatus(404);
     res.set({ "Cache-Control": open ? "public, max-age=86400" : "no-store", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(found);
   });
 

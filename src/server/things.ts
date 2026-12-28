@@ -27,6 +27,10 @@ export const things: Record<string, { table: string; where: string; who: string;
   suggestion: { table: "suggestions", where: number, who: "x.person", what: "substr(x.note, 1, 140)", copy: "json_object('note', x.note)", blobs: { files: "x.code" } },
 };
 
+/** SQL for when someone can start commenting and posting, or NULL if they already can. now is SQL too */
+export const talksAt = (now: string) => `iif(people.approved = 1 OR people.joined + 259200000 <= ${now}, NULL, people.joined + 259200000)`; // 3 days
+export const tooNew = "New accounts can't comment or post yet.";
+
 /** Saves a locked copy, if it's still there and has an open report. Skips ones that are already saved */
 export async function keepCopy(db: D1Database, kind: string, target: string, reason: string | null = null) {
   const { table, where, who, what, copy, blobs } = things[kind]!, from = `FROM ${table} x WHERE ${where}`;

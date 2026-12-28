@@ -1,7 +1,7 @@
 // Comments on programs, posts and lessons: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { effectOf, report } from "../things.ts";
+import { effectOf, report, talksAt, tooNew } from "../things.ts";
 import { clean } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
 import { moderators } from "./reports.ts";
@@ -50,8 +50,9 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     if (!person) return void res.status(401).json({ error: "Sign in to comment." });
     const text = textFrom(req.body?.text), parent = Number(req.body?.parent) || null, now = Date.now();
     if (!text) return void res.status(400).json({ error: badText("Comments") });
-    const who = await db.prepare("SELECT (SELECT count(*) FROM comments WHERE author = people.id AND created > ?2) AS lately FROM people WHERE id = ?1").bind(person, now - 60000).first<{ lately: number }>();
+    const who = await db.prepare(`SELECT (SELECT count(*) FROM comments WHERE author = people.id AND created > ?2 - 60000) AS lately, ${talksAt("?2")} AS wait FROM people WHERE id = ?1`).bind(person, now).first<{ lately: number; wait: number | null }>();
     if (!who) return void res.status(403).json({ error: "Pick a username first." });
+    if (who.wait) return void res.status(403).json({ error: tooNew });
     if (who.lately >= 10) return void res.status(429).json({ error: "Too many comments. Wait a minute, then try again." });
 
     const made = await db.prepare(`
