@@ -52,6 +52,28 @@ export const pickPrograms = ({ programs, ...more }: { title: string; word: strin
   draw: (p, picked) => card({ name: p.name, url: "", icon: typeIcon(p.type), img: p.img, picked }),
 });
 
+/** Which program a thumbnail is from */
+export const programOf = (img = "") => img.split("/")[3] ?? "";
+/** A picture and a banner, for a form in ask: html goes in it, and fill starts it. They come from programs' thumbnails, so nobody can upload anything */
+export const pickImages = (all: Program[], now: { img?: string; banner?: string }) => {
+  const programs = [...new Map(all.filter(p => p.img).map(p => [p.id, p])).values()], kinds = [["img", "Picture"], ["banner", "Banner"]] as const;
+  return {
+    html: !programs.length && !now.img && !now.banner ? "" : kinds.map(([name, word]) => `<div class="picked"><input type="hidden" name="${name}" value="${esc(now[name] ?? "")}"><span class="thumb"></span>
+      <button type="button" class="btn btn-second" aria-haspopup="dialog"><span>Pick ${word}</span></button><button type="button" class="btn btn-second" aria-label="Remove ${word}"><span>${icon("x")}Remove</span></button></div>`).join(""),
+    fill: (box: HTMLElement) => box.querySelectorAll(".picked").forEach((row, i) => {
+      const input = row.querySelector("input")!, [pick, remove] = row.querySelectorAll("button"), word = kinds[i]![1];
+      const show = (img: string) => {
+        input.value = img;
+        row.querySelector(".thumb")!.innerHTML = img ? `<img src="${esc(img)}" alt="">` : icon("photo");
+        remove!.hidden = !img;
+      };
+      pick!.onclick = () => pickPrograms({ title: `Pick a ${word}`, word: "Pick", programs, one: true, now: programOf(input.value), save: async ([id]) => show(programs.find(p => p.id === id)?.img ?? input.value) });
+      remove!.onclick = () => { show(""); pick!.focus(); };
+      show(input.value);
+    }),
+  };
+};
+
 type Person = { name: string; nick: string; img?: string };
 /** Picks people to invite. It starts with people you know, friends first, and leaves out anyone taken. save gets their usernames */
 export const pickPeople = ({ me, taken, save }: { me: string; taken: Person[]; save: (names: string[]) => Promise<string | void> }) => {

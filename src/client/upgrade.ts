@@ -1,6 +1,6 @@
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
-import { cost, deal, forHow, money, prices, type Every, type Promo } from "../promos.ts";
+import { cost, deal, forHow, money, prices, saving, type Every, type Promo } from "../promos.ts";
 import { $, esc, getMe, leave } from "./page.ts";
 import { ask, buttons } from "./popup.ts";
 import { goTo, onSend } from "./send.ts";
@@ -34,9 +34,12 @@ export default async (swap: Swap) => {
       plan.disabled = !!promo && !off;
       if (off && promo!.every) plan.checked = true;
       price.innerHTML = off ? `<s>${money(prices[which])}</s> ${money(cost(promo!.percent, which))}` : money(prices[which]);
+      const save = plan.parentElement!.querySelector<HTMLElement>(".pay-save")!, percent = saving(which, off ? promo!.percent : 0);
+      save.textContent = `Save ${percent}%`;
+      save.hidden = plan.disabled || percent < 1;
     }
     $("deal").hidden = !promo;
-    form.querySelector<HTMLElement>(".pay-save")!.hidden = $("promo-box").hidden = !!promo;
+    $("promo-box").hidden = !!promo;
     if (promo) $("deal").querySelector("p")!.textContent = deal(promo, every());
   };
   form.onchange = show;

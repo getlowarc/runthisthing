@@ -21,6 +21,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | The dot on something you select | `pickDot` | `src/client/cards.ts` |
 | A popup where you pick programs | `pickPrograms` | `src/client/pick.ts` |
 | A popup where you invite people | `pickPeople` | `src/client/pick.ts` |
+| Picking a picture and a banner | `pickImages` | `src/client/pick.ts` |
 | A popup where you pick anything else | `pickSome` | `src/client/pick.ts` |
 | A popup with a form | `ask`, `buttons` | `src/client/popup.ts` |
 | "Are you sure?" | `sure` | `src/client/popup.ts` |
@@ -44,6 +45,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 - **Under a header:** tabs on the left, that tab's button on the right.
 - **Profiles and teams:** picture and name on the left. Main button, then [...], on the right.
 - **Popups:** title at the top. Cancel, then the main button, at the bottom right. Clicking outside closes the one on top, same as Escape.
+- **Popups on phones:** they slide up from the bottom and take the whole width. The title and an X stay at the top, and dragging that bar down closes it. They sit on top of the keyboard, and the keyboard only comes up when you tap a box. `popup` does all of it.
 - **Popups where you pick programs or people:** title and X at the top, then the search box with the main button beside it, then the list.
 - **Messages:** bottom right corner of the screen. Never inside a page or a popup.
 
@@ -60,7 +62,8 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - Programs and people get picked in a popup with a search, whether it's one or several. Never a dropdown.
 - For just one, the name is on the left and the buttons are on the right. It says "No program selected" with **Add Program**, then the name with **Change** and **Remove**.
-- Dropdowns are only for short lists of words, like how long or which month.
+- A picture is a small square on the left, then **Pick Picture**, then **Remove** once there is one. With none it shows an icon.
+- Dropdowns are only for short lists of words, like how long or which month. They're a plain `<select>`, and `ui.css` does the rest. The box shows what's picked, and the list is as wide as the box, so it never sticks out the side of a popup.
 
 ## Buttons
 
@@ -92,6 +95,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - Check it on a computer, on a phone (375 wide) and on a phone on its side (740 by 360).
 - On phones, fit more by dropping words. Don't shrink things.
+- No boxes around content on phones. It goes edge to edge, with a line between things. New ones go in the list at the end of `ui.css`.
 - Everything works with the keyboard, and shows where you are.
 - Check it in light and dark.
 

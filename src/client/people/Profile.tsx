@@ -8,7 +8,8 @@ import { ago } from "../ago.ts";
 import { Avatar, Card, compact, Nick, PersonLink, Picks, type CardInfo, type TeamInfo } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
 import { Text } from "../comments/parts.tsx";
-import { ask, askReport, buttons, imagePicks, sure } from "../popup.ts";
+import { ask, askReport, buttons, sure } from "../popup.ts";
+import { pickImages } from "../pick.ts";
 import { lessonName } from "../courses.ts";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
@@ -244,13 +245,12 @@ function Comments({ by, sort }: { by: string; sort: string }) {
 }
 
 const edit = (who: Person, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
-  const pick = (name: string, value: string, now = "") => `<input type="radio" name="${name}" value="${esc(value)}" ${value === now ? "checked" : ""}>`;
-  return ask(`<h2>Edit Your Profile</h2>${imagePicks(programs, who)}
-    <label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>
-    ${paid ? `<fieldset><legend>Nickname Effect</legend><div class="effect-picks">${["", ...effects].map(e => `<label>${pick("effect", e, who.effect)}${nickname(e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</label>`).join("")}</div></fieldset>` : ""}
+  const images = pickImages(programs, who), nick = `<label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>`;
+  return ask(`<h2>Edit Your Profile</h2>
+    ${paid ? `<div class="ask-row nick-row">${nick}<label>Effect <select name="effect"><button><selectedcontent></selectedcontent></button>${["", ...effects].map(e => `<option value="${e}" ${e === (who.effect ?? "") ? "selected" : ""}>${nickname(e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</option>`).join("")}</select></label></div>` : nick}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
-    <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
-    wide: true,
+    <p class="quiet">Don't share your real name, school or where you live.</p>${images.html}${buttons("Save")}`, {
+    wide: true, fill: images.fill,
     save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner"), ...(paid && { effect: get("effect") }) }),
   });
 };

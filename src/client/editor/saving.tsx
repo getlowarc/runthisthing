@@ -109,7 +109,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "s") return;
       e.preventDefault();
-      if (!document.querySelector("dialog.ask")) void latest.current();
+      if (!document.querySelector("dialog:modal")) void latest.current();
     };
     const onLeave = (e: BeforeUnloadEvent) => { keep(); if (now.current.lost) e.preventDefault(); };
     addEventListener("keydown", onKey);
@@ -125,7 +125,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     again();
   };
   const askNewer = async (at: number) => {
-    if (document.querySelector("dialog.ask")) return;
+    if (document.querySelector("dialog:modal")) return;
     let newer = false;
     const box = await ask(`<p>A newer version was saved after you opened this.</p>${buttons("Save Mine", "btn-main", "Cancel", `<button class="btn btn-second" value="yes"><span>Open Newest</span></button>`)}`, {
       fill: box => box.querySelector<HTMLElement>(".btn-second[value]")!.onclick = () => { newer = true; },

@@ -1,8 +1,50 @@
 // Every popup on the site
 import { urgent } from "../reasons.ts";
-import { esc } from "./page.ts";
+import { esc, icon } from "./page.ts";
 import { onSend, type Get } from "./send.ts";
 import { onLeave } from "./visit.ts";
+
+/** On phones they slide up from the bottom, with this on top. Drag it down to close, or press the X */
+function addTop(box: HTMLDialogElement) {
+  const bar = document.createElement("div"), title = box.querySelector("form > h2, .post-form > h2, .pick-top");
+  title?.classList.add("ask-title"); // it's in the bar instead
+  bar.className = "ask-top";
+  bar.innerHTML = `<b>${esc(title?.textContent?.trim() ?? "")}</b><button type="button" class="btn btn-icon" aria-label="Close">${icon("x")}</button>`;
+  bar.querySelector("button")!.onclick = () => box.requestClose();
+  let from: PointerEvent | undefined;
+  bar.onpointerdown = e => {
+    if ((e.target as Element).closest("button")) return;
+    from = e;
+    bar.setPointerCapture(e.pointerId);
+  };
+  bar.onpointermove = e => { if (from) Object.assign(box.style, { transition: "none", translate: `0 ${Math.max(0, e.clientY - from.clientY)}px` }); };
+  bar.onpointerup = bar.onpointercancel = e => {
+    if (!from) return;
+    const far = e.clientY - from.clientY, speed = far / (e.timeStamp - from.timeStamp);
+    from = undefined;
+    box.style.transition = box.style.translate = ""; // it slides back, or the rest of the way down
+    if (e.type === "pointerup" && (far > 100 || far > 24 && speed > .5)) box.requestClose();
+  };
+  box.prepend(bar);
+}
+
+/** A phone's keyboard goes over the page, so this keeps the popup on top of it */
+function stayAboveKeys(box: HTMLDialogElement) {
+  const view = visualViewport!, stop = new AbortController();
+  const fit = () => {
+    const zoomed = view.scale > 1.01;
+    box.style.setProperty("--keys", zoomed ? "0px" : Math.max(0, innerHeight - view.height - view.offsetTop) + "px");
+    box.style.setProperty("--room", zoomed ? "100dvh" : view.height + "px");
+  };
+  view.addEventListener("resize", () => {
+    fit();
+    if (box.contains(document.activeElement)) document.activeElement!.scrollIntoView({ block: "nearest" });
+  }, stop);
+  view.addEventListener("scroll", fit, stop);
+  box.addEventListener("close", () => stop.abort());
+  onLeave(() => stop.abort());
+  fit();
+}
 
 /** Opens one with whatever fill puts in it. Gives back true if it closed with yes */
 export function popup(fill: (box: HTMLDialogElement) => void, wide = false) {
@@ -10,15 +52,21 @@ export function popup(fill: (box: HTMLDialogElement) => void, wide = false) {
   box.className = wide ? "ask is-wide" : "ask";
   fill(box);
   box.ariaLabel = box.querySelector("h2, p, legend, label")?.textContent?.trim() ?? "";
+  addTop(box);
   // clicking outside closes it, same as Escape. Not if you started inside, like when you're selecting text
   const outside = (e: MouseEvent) => { const r = box.getBoundingClientRect(); return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
   let began = false;
   box.onpointerdown = e => { began = outside(e); };
   box.onclick = e => { if (began && outside(e)) box.requestClose(); };
   document.body.append(box);
+  stayAboveKeys(box);
   box.showModal();
   onLeave(() => box.remove());
-  return new Promise<boolean>(done => box.onclose = () => { box.remove(); done(box.returnValue === "yes"); });
+  return new Promise<boolean>(done => box.onclose = () => {
+    box.id = ""; // so the next one doesn't think this is still open
+    done(box.returnValue === "yes");
+    void Promise.allSettled(box.getAnimations().map(a => a.finished)).then(() => box.remove());
+  });
 }
 
 type More = { fill?: (box: HTMLDialogElement) => void; wide?: boolean; save?: (get: Get) => Promise<string | void> };
@@ -40,18 +88,9 @@ export const buttons = (word: string, kind = "btn-main", no = "Cancel", more = "
 /** With save it does it before it closes */
 export const sure = (question: string, word: string, { kind = "btn-danger", no, save }: { kind?: string; no?: string; save?: More["save"] } = {}) => ask(`<p>${esc(question)}</p>${buttons(word, kind, no)}`, { save });
 
-/** Picks a picture and a banner. They come from programs' thumbnails, so nobody can upload anything */
-export const imagePicks = (programs: { name: string; img: string }[], now: { img?: string; banner?: string }) => {
-  const images = [...new Set([now.img, now.banner, ...programs.map(p => p.img)])].filter(img => !!img) as string[];
-  const nameOf = (img: string) => esc(programs.find(p => p.img === img)?.name ?? "The one you have now");
-  return !images.length ? "" : ([["img", "Picture"], ["banner", "Banner"]] as const).map(([name, label]) => `<fieldset><legend>${label}</legend><div class="image-picks">${["", ...images].map(img =>
-    `<label title="${img ? nameOf(img) : "None"}"><input type="radio" name="${name}" value="${esc(img)}" ${img === (now[name] ?? "") ? "checked" : ""}>${img ? `<img src="${esc(img)}" alt="${nameOf(img)}">` : "<span>None</span>"}</label>`).join("")}</div></fieldset>`).join("");
-};
 /** Whether anyone can join a team, or they ask first */
 export const joinPicks = (open = false) => `<fieldset><legend>Who Can Join</legend>${["Open", "Private"].map((word, i) =>
   `<label><input type="radio" name="open" value="${i ? "" : "1"}" ${open === !i ? "checked" : ""}>${word}</label>`).join("")}</fieldset>`;
-/** Which program a thumbnail is from */
-export const programOf = (img = "") => img.split("/")[3] ?? "";
 
 const usual = ["Mean or bullying", "Spam", "Shares personal information", "Not appropriate", ...urgent, "Something else"];
 /** onReport gives back what went wrong */

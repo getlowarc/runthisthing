@@ -1,6 +1,4 @@
-# one page shows everyone's profile, and the same goes for the rest
-/profile/:name /profile 200
+# one page shows every program, and the same goes for the rest
 /program/* /program 200
 /full/:id /full 200
-/team/:name /team 200
 /account/:screen /account 200

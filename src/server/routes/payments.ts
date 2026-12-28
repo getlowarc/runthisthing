@@ -1,7 +1,7 @@
 // Upgrading. Stripe takes the money and tells us at /api/stripe, then people.paid says until when
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
-import { covers, type Every, type Promo } from "../../promos.ts";
+import { covers, prices, type Every, type Promo } from "../../promos.ts";
 
 type Setup = { site: string; key?: string; hook?: string };
 type Stripe = (path: string, body?: Record<string, string>, method?: string) => Promise<any>;
@@ -96,7 +96,7 @@ export function payments(db: D1Database, userId: (req: Request) => Promise<strin
     if (error || promo?.percent === 100) return void res.status(400).json({ error: error || "That code doesn't need paying." });
     if (promo?.every && promo.every !== every) return void res.status(400).json({ error: `That code only works ${promo.every}ly.` });
     const [price] = (await stripe(`prices?active=true&lookup_keys[]=upgrade_${every}`)).data;
-    if (!price) throw new Error(`No upgrade_${every} price in Stripe`);
+    if (price?.unit_amount !== prices[every]) throw new Error(`upgrade_${every} in Stripe isn't ${prices[every]} cents`); // never charge something the page didn't say
     const session = await stripe("checkout/sessions", {
       mode: "subscription", "line_items[0][price]": price.id, "line_items[0][quantity]": "1", "managed_payments[enabled]": "true",
       success_url: site + "/settings?session={CHECKOUT_SESSION_ID}", cancel_url: site + "/upgrade", client_reference_id: me, "subscription_data[metadata][person]": me,

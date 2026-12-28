@@ -143,6 +143,38 @@ svg:has(> use), .icon-tabler {
 :where(textarea:not([class])) { padding: 6px 12px; }
 :where(input, textarea, select):where(:focus-visible) { outline: 2px solid var(--select); outline-offset: 2px; }
 ::placeholder { color: var(--quiet); opacity: 1; }
+
+/* every dropdown, with a list as wide as its box. Firefox can't do this yet and shows its own */
+select:not([class]), ::picker(select) { appearance: base-select; }
+select:not([class]) { align-items: center; }
+select button { min-width: 0; overflow: hidden; }
+select::picker-icon {
+  content: "";
+  width: 20px;
+  height: 20px;
+  margin-right: -4px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
+}
+::picker(select) {
+  box-sizing: border-box;
+  width: anchor-size(width);
+  margin-block: 4px;
+  padding: 4px;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+@media (min-height: 480px) {
+  ::picker(select) {
+    max-height: 320px;
+  }
+}
+option { box-sizing: border-box; align-items: center; min-height: 36px; padding: 0 8px; border-radius: 4px; }
+option:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+option::checkmark { order: 1; margin-left: auto; color: var(--select); }
 :where(label:has(> :is(input:not([type="radio"], [type="checkbox"], [type="color"]), textarea, select))) { display: grid; gap: 4px; font-weight: 600; }
 
 /* can-load saves room for the longer text so the button never changes size */
@@ -336,7 +368,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .toast {
   --tone: var(--good);
   position: fixed;
-  inset: auto 16px 16px auto;
+  inset: auto 16px calc(16px + var(--keys, 0px)) auto;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -373,8 +405,38 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .ask fieldset { padding: 0; border: 0; }
 .ask legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
 .ask-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ask-row.nick-row { grid-template-columns: minmax(0, 1fr) 140px; }
 .ask :is(fieldset label, label:has(> [type="checkbox"])) { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 400; }
 .ask fieldset select { width: auto; }
+
+/* on phones they come up from the bottom. The top bar stays put, and dragging it down closes it */
+.ask-top { display: none; }
+@media (max-width: 640px), (max-height: 479px) {
+  dialog.ask.ask {
+    width: 100%;
+    max-height: calc(var(--room) - 16px);
+    margin: auto 0 var(--keys);
+    scroll-padding: 64px 0 16px;
+    overscroll-behavior: contain;
+    padding: 0 16px 16px;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+    translate: 0 100%;
+    transition: translate .2s ease-out, display .2s allow-discrete, overlay .2s allow-discrete;
+  }
+  dialog.ask.ask[open] {
+    translate: none;
+    @starting-style { translate: 0 100%; }
+  }
+  .ask-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; min-height: 40px; margin: 0 -16px; padding: 12px 8px 4px 16px; background: var(--bg); cursor: grab; touch-action: none; user-select: none; }
+  .ask-top::before { content: ""; position: absolute; top: 6px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 2px; background: var(--border); }
+  .ask-top b { flex: 1; min-width: 0; font-size: 20px; }
+  .ask .ask-title { display: none; }
+  .ask .pick-list { height: calc(var(--room) - 170px); }
+  html:has(.ask:modal) { overflow: hidden; } /* so the page behind doesn't scroll */
+}
+@media (prefers-reduced-motion: reduce) { dialog.ask.ask { transition: none; } }
+
 .note-kinds { border-collapse: collapse; }
 .note-kinds th { padding: 0; font-weight: 400; text-align: left; }
 .note-kinds :is(td, [scope="col"]) { min-width: 64px; padding: 0; text-align: center; }
@@ -486,6 +548,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .logo svg { display: none; }
   .logo .rtt { display: block; }
   .sidebar:not(:modal) { display: none; }
+  .sidebar[open] + main { border-left: 0; }
   .sidebar:modal {
     position: fixed;
     inset: 0 auto 0 0;
@@ -602,12 +665,13 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .pick-person:is(:hover, [aria-pressed="true"]) { background: var(--card); }
 .pick-person:focus-visible { outline: 2px solid var(--select); }
 
-.image-picks { outline: none; display: flex; gap: 8px; overflow-x: auto; padding: 4px; }
-.ask .image-picks label { position: relative; flex: none; width: 56px; height: 56px; cursor: pointer; }
-.image-picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.image-picks :is(img, span) { box-sizing: border-box; display: grid; width: 56px; height: 56px; border-radius: 4px; object-fit: cover; place-items: center; background: var(--card); font-size: 13px; }
-.image-picks input:checked + * { outline: 2px solid var(--select); outline-offset: 2px; }
-.image-picks input:focus-visible + * { outline: 3px solid var(--select); outline-offset: 2px; }
+/* what you picked, then the buttons to change it. See pickImages in pick.ts and PickProgram in PostForm.tsx */
+.picked { display: flex; align-items: center; gap: 8px; }
+.picked .cut { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; }
+.picked .quiet { font-weight: 400; }
+.picked .btn { flex: none; }
+.thumb { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: 4px; background: var(--card); color: var(--quiet); overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
 
 /* someone's comments, on their profile */
 .history > li { padding: 12px 0; }
@@ -719,10 +783,6 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 }
 
 .post-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.post-program { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
-.post-program .cut { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; }
-.post-program .quiet { font-weight: 400; }
-.post-program .btn { flex: none; }
 .post-form > * { margin: 0; }
 .post-form .post-thumb { max-height: 35dvh; }
 .post-form .comment-box textarea { min-height: 96px; max-height: 35dvh; }
@@ -914,7 +974,6 @@ section:has(> .lessons) { margin-top: 24px; }
   .program-do { flex: none; gap: 4px; }
   .program-do > .no-phone.no-phone { display: none; }
   .program-tabs { margin: 8px 0; }
-  .profile-top { padding: 12px; }
   .profile-who { gap: 12px; }
   .profile-who .avatar { --size: 64px; }
 
@@ -926,7 +985,6 @@ section:has(> .lessons) { margin-top: 24px; }
   .under-tabs { padding-top: 8px; }
   .doc-tabs > #docs-more { margin-left: auto; }
   .doc-tabs > .is-known .cut { display: none; }
-  .runner { --fill-h: max(300px, 100dvh - 232px); }
 }
 
 /* just the nickname where it's tight */
@@ -1118,8 +1176,6 @@ section:has(> .lessons) { margin-top: 24px; }
 @media (prefers-reduced-motion: reduce) { .nick.nick-shimmer { animation: none; } }
 @media print { .nick { text-shadow: none; } }
 
-.effect-picks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-
 /* private programs */
 .is-private svg { width: 1em; height: 1em; margin-right: 4px; vertical-align: -.125em; }
 
@@ -1161,3 +1217,20 @@ section:has(> .lessons) { margin-top: 24px; }
 .compare tbody th { font-weight: 400; text-align: left; }
 .compare tr > :not(:first-child) { width: 76px; padding-inline: 8px; border-left: 1px solid var(--press); }
 .compare svg { display: block; margin: auto; color: var(--good); }
+
+/* phones don't have room for a box around things, so these go edge to edge */
+@media (max-width: 640px) {
+  :is(.profile-top, .run-area, .settings-group, .video, .parts, .legal pre, .legal #parents li, .discussion.feed > :is(.comment, .comment-box, .box-row)) { margin-inline: -8px; border-inline: 0; border-radius: 0; }
+  .profile-top { margin-top: -12px; padding: 12px 8px; }
+  .runner { --fill-w: 100cqw; --fill-h: max(300px, 100dvh - 232px); min-width: 100%; border-inline: 0; border-radius: 0; }
+  .settings-group { max-width: none; }
+  .settings-group > h2, .setting { padding-inline: 8px; }
+  .legal pre, .legal #parents li { padding-inline: 8px; }
+  .legal #parents ul { gap: 0; }
+  .legal #parents li + li { border-top: 0; }
+  .parts { padding: 0; }
+  .compare { position: relative; left: -8px; width: calc(100% + 16px); border-inline: 0; border-radius: 0; } /* Firefox gets tables with margins wrong */
+  main:has(.compare) { overflow-x: clip; }
+  .discussion.feed > :is(.comment, .comment-box, .box-row) { margin-bottom: 0; padding-inline: 8px; border-top: 0; }
+  .post-pic { margin-inline: -8px; }
+}

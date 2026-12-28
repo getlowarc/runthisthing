@@ -18,7 +18,7 @@ export const postTeams = async (): Promise<string[]> => ((await api("/teams")).d
 export const PickProgram = ({ programs, program, onPick }: { programs: CardInfo[]; program?: CardInfo; onPick: (url: string) => void }) => {
   const choose = () => pickPrograms({ title: program ? "Change Program" : "Add a Program", word: program ? "Change" : "Add", programs, one: true, now: program?.id, save: async ([id]) => onPick(programs.find(p => p.id === id)!.url) });
   return (
-    <div className="post-program">
+    <div className="picked">
       <span className={program ? "cut" : "cut quiet"}>{program?.name ?? "No program selected"}</span>
       <button type="button" className="btn btn-second" aria-haspopup="dialog" onClick={choose}><span><Icon svg={program ? icons.pencil : icons.plus} />{program ? "Change" : "Add Program"}</span></button>
       {program && <button type="button" className="btn btn-second" onClick={e => { (e.currentTarget.previousElementSibling as HTMLElement).focus(); onPick(""); }}><span><Icon svg={icons.x} />Remove</span></button>}
@@ -58,9 +58,9 @@ export async function askPost({ onSend, ...form }: Props) {
     }} />);
   }, true);
   const input = box.querySelector("textarea")!;
-  input.focus();
+  if (matchMedia("(pointer: fine)").matches) input.focus(); // on phones the keyboard waits for a tap
   const sent = await done;
   draft = { by: form.user, text: sent ? "" : input.value };
-  root.unmount();
+  setTimeout(() => root.unmount(), 300); // once it's done sliding away
   return sent;
 }

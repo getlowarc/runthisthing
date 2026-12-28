@@ -142,7 +142,7 @@ export default async (swap: Swap) => {
     pickTab(tab);
   }
   else {
-    document.title = p.name;
+    document.title = `${p.name} by ${p.byNick || p.by}`;
     const about = JSON.stringify({ ...p, files: Object.keys(p.files), me: me.name });
     if (!staying || about !== drawn) drawTop(p, me, tab);
     drawn = about;

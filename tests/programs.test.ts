@@ -12,11 +12,12 @@ import { nameRule, privateId, privateName } from "../src/address.ts";
 import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
 import { comments } from "../src/server/routes/comments.ts";
 import { dev } from "../src/server/routes/dev.ts";
-import { pages } from "../src/server/routes/pages.ts";
+import { intro, pages } from "../src/server/routes/pages.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
 import { randomBytes } from "node:crypto";
+import { money, prices, saving } from "../src/promos.ts";
 import { apply, changes, emptyTrash, readCode, useFiles } from "../src/server/blobs.ts";
 import { progress } from "../src/server/routes/progress.ts";
 import { quizzes } from "../src/server/routes/quizzes.ts";
@@ -508,7 +509,7 @@ test("the dev page is only for devs", async () => {
   assert.deepEqual([(await call("GET", "/me", "a")).data.dev, (await call("GET", "/me", "b")).data.dev], [1, 0]);
   for (const bad of ["short", "has a space in the middle of it", 5, "x".repeat(201)]) assert.equal((await call("POST", "/dev/promos", "a", { code: bad })).status, 400);
   const bad = [{ percent: 0 }, { percent: 101 }, { percent: 5.5 }, { percent: "50" }, { months: 0 }, { months: 121 }, { every: "week" }, { ends: 5 }, { uses: 0 }, { fresh: 1 }, { note: "x".repeat(301) },
-    { percent: 51 }, { percent: 51, every: "month" }, { percent: 96, every: "year" }]; // the last three are less than Stripe can charge
+    { percent: 76 }, { percent: 76, every: "month" }, { percent: 97, every: "year" }]; // the last three are less than Stripe can charge
   for (const b of bad) assert.equal((await call("POST", "/dev/promos", "a", { code, percent: 100, ...b })).status, 400, JSON.stringify(b));
   const ends = Date.now() + 1e6, all = { code, percent: 95, months: 3, every: "year", ends, uses: 2, fresh: true, note: " hi " };
   assert.deepEqual([(await call("POST", "/dev/promos", "a", all)).status, (await call("POST", "/dev/promos", "a", all)).status], [200, 409]);
@@ -1520,7 +1521,7 @@ test("lists say what kind of program each one is", async () => {
 test("search engines get a title, a description and a sitemap", async () => {
   const { call, db, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: `</title><script>$& "hi"`, files })).data;
-  const asset = async (path: string) => new Response(path === "/lessons.json" ? '["a.b","a.c"]' : `<title>RunThisThing</title>${path}`, { headers: { etag: "x", "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } });
+  const asset = async (path: string) => new Response(path === "/lessons.json" ? '["a.b","a.c"]' : `<title>RunThisThing</title>${{ "/program": '<div id="top"></div>', "/profile": '<div id="profile"></div>', "/team": '<h1 id="name"></h1><p id="bio"></p>' }[path] ?? ""}${path}`, { headers: { etag: "x", "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } });
   const server = express().use(pages(fakeD1(db), "https://x", asset)).listen(0);
   const get = async (path: string) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`); return { res, text: await res.text() }; };
 
@@ -1529,12 +1530,32 @@ test("search engines get a title, a description and a sitemap", async () => {
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("content-security-policy"), "frame-ancestors 'none'");
     assert.notEqual(res.headers.get("etag"), "x");
-    assert.ok(text.startsWith("<title>&#60;/title&#62;&#60;script&#62;$&#38; &#34;hi&#34;</title>"), text);
-    assert.ok(text.includes("A webpage by orbitkid on RunThisThing.") && text.includes(`rel="canonical" href="https://x/program/${id}"`));
+    assert.ok(text.startsWith("<title>&#60;/title&#62;&#60;script&#62;$&#38; &#34;hi&#34; by orbitkid</title>"), text);
+    assert.ok(text.includes("A webpage by orbitkid on RunThisThing. ") && text.includes(`rel="canonical" href="https://x/program/${id}"`));
     assert.ok(text.endsWith(path.startsWith("/full") ? "/full" : "/program"));
   }
   const gone = await get("/program/nope");
-  assert.deepEqual([gone.res.status, gone.text], [404, "<title>RunThisThing</title>/program"]);
+  assert.deepEqual([gone.res.status, gone.text], [404, '<title>RunThisThing</title><div id="top"></div>/program']);
+
+  // what it's about comes from the README, and private programs don't give anything away
+  await call("PUT", `/${id}/files`, "a", { base: (await call("GET", "/" + id)).data.updated, files: { ...files, "README.md": "# Hi\n\n**Dodge** the [rocks](x)\nand win.\n\nMore" } });
+  const { text } = await get("/program/" + id);
+  assert.ok(text.includes('content="A webpage by orbitkid on RunThisThing. Dodge the rocks and win."') && text.includes("<h1>&#60;/title&#62;"), text);
+  const data = (html: string) => JSON.parse(/ld\+json">(.*?)<\/script>/.exec(html)![1]!);
+  assert.deepEqual([data(text).name, data(text).author.url], [`</title><script>$& "hi"`, "https://x/profile/orbitkid"]);
+  assert.deepEqual([intro({}), intro({ "GUIDE.md": "no" }), intro({ "readme.md": "# A\n- one\n\n```\nx\n```\n\n" + "word ".repeat(50) }).length], ["", "", 162]);
+
+  db.exec(`UPDATE people SET nick = 'Orbit $& <b>', bio = 'I like "space"' WHERE id = 'a'`);
+  await call("POST", "/teams", "a", { name: "Rockets" });
+  const me = await get("/profile/orbitkid"), team = await get("/team/Rockets");
+  assert.ok(me.text.startsWith("<title>Orbit $&#38; &#60;b&#62; (@orbitkid)</title>") && me.text.includes("has 1 program on RunThisThing. I like &#34;space&#34;") && me.text.includes("<h1>Orbit $&#38; &#60;b&#62;</h1>"), me.text);
+  assert.deepEqual([data(me.text)["@type"], data(me.text).mainEntity.alternateName], ["ProfilePage", "orbitkid"]);
+  assert.ok(team.text.startsWith("<title>Rockets</title>") && team.text.includes("with 1 member and 0 programs.") && team.text.includes('<h1 id="name">Rockets</h1>'), team.text);
+  assert.deepEqual([(await get("/profile/nope")).res.status, (await get("/team/nope")).res.status], [404, 404]);
+  db.exec("UPDATE programs SET private = 1");
+  assert.equal((await get("/program/" + id)).res.status, 404);
+  assert.ok((await get("/profile/orbitkid")).text.includes("has 0 programs"));
+  db.exec("UPDATE programs SET private = 0");
 
   const map = await get("/sitemap.xml");
   assert.match(map.res.headers.get("content-type")!, /xml/);
@@ -1583,7 +1604,7 @@ test("private programs don't show up anywhere", async () => {
     "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
     "people.ts": ["/me", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
     "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
-    "pages.ts": ["/sitemap.xml"], "reports.ts": ["/reports", "/suspensions"], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
+    "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions"], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos"],
   };
   // a new GET route has to be added above before this passes
@@ -1635,6 +1656,12 @@ test("private programs don't show up anywhere", async () => {
 
   // search engines get the same thing as for one that was never there
   const server = express().use(pages(fakeD1(db), "https://x", async path => new Response(path === "/lessons.json" ? "[]" : "<title>RunThisThing</title>" + path))).listen(0);
+  for (const [at, status] of [[`/program/${id}`, 404], [`/full/${id}`, 404], ["/profile/orbitkid", 200], ["/team/Rockets", 200]] as const) {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${at}`), text = await res.text();
+    assert.equal(res.status, status);
+    assert.doesNotMatch(text, leaks, at);
+    assert.ok(!text.includes(id), at);
+  }
   const page = async (at: string) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${at}`); return [res.status, await res.text()]; };
   for (const at of ["/program/", "/full/"]) assert.deepEqual(await page(at + id), await page(at + "ffffffffffff"));
   const map = String((await page("/sitemap.xml"))[1]);
@@ -1758,6 +1785,12 @@ test("version history", async () => {
   close();
 });
 
+test("how much each plan saves", () => {
+  assert.deepEqual([saving("year"), saving("month"), saving("year", 50), saving("month", 50), saving("month", 33)], [37, 0, 68, 50, 33]);
+  const page = readFileSync(new URL("../pages/upgrade.html", import.meta.url), "utf8");
+  for (const part of [`<b>${money(prices.year)}</b> a year`, `<b>${money(prices.month)}</b> a month`, `Save ${saving("year")}%`]) assert.ok(page.includes(part), part);
+});
+
 test("upgrading through Stripe", async () => {
   const { cancelLeft, payments, signed, webhook } = await import("../src/server/routes/payments.ts");
   const { createHmac } = await import("node:crypto");
@@ -1775,7 +1808,7 @@ test("upgrading through Stripe", async () => {
     const path = to.slice(26), method = init?.method ?? "GET", body = Object.fromEntries(new URLSearchParams(String(init?.body ?? "")));
     asked.push(`${method} ${path}` + (init?.body ? " " + JSON.stringify(body) : ""));
     if (down) return Response.json({ error: { message: "down" } }, { status: 500 });
-    if (path.startsWith("prices?")) return Response.json({ data: path.includes("upgrade_month") ? [{ id: "price_m" }] : [{ id: "price_y" }] });
+    if (path.startsWith("prices?")) return Response.json({ data: path.includes("upgrade_month") ? [{ id: "price_m", unit_amount: 200 }] : [{ id: "price_y", unit_amount: 1500 }] });
     if (path === "coupons") return Response.json(body.id === "off-50-year-12" ? { error: { message: "Coupon already exists" } } : {}, { status: body.id === "off-50-year-12" ? 400 : 200 });
     if (path === "invoices/create_preview") return Response.json({ total_excluding_tax: 50 });
     if (path === "checkout/sessions") return Response.json({ url: "https://checkout.stripe.com/c/1" });
@@ -1806,6 +1839,10 @@ test("upgrading through Stripe", async () => {
   assert.equal((await call("/upgrade")).status, 401);
   assert.equal((await call("/closed", "a")).status, 503);
   assert.equal((await call("/upgrade", "nameless")).status, 403);
+  prices.month = 300; // Stripe still says $2
+  assert.equal((await fetch(at + "/upgrade", { method: "POST", headers: { who: "a", "Content-Type": "application/json" }, body: '{"every":"month"}' })).status, 500);
+  assert.ok(!asked.some(a => a.startsWith("POST checkout")));
+  prices.month = 200;
   const started = await call("/upgrade", "a", { every: "month" });
   assert.equal(started.data.url, "https://checkout.stripe.com/c/1");
   const sent = JSON.parse(asked.find(a => a.startsWith("POST checkout/sessions"))!.slice(23));

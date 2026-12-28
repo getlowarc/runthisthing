@@ -26,8 +26,8 @@ test("the small pieces are only made in one place", () => {
   assert.deepEqual(made(/"tabs" role="group"|className: "tabs"/).sort(), ["src/client/Card.tsx", "src/client/page.ts"]);
   // "No posts yet." always looks the same
   for (const [f, text] of all) for (const line of text.split("\n")) if (/[">]No [^"<]* yet\./.test(line)) assert.match(line, /none/, f);
-  // a box only gets its own style where it isn't a normal one: search's icon, comments, the console, file names, the tip and pictures you pick
-  const boxes = readFileSync("src/client/ui.css", "utf8").split("\n").filter(l => /(input|textarea|select)\b[^{]*\{.*(border|height|background|font):/.test(l) && !/^(:where|\.(box-input|comment-box|post-form|console-ask|image-picks|preset-sides|account \.account-check))/.test(l));
+  // a box only gets its own style where it isn't a normal one: search's icon, comments, the console, file names and the tip
+  const boxes = readFileSync("src/client/ui.css", "utf8").split("\n").filter(l => /(input|textarea|select)\b[^{]*\{.*(border|height|background|font):/.test(l) && !/^(:where|\.(box-input|comment-box|post-form|console-ask|preset-sides|account \.account-check))/.test(l));
   assert.deepEqual(boxes, []);
 });
 

@@ -7,8 +7,8 @@ import { $, avatar, esc, getMe, icon, leave, personLink } from "./page.ts";
 import { saveFollow } from "./people/bond.ts";
 import { loadPosts, openNews } from "./news/News.tsx";
 import { askPost } from "./news/PostForm.tsx";
-import { pickPeople, pickPrograms } from "./pick.ts";
-import { ask, askReport, buttons, imagePicks, joinPicks, programOf, sure } from "./popup.ts";
+import { pickImages, pickPeople, pickPrograms, programOf } from "./pick.ts";
+import { ask, askReport, buttons, joinPicks, sure } from "./popup.ts";
 import { goTo, send } from "./send.ts";
 import { copyLink, tell } from "./tell.ts";
 import { again, untilLeave } from "./visit.ts";
@@ -32,6 +32,7 @@ export default async (swap: Swap) => {
   const mine = (me.programs ?? []).filter((p: any) => p.by === me.name && !p.private);
 
   document.title = t.name;
+  $("who").querySelector(".avatar")?.remove(); // an empty one, from pages.ts
   $("who").insertAdjacentHTML("afterbegin", avatar(t.name, t.img));
   if (t.banner) {
     $("top").classList.add("has-banner");
@@ -64,9 +65,10 @@ export default async (swap: Swap) => {
   if ($("undo")) $("undo").onclick = () => go($("undo"), `/requests/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("no")) $("no").onclick = () => go($("no"), `/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("edit")) $("edit").onclick = async () => {
-    if (await ask(`<h2>Edit Your Team</h2>${imagePicks([...t.programs, ...mine], t)}
-      <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(t.bio)}</textarea></label>${joinPicks(!!t.open)}${buttons("Save")}`, {
-      wide: true,
+    const images = pickImages([...t.programs, ...mine], t);
+    if (await ask(`<h2>Edit Your Team</h2>
+      <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(t.bio)}</textarea></label>${images.html}${joinPicks(!!t.open)}${buttons("Save")}`, {
+      wide: true, fill: images.fill,
       save: async get => (await api(at, { bio: get("bio"), open: !!get("open"), picture: programOf(get("img")), banner: programOf(get("banner")) }, "PATCH")).error,
     })) again();
   };

@@ -160,6 +160,7 @@
 
 @media (max-width: 640px) {
   .code-screen { height: max(420px, 100dvh - 178px); }
+  .code-screen, .diff { margin-inline: -8px; border-inline: 0; border-radius: 0; }
 }
 
 /* phones on their side, see ui.css */
