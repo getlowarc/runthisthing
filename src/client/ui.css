@@ -1134,8 +1134,8 @@ section:has(> .lessons) { margin-top: 24px; }
 
 .pay-picks { display: flex; gap: 8px; padding: 0; border: 0; }
 .pay-picks label { position: relative; flex: 1; min-width: 44px; padding: 16px 8px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
-.pay-picks label:hover { background: var(--hover); }
-.pay-picks label:has(:checked) { border-color: var(--select); box-shadow: 0 0 0 1px var(--select); }
+.pay-picks label:not(:has(:disabled)):hover { background: var(--hover); }
+.pay-picks label:has(:checked:enabled) { border-color: var(--select); box-shadow: 0 0 0 1px var(--select); }
 .pay-picks label:has(:focus-visible) { outline: 2px solid var(--select); outline-offset: 3px; }
 .pay-picks b { font-size: 24px; }
 .pay-picks input { position: absolute; opacity: 0; }

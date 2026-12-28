@@ -3,5 +3,4 @@
 /program/* /program 200
 /full/:id /full 200
 /team/:name /team 200
-/course/* /course 200
 /account/:screen /account 200

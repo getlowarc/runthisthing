@@ -1520,7 +1520,7 @@ test("lists say what kind of program each one is", async () => {
 test("search engines get a title, a description and a sitemap", async () => {
   const { call, db, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: `</title><script>$& "hi"`, files })).data;
-  const asset = async (path: string) => new Response(`<title>RunThisThing</title>${path}`, { headers: { etag: "x", "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } });
+  const asset = async (path: string) => new Response(path === "/lessons.json" ? '["a.b","a.c"]' : `<title>RunThisThing</title>${path}`, { headers: { etag: "x", "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" } });
   const server = express().use(pages(fakeD1(db), "https://x", asset)).listen(0);
   const get = async (path: string) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`); return { res, text: await res.text() }; };
 
@@ -1539,6 +1539,7 @@ test("search engines get a title, a description and a sitemap", async () => {
   const map = await get("/sitemap.xml");
   assert.match(map.res.headers.get("content-type")!, /xml/);
   assert.match(map.text, new RegExp(`<loc>https://x/program/${id}</loc><lastmod>\\d{4}-`));
+  assert.deepEqual(map.text.match(/(?<=x)\/course.*?(?=<)/g), ["/course/a", "/course/a/b", "/course/a/c"]);
   server.close();
   close();
 });
@@ -1633,7 +1634,7 @@ test("private programs don't show up anywhere", async () => {
   assert.ok(!JSON.stringify((await call("GET", "/people/mossy", "c")).data).includes(id));
 
   // search engines get the same thing as for one that was never there
-  const server = express().use(pages(fakeD1(db), "https://x", async path => new Response("<title>RunThisThing</title>" + path))).listen(0);
+  const server = express().use(pages(fakeD1(db), "https://x", async path => new Response(path === "/lessons.json" ? "[]" : "<title>RunThisThing</title>" + path))).listen(0);
   const page = async (at: string) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${at}`); return [res.status, await res.text()]; };
   for (const at of ["/program/", "/full/"]) assert.deepEqual(await page(at + id), await page(at + "ffffffffffff"));
   const map = String((await page("/sitemap.xml"))[1]);

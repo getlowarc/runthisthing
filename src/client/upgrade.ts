@@ -12,10 +12,10 @@ export default async (swap: Swap) => {
   const [me, { data: { open } }] = await Promise.all([getMe(), api("/upgrade")]);
   if (me.paid && !tip) await leave("/settings#plan");
   swap(me);
-  const form = document.querySelector<HTMLFormElement>("form.pay")!, b = form.querySelector(".can-load")!;
+  const form = document.querySelector<HTMLFormElement>("form.pay")!;
   if (location.search === "?thanks") tell("Thanks for the tip!", "good");
   else if (!open) tell(`Not ready yet. ${tip ? "Tips" : "Upgrades"} open soon.`, "info", { seconds: 0 });
-  b.toggleAttribute("disabled", !open);
+  for (const part of document.querySelectorAll<HTMLButtonElement>(".pay > :is(fieldset, .can-load)")) part.disabled = !open;
 
   const custom = form.querySelector<HTMLInputElement>("[name=custom]");
   if (custom) (form.onchange = () => { custom.disabled = !form.querySelector("[value=custom]:checked"); })();

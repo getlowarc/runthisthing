@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
 // /learn opens learn.html and / opens index.html, same as the live site. The ones with made-up data come from tests/
@@ -76,11 +76,36 @@ const keep: Plugin = {
   },
 };
 
+const site = "https://runthisthing.com", safe = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+/** What search engines and link previews read. Programs get theirs from the server, see pages.ts */
+const tags = (path: string, title: string, about: string) => `<link rel="canonical" href="${site}${path}">
+  ${[["og:site_name", "RunThisThing"], ["og:type", "website"], ["og:title", title], ["og:description", about], ["og:url", site + path], ["og:image", site + "/share.png"], ["og:image:alt", "RunThisThing"]].map(([name, text]) => `<meta property="${name}" content="${text}">`).join("\n  ")}
+  <meta name="twitter:card" content="summary_large_image">`;
+const seo: Plugin = {
+  name: "seo",
+  transformIndexHtml: (html, { path }) => html.replace(/<title>(.*?)<\/title>\s*<meta name="description" content="(.*?)">/, (all, title, about) => `${all}\n  ${tags(path.replace(/^\/(index)?|\.html$/g, (part: string) => part.startsWith("/") ? "/" : ""), title, about)}`),
+  // every course and lesson gets its own copy of course.html, so they have their own titles and made-up addresses are a 404
+  writeBundle({ dir }) {
+    const page = readFileSync(dir + "/course.html", "utf8");
+    const save = (path: string, title: string, about: string) => writeFileSync(`${dir}${path}.html`, page.replace(/<title>.*?<\/title>/, () => `<title>${safe(title)}</title>\n  <meta name="description" content="${safe(about)}">\n  ${tags(path, safe(title), safe(about))}`));
+    for (const id of coursesIn("courses")) {
+      const { name, units } = JSON.parse(readFileSync(`courses/${id}/course.json`, "utf8")), all: { id: string; name: string }[] = units.flatMap((u: any) => u.lessons), at = "/course/" + id;
+      mkdirSync(dir + at, { recursive: true });
+      save(at, name, `${all.length} lessons on RunThisThing: ${units.map((u: any) => u.name).join(", ")}.`);
+      for (const l of all) {
+        const file = `courses/${id}/${l.id}.md`, start = existsSync(file) ? readFileSync(file, "utf8").split(/\r?\n\s*\r?\n/).find(part => /^\w/.test(part)) : undefined;
+        save(`${at}/${l.id}`, `${l.name} - ${name}`, start?.replace(/!?\[(.*?)\]\(.*?\)/g, "$1").replace(/[*`]/g, "").replace(/\s+/g, " ") ?? `Part of ${name} on RunThisThing.`);
+      }
+    }
+  },
+};
+
 // Every lesson with a discussion, for the server. The made-up ones never go on the real site
+const coursesIn = (folder: string) => readdirSync(folder).filter(id => existsSync(`${folder}/${id}/course.json`));
 const lessons: Plugin = {
   name: "lessons",
   generateBundle() {
-    const found = ["courses", ...process.env.WORKERS_CI ? [] : ["tests/courses"]].flatMap(folder => readdirSync(folder).filter(id => existsSync(`${folder}/${id}/course.json`)).flatMap(id =>
+    const found = ["courses", ...process.env.WORKERS_CI ? [] : ["tests/courses"]].flatMap(folder => coursesIn(folder).flatMap(id =>
       JSON.parse(readFileSync(`${folder}/${id}/course.json`, "utf8")).units.flatMap((u: any) => u.lessons).filter((l: any) => !l.quiz && !l.test).map((l: any) => `${id}.${l.id}`)));
     this.emitFile({ type: "asset", fileName: "lessons.json", source: JSON.stringify(found) });
   },
@@ -89,7 +114,7 @@ const lessons: Plugin = {
 export default defineConfig(({ command }) => command === "build" ? {
   root: "pages",
   publicDir: "../public",
-  plugins: [react(), early, licenses, theme, lessons, keep],
+  plugins: [react(), early, licenses, theme, seo, lessons, keep],
   build: { outDir: "../dist", emptyOutDir: true, cssTarget: false, // otherwise it rewrites light-dark(), and the code colors go away
     modulePreload: { polyfill: false }, // browsers with light-dark() don't need it
     rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },

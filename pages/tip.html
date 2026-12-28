@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tip</title>
+  <title>Tip - RunThisThing</title>
+  <meta name="description" content="Leave a tip to help run RunThisThing.">
   <link rel="icon" href="/icon.svg">
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="../src/client/ui.css">
@@ -15,7 +16,7 @@
   <main data-page="tip" class="program pay-page" inert>
     <form class="pay">
       <h1>Leave a Tip</h1>
-      <fieldset class="pay-picks">
+      <fieldset class="pay-picks" disabled>
         <legend class="unseen">Amount</legend>
         <label><input type="radio" name="amount" value="5" checked><b>$5</b></label>
         <label><input type="radio" name="amount" value="10"><b>$10</b></label>
@@ -23,8 +24,8 @@
       </fieldset>
       <label class="pay-custom">$ <input type="number" name="custom" min="1" max="500" step="0.01" inputmode="decimal" aria-label="Amount in Dollars" required disabled></label>
       <button class="btn btn-main can-load" disabled><span>Tip</span></button>
-      <p class="quiet">One time, for running the site. RunThisThing is a business, not a charity, so this isn't tax deductible.</p>
       <a href="/upgrade">Upgrade Instead</a>
+      <p class="quiet">One time, for running the site. RunThisThing is a business, not a charity, so this isn't tax deductible.</p>
     </form>
   </main>
   </div>
