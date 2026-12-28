@@ -255,6 +255,10 @@ option::checkmark { order: 1; margin-left: auto; color: var(--select); }
   background: var(--press);
 }
 
+/* the types on New Program. Short sections share a row, and phones fit three cards across */
+.families { container-type: inline-size; display: flex; flex-wrap: wrap; gap: 24px 32px; }
+.families .cards { display: flex; flex-wrap: wrap; }
+.families .card { width: min(160px, (100cqw - 32px) / 3); }
 .card-empty { display: grid; place-items: center; color: var(--quiet); }
 .card-empty svg:has(> use) { width: 40%; height: 40%; stroke-width: 1.5; }
 

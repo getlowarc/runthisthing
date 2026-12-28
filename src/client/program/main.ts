@@ -101,20 +101,23 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
 const guides = import.meta.glob<string>("./guides/*.md", { query: "?raw", import: "default" });
 const numbers = (all: Record<string, number>) => Object.fromEntries(Object.entries(all).map(([name, NUM]) => [name, { shadow: { type: "number", fields: { NUM } } }]));
 const firstBlocks = JSON.stringify({ blocks: { languageVersion: 0, blocks: [{ type: "when_start", x: 40, y: 40, next: { block: { type: "draw_background", fields: { COLOR: "#ffffff" }, next: { block: { type: "draw_fill", fields: { COLOR: "#0078ff" }, next: { block: { type: "draw_ellipse", inputs: numbers({ X: 200, Y: 200, W: 150, H: 150 }) } } } } } } }] } }, null, 1);
-const kinds: Record<string, { name: string; kind?: string; files: Record<string, string> }> = {
-  blocks: { name: "Blocks", kind: "new blocks", files: { ".main": "main.blocks", "main.blocks": firstBlocks } },
-  webpage: { name: "Webpage", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
-  pjs: { name: "PJS", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
-  python: { name: "Python", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
-  lua: { name: "Lua", kind: "new lua", files: { ".main": "main.lua", "main.lua": "print(\"Hello!\")\n" } },
-  ruby: { name: "Ruby", kind: "new ruby", files: { ".main": "main.rb", "main.rb": "puts \"Hello!\"\n" } },
-  c: { name: "C", kind: "new c", files: { ".main": "main.c", "main.c": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" } },
-  shader: { name: "Shader", kind: "new shader", files: { ".main": "main.glsl", "main.glsl": "void main() {\n    vec2 spot = gl_FragCoord.xy / size;\n\n    color = vec4(spot, 0.5 + 0.5 * sin(time), 1.0);\n}\n" } },
-  sql: { name: "SQL", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
+const kinds: Record<string, { name: string; family: string; kind?: string; files: Record<string, string> }> = {
+  blocks: { name: "Blocks", family: "Visual", kind: "new blocks", files: { ".main": "main.blocks", "main.blocks": firstBlocks } },
+  webpage: { name: "Webpage", family: "Web", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
+  pjs: { name: "PJS", family: "Visual", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
+  python: { name: "Python", family: "Scripting", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
+  lua: { name: "Lua", family: "Scripting", kind: "new lua", files: { ".main": "main.lua", "main.lua": "print(\"Hello!\")\n" } },
+  ruby: { name: "Ruby", family: "Scripting", kind: "new ruby", files: { ".main": "main.rb", "main.rb": "puts \"Hello!\"\n" } },
+  c: { name: "C", family: "C Family", kind: "new c", files: { ".main": "main.c", "main.c": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" } },
+  shader: { name: "Shader", family: "Visual", kind: "new shader", files: { ".main": "main.glsl", "main.glsl": "void main() {\n    vec2 spot = gl_FragCoord.xy / size;\n\n    color = vec4(spot, 0.5 + 0.5 * sin(time), 1.0);\n}\n" } },
+  sql: { name: "SQL", family: "Data", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
 };
 screens.set("new", async box => () => {
-  box.className = "cards";
-  box.innerHTML = Object.entries(kinds).map(([type, { name }]) => card({ name, url: "/program/new/" + type, icon: typeIcon(type) })).join("");
+  box.className = "families under-tabs";
+  box.innerHTML = Object.entries(Object.groupBy(Object.entries(kinds), ([, { family }]) => family)).map(([family, all]) => `<section>
+    <div class="page-top"><h2>${family}</h2></div>
+    <div class="cards">${all!.map(([type, { name }]) => card({ name, url: "/program/new/" + type, icon: typeIcon(type) })).join("")}</div>
+  </section>`).join("");
 });
 
 const startNew = async (kind: string, starter?: typeof kinds[string]) => ({
