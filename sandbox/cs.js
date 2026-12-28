@@ -1,6 +1,6 @@
 // Runs .cs programs. cs.zip has .NET, its C# compiler, and Runner.dll, which puts them together. It comes from the cs folder, and cs.txt is the license. The page comes from csPage in spy.js
 // The same file is the page's half and the worker's half. A program runs in the worker, so one that never ends doesn't freeze anything
-const runCs = (main, list) => {
+const runCs = async (main, list) => {
   const page = location.href.split(/[?#]/)[0], base = page.slice(0, page.length - main.split("/").map(encodeURIComponent).join("/").length);
   const address = file => location.protocol === "blob:" ? file : base + file.split("/").map(encodeURIComponent).join("/");
   const note = $loading("C#"), worker = new Worker(origin + "/cs.js?start"), types = ["", "log", "warn"], held = ["", "", ""];
@@ -42,12 +42,19 @@ const runCs = (main, list) => {
   };
   worker.onmessage = ({ data: [name, ...more] }) => heard[name](...more);
   addEventListener("message", e => { if (e.source === parent && e.data?.type === "answer") worker.postMessage(String(e.data.text)); });
+  if (window.$had) worker.postMessage("warm");
+  list = await list;
   worker.postMessage([main, ...list.filter(([path]) => path !== main && !path.endsWith("/")).flat()].toSpliced(1, 0, list.find(([path]) => path === main)[1]));
 };
 
 if (!self.document) {
   importScripts("/c.js?start"); // for unzip
-  const tell = (...all) => postMessage(all);
+  let warming = false;
+  const tell = (...all) => warming || postMessage(all);
+  // the compiler is slow the first time, so it gets a small program nobody sees. It's next to the program's folder, not in it
+  const warm = ["../warm.cs", `var all = new List<int> { 3, 1, 2 };
+foreach (var n in all.Where(n => n > 1).OrderBy(n => n).Select(n => new Thing($"{n}", n))) Console.WriteLine($"{n.Name} {n}");
+class Thing(string name, double size) { public string Name { get; } = name; public override string ToString() => size.ToString("0.0"); }`];
   const start = (async () => {
     const r = await fetch("/cs.zip?start");
     if (!r.ok) throw Error("cs.zip " + r.status);
@@ -107,10 +114,16 @@ if (!self.document) {
       },
     }).create();
     const { RunThisThing: { Runner } } = await getAssemblyExports("Runner");
+    const libraries = names.filter(name => !/^(Runner|Microsoft\.CodeAnalysis.*)\.dll$/.test(name)).map(name => name.slice(0, -4)).concat("Runner");
     return all => {
+      if (all === "warm") {
+        warming = true;
+        try { Runner.Start(libraries, warm); } finally { warming = false; }
+        return;
+      }
       onmessage = ({ data }) => typed.shift()?.(data);
       started = true;
-      try { Runner.Start(names.filter(name => !/^(Runner|Microsoft\.CodeAnalysis.*)\.dll$/.test(name)).map(name => name.slice(0, -4)).concat("Runner"), all); }
+      try { Runner.Start(libraries, all); }
       catch (e) { ended(e); }
     };
   })();

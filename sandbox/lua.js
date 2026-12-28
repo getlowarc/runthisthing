@@ -190,7 +190,8 @@ const runLua = async (main, list) => {
   let lua;
   try {
     const factory = new wasmoon.LuaFactory(from + "glue.wasm");
-    for (const [path, text] of list) await factory.mountFile(`${root}/${path}`, text);
+    await factory.getLuaModule();
+    for (const [path, text] of await list) await factory.mountFile(`${root}/${path}`, text);
     lua = await factory.createEngine({ injectObjects: false });
   } catch (e) {
     note.textContent = "Couldn't load Lua. Check your internet, then try again.";

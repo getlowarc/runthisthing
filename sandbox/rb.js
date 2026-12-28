@@ -188,7 +188,7 @@ const runRb = async (main, list) => {
     ruby = (await window["ruby-wasm-wasi"].DefaultRubyVM(wasm)).vm;
     ruby.eval(rbBefore);
     const save = ruby.eval(`->(path, text) { path = Rtt::HOME + path.to_s; FileUtils.mkdir_p(File.dirname(path)); File.write(path, text.to_s) }`);
-    for (const [path, text] of list) save.call("call", ruby.wrap(path), ruby.wrap(text));
+    for (const [path, text] of await list) save.call("call", ruby.wrap(path), ruby.wrap(text));
   } catch (e) {
     note.textContent = "Couldn't load Ruby. Check your internet, then try again.";
     return void (window["ruby-wasm-wasi"] && console.error(e));

@@ -40,7 +40,7 @@ function Example({ id, name, start, first, signedIn }: Props) {
 
   const load = () => runner.current?.load({ name, files, thumb: still.current });
   useEffect(() => {
-    const r = runner.current = createRunner(box.current!, { pane: true, onBlock: (id, path) => setWrong(id ? { id, path } : undefined), onStop: url => { still.current = url; } });
+    const r = runner.current = createRunner(box.current!, { pane: true, hover: true, onBlock: (id, path) => setWrong(id ? { id, path } : undefined), onStop: url => { still.current = url; } });
     load();
     return () => { r.destroy(); runner.current = null; };
   }, []);

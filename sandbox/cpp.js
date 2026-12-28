@@ -3,18 +3,18 @@
 const clangFrom = "https://cdn.jsdelivr.net/npm/browsercc@0.1.1/dist/";
 
 // goes in the main file, before its own code. The library was built without exceptions, so it calls __libcpp_verbose_abort where it would throw one
-const cppHelp = folder => `#include <stdio.h>
+const cppHelp = (folder, sleeps) => `#include <stdio.h>
 #include <unistd.h>
-#include <chrono>
 extern "C" {
 __attribute__((constructor(101))) static void __place() { chdir(${JSON.stringify(folder)}); }
 __attribute__((export_name("__flush"))) void __flush() { fflush(stdout); }
 }
+${sleeps ? `#include <chrono>
 namespace std::this_thread {
 template <class R, class P> void sleep_for(const chrono::duration<R, P> &time) { if (time.count() > 0) usleep(chrono::duration_cast<chrono::microseconds>(time).count()); }
 template <class C, class D> void sleep_until(const chrono::time_point<C, D> &time) { sleep_for(time - C::now()); }
 }
-`;
+` : ""}`;
 const stopHelp = `#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -132,17 +132,36 @@ extern "C" __attribute__((export_name("__lost"))) const char *__lost(int thrown)
 }
 `;
 
-const ready = (async () => {
+// what it built before, so only code that changed gets built again. The oldest ones go first
+const kept = async (what, make) => {
+  let box, key;
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([clangFrom, stopHelp, what])));
+    key = "/" + [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+    box = await caches.open("built");
+    const found = await box.match(key);
+    if (found) return { code: 0, told: decodeURIComponent(found.headers.get("told")), out: new Uint8Array(await found.arrayBuffer()) };
+  } catch { box = undefined; } // some browsers and settings don't allow it
+  const done = await make();
+  if (box && !done.code) try {
+    await box.put(key, new Response(done.out, { headers: { told: encodeURIComponent(done.told) } }));
+    for (const old of (await box.keys()).slice(0, -30)) await box.delete(old);
+  } catch {}
+  return done;
+};
+
+let loading;
+const ready = () => loading ??= (async () => {
   const get = async file => { const r = await fetch(clangFrom + file); if (!r.ok) throw Error(file + " " + r.status); return r; };
   const bytes = async file => new Uint8Array(await (await get(file)).arrayBuffer());
   const [{ Clang, LLD, tarContents }, clang, lld, tar, pch] = await Promise.all([
     import(clangFrom + "index.js"), WebAssembly.compileStreaming(get("clang.wasm")), WebAssembly.compileStreaming(get("lld.wasm")), bytes("sysroot.tar"), bytes("stdc++.h.pch"),
   ]);
-  const all = [...tarContents(tar)].filter(file => !file.name.endsWith("/")), isLib = ({ name }) => /\.[ao]$/.test(name);
+  const all = [...tarContents(tar), { name: "stdc++.h.pch", content: pch }].filter(file => !file.name.endsWith("/")), isLib = ({ name }) => /\.[ao]$/.test(name);
   const parts = { clang: [Clang, clang, all.filter(file => !isLib(file))], lld: [LLD, lld, all.filter(isLib)] };
 
   // neither one can run twice, so they start over every time
-  const run = async (which, args, files) => {
+  return async (which, args, files) => {
     const [make, wasm, own] = parts[which];
     let told = "";
     const tell = text => { told += text + "\n"; };
@@ -154,19 +173,27 @@ const ready = (async () => {
     return { code, told, out: code ? undefined : tool.FS.readFile("/out") };
   };
 
-  /** files has everything the sources can include */
-  return async ({ files, sources, main, folder }) => {
+})();
+const run = async (...all) => (await ready())(...all);
+
+/** files has everything the sources can include */
+const build = async ({ files, sources, main, folder }) => {
     // the header that's ready to go has no exceptions, and building without it takes a lot longer
-    const throws = [...files].some(([path, data]) => path.startsWith("/program/") && /\b(try|throw|catch)\b/.test(new TextDecoder().decode(data)));
+    const texts = [...files].map(([path, data]) => [path, new TextDecoder().decode(data)]), uses = what => texts.some(([path, text]) => path.startsWith("/program/") && what.test(text));
+    const throws = uses(/\b(try|throw|catch)\b/), sleeps = uses(/\bthis_thread\b/);
+    // one source doesn't care about the others, unless something includes them
+    const mixed = uses(/#\s*include\s*["<][^">]*\.(c|cpp|cc)[">]/i);
     const objects = [];
     let told = "", code = 0;
     for (const path of ["/stop.cpp", ...sources]) {
-      const c = /\.c$/i.test(path), more = path === main ? [["/help.h", cppHelp(folder)]] : path === "/stop.cpp" ? [[path, stopHelp]] : [], quick = !c && !throws;
-      const done = await run("clang", ["-cc1", ...quick ? ["-include-pch", "/stdc++.h.pch"] : [], ...path === main ? ["-include", "/help.h"] : [], ...throws && !c ? ["-fcxx-exceptions", "-fexceptions", "-exception-model=wasm", "-target-feature", "+exception-handling", "-mllvm", "-wasm-enable-eh"] : [],
+      const c = /\.c$/i.test(path), own = path === "/stop.cpp", more = path === main ? [["/help.h", cppHelp(folder, sleeps)]] : own ? [[path, stopHelp]] : [], quick = !c && !throws;
+      const args = ["-cc1", ...quick ? ["-include-pch", "/stdc++.h.pch"] : [], ...path === main ? ["-include", "/help.h"] : [], ...throws && !c ? ["-fcxx-exceptions", "-fexceptions", "-exception-model=wasm", "-target-feature", "+exception-handling", "-mllvm", "-wasm-enable-eh"] : [],
         "-triple", "wasm32-unknown-wasi", "-emit-obj", "-disable-free", "-clear-ast-before-backend", "-mrelocation-model", "static", "-mframe-pointer=none", "-ffp-contract=on", "-mconstructor-aliases", "-target-cpu", "generic", "-fvisibility=hidden",
-        "-resource-dir", "lib/clang/20", ...["/include/wasm32-wasi/c++/v1", "/include/c++/v1", "lib/clang/20/include", "/include/wasm32-wasi", "/include"].slice(c ? 2 : 0).flatMap(place => ["-internal-isystem", place]), "-I" + folder,
+        "-resource-dir", "lib/clang/20", ...["/include/wasm32-wasi/c++/v1", "/include/c++/v1", "lib/clang/20/include", "/include/wasm32-wasi", "/include"].slice(c ? 2 : 0).flatMap(place => ["-internal-isystem", place]), ...own ? [] : ["-I" + folder],
         "-O2", ...c ? ["-std=c17"] : ["-std=c++20", "-fdeprecated-macro"], "-ferror-limit", "19", "-fgnuc-version=4.2.1", "-fno-implicit-modules", "-fskip-odr-check-in-gmf", "-vectorize-loops", "-vectorize-slp", "-fno-caret-diagnostics",
-        "-o", "/out", "-x", c ? "c" : "c++", path], [...quick ? [["/stdc++.h.pch", pch]] : [], ...files, ...more]);
+        "-o", "/out", "-x", c ? "c" : "c++", path];
+      const needs = own ? [] : path.startsWith("/lib/") ? texts.filter(([other]) => !other.startsWith("/program/")) : texts.filter(([other]) => mixed || other === path || !sources.includes(other));
+      const done = await kept([args, needs, sleeps], () => run("clang", args, [...own ? [] : files, ...more]));
       told += done.told;
       code ||= done.code;
       objects.push([`/${objects.length}.o`, done.out]);
@@ -182,11 +209,14 @@ const ready = (async () => {
     told = told.replace(/^(\/.+?):(\d+):\d+: (?:(warning: )|(?:fatal )?error: )(.+?)(?: \[-W.+\])?$/gm, (_, path, line, warning = "", text) => `${path}(${line}): ${warning}${text}`)
       .replace(/^.*wasm-ld: error: .*?undefined symbol: /gm, "Unresolved: ").replace(/^.*wasm-ld: error: duplicate symbol: /gm, "duplicate symbol: ");
     return { code, told, out };
-  };
-})();
+};
 
-ready.then(() => postMessage({}), e => postMessage({ lost: String(e) }));
 onmessage = async ({ data }) => {
-  try { postMessage(await (await ready)(data)); }
-  catch (e) { console.error(e); postMessage({ code: 1, told: "" }); }
+  const all = [...data.files].map(([path, bytes]) => [path, new TextDecoder().decode(bytes)]);
+  try { postMessage(await kept([data.sources, data.main, all], () => build(data))); }
+  catch (e) {
+    console.error(e);
+    postMessage(await ready().then(() => ({ code: 1, told: "" }), e => ({ lost: String(e) })));
+  }
+  ready().catch(() => {}); // c.js stops this if it doesn't need more
 };

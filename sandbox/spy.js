@@ -180,5 +180,37 @@ const glslPage = (main, files) => `<!doctype html><meta charset="utf-8"><title><
 const isBlocks = path => /\.blocks$/i.test(path);
 const blocksPage = (main, files) => pjsPage(main, files).replace("<script>runPjs(", `<script src="https://cdn.jsdelivr.net/npm/blockly@13.5.1/blockly.min.js"></script><script src="${origin}/blocks.js?start"></script><script>runBlocks(`);
 
+// A page can load before anyone presses Run. It gets its language ready, and the program only starts once the files come.
+// They're usually the same ones it already has
+const $early = (main, files, isSite, types) => {
+  window.$had = files;
+  window.$files = new Promise(done => addEventListener("message", async function go(e) {
+    if (e.source !== parent || !isSite(e.origin) || e.data?.type !== "go") return;
+    removeEventListener("message", go);
+    const had = new Map(files), base = location.pathname.slice(0, location.pathname.length - main.split("/").map(encodeURIComponent).join("/").length);
+    const at = path => base + path.split("/").map(encodeURIComponent).join("/");
+    try {
+      const cache = await caches.open("files");
+      await Promise.all(e.data.files.map(([path, text]) => {
+        const same = had.get(path) === text;
+        had.delete(path);
+        return !same && path !== main && cache.put(at(path), new Response(text, { headers: { "content-type": (types[path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }));
+      }));
+      await Promise.all([...had.keys()].map(path => path !== main && cache.delete(at(path))));
+    } catch (e) { console.error(e); }
+    parent.postMessage({ type: "went" }, "*");
+    done(e.data.files);
+  }));
+  parent.postMessage({ type: "held" }, "*");
+};
+const isSite = origin => origin === "https://runthisthing.com" || location.hostname.endsWith(".localhost") && /^http:\/\/localhost:\d+$/.test(origin);
+const fileTypes = { html: "text/html", css: "text/css", js: "text/javascript", ts: "text/javascript", mjs: "text/javascript", json: "application/json", svg: "image/svg+xml" };
+const earlyPage = (page, main, files) => {
+  const json = x => JSON.stringify(x).replaceAll("<", "\\u003c");
+  return page.replace("<title></title>", found => `${found}<script>(${$early})(${json(main)}, ${json(files)}, ${isSite}, ${json(fileTypes)})</script>`)
+    // these three don't have anything to wait for, so they start all at once
+    .replace(/(run\w+)\(\.\.\.[^<]*(?=<\/script>$)/, (_, name) => /Pjs|Blocks|Glsl/.test(name) ? `$files.then(files => ${name}(${json(main)}, files))` : `${name}(${json(main)}, $files)`);
+};
+
 /** The page around a main file that isn't one */
 const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : isC(main) || isCpp(main) ? cPage(main, files) : isCs(main) ? csPage(main, files) : isGlsl(main) ? glslPage(main, files) : isBlocks(main) ? blocksPage(main, files) : undefined;

@@ -3,7 +3,7 @@ const most = 1000; // rows in one table, or a big one takes forever to show
 
 const sqlWorker = async ({ data: [main, list] }) => {
   let sqlite;
-  try { sqlite = await (await import("https://cdn.jsdelivr.net/npm/@sqlite.org/sqlite-wasm@3.55.0-build1/dist/index.mjs")).default(); }
+  try { sqlite = await loaded; }
   catch { return postMessage({ type: "offline" }); }
   const { capi, wasm } = sqlite, db = new sqlite.oo1.DB(), files = new Map(list), reading = [];
   const fail = (text, file, line) => { throw { text, file, line }; };
@@ -75,7 +75,7 @@ const sqlWorker = async ({ data: [main, list] }) => {
   postMessage({ type: "done" });
 };
 
-const runSql = (main, list) => {
+const runSql = async (main, list) => {
   const page = location.href.split(/[?#]/)[0], base = page.slice(0, page.length - main.split("/").map(encodeURIComponent).join("/").length);
   const add = (name, text = "", to = document.body) => {
     const e = document.createElement(name);
@@ -97,7 +97,12 @@ const runSql = (main, list) => {
     }
     if (more || !rows.length) add("p", more ? `First ${most.toLocaleString()} rows` : "No rows");
   };
-  worker.postMessage([main, list]);
+  worker.postMessage([main, await list]);
 };
 
-if (!self.document) onmessage = sqlWorker;
+let loaded;
+if (!self.document) {
+  loaded = import("https://cdn.jsdelivr.net/npm/@sqlite.org/sqlite-wasm@3.55.0-build1/dist/index.mjs").then(sqlite => sqlite.default());
+  loaded.catch(() => {}); // it says so once there's something to run
+  onmessage = sqlWorker;
+}

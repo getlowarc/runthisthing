@@ -265,37 +265,49 @@ const runC = async (main, list) => {
   };
   const finish = fd => { if (held[fd]) say(types[fd], held[fd]); held[fd] = ""; };
 
-  const program = list.filter(([path]) => !path.endsWith("/")), sources = program.map(([path]) => path).filter(path => (cpp ? /\.(c|cpp|cc)$/i : /\.c$/i).test(path));
-  const draws = program.some(([, text]) => /^[ \t]*#[ \t]*include[ \t]*[<"]ray(lib|math)\.h/m.test(text));
-  let files = new Map(), cc;
-  const clang = cpp && new Worker(origin + "/cpp.js?start"), heard = () => new Promise((done, stop) => {
-    clang.onmessage = ({ data }) => data.lost ? stop(Error(data.lost)) : done(data);
-    clang.onerror = () => stop(Error("cpp.js"));
-  });
+  const inCode = (list, what) => list.some(([path, text]) => /\.(c|cpp|cc|h|hpp)$/i.test(path) && what.test(text)), usesRaylib = /^[ \t]*#[ \t]*include[ \t]*[<"]ray(lib|math)\.h/m;
+  let raylib, files = new Map(), cc;
+  const getRaylib = () => raylib ??= new Promise((done, stop) => document.head.append(Object.assign(document.createElement("script"), { src: origin + "/raylib.js?start", onload: done, onerror: () => stop(Error("raylib.js")) })));
+  const encode = text => new TextEncoder().encode(text), clang = cpp && new Worker(origin + "/cpp.js?start");
+  let turn = Promise.resolve();
+  /** Has the worker build it, one at a time */
+  const make = async list => {
+    const program = list.filter(([path]) => !path.endsWith("/")), draws = inCode(program, usesRaylib);
+    if (draws) await getRaylib();
+    const files = new Map(program.map(([path, text]) => [home + path, encode(text)]));
+    if (draws) for (const path in raylibFiles) files.set(path.replace("/usr", ""), encode(raylibFiles[path]));
+    const sources = program.map(([path]) => home + path).filter(path => /\.(c|cpp|cc)$/i.test(path));
+    return turn = turn.catch(() => {}).then(() => new Promise((done, stop) => {
+      clang.onmessage = ({ data }) => data.lost ? stop(Error(data.lost)) : done(data);
+      clang.onerror = () => stop(Error("cpp.js"));
+      clang.postMessage({ files, sources: [...draws ? ["/lib/raylib.c"] : [], ...sources], main: home + main, folder });
+    }));
+  };
+  let program, sources, draws, built;
   try {
-    const [zip] = await Promise.all([
-      cpp ? heard() : fetch(origin + "/xcc.zip?start").then(r => { if (!r.ok) throw Error("xcc.zip " + r.status); return r.arrayBuffer(); }),
-      draws && new Promise((done, stop) => document.head.append(Object.assign(document.createElement("script"), { src: origin + "/raylib.js?start", onload: done, onerror: () => stop(Error("raylib.js")) }))),
-    ]);
-    if (!cpp) {
+    const xcc = !cpp && fetch(origin + "/xcc.zip?start").then(r => { if (!r.ok) throw Error("xcc.zip " + r.status); return r.arrayBuffer(); }).then(async zip => {
       files = await unzip(zip);
       cc = await WebAssembly.compile(files.get("/usr/bin/cc"));
-    }
+    });
+    if (window.$had) (cpp ? make($had) : Promise.all([xcc, inCode($had, usesRaylib) && getRaylib()])).catch(() => {}); // it says so once there's something to run
+    program = (await list).filter(([path]) => !path.endsWith("/"));
+    sources = program.map(([path]) => path).filter(path => /\.c$/i.test(path));
+    draws = inCode(program, usesRaylib);
+    if (cpp) built = await make(program);
+    else await Promise.all([xcc, draws && getRaylib()]);
   } catch (e) {
+    clang && clang.terminate();
     note.textContent = `Couldn't load ${cpp ? "C++" : "C"}. Check your internet, then try again.`;
     return void console.error(e);
   }
 
-  const save = (path, text) => files.set(path, new TextEncoder().encode(text));
+  const save = (path, text) => files.set(path, encode(text));
   for (const [path, text] of program) save(home + path, text);
   let told = "", code;
   if (cpp) {
-    if (draws) for (const path in raylibFiles) save(path.replace("/usr", ""), raylibFiles[path]);
-    clang.postMessage({ files, sources: [...draws ? ["/lib/raylib.c"] : [], ...sources.map(path => home + path)], main: home + main, folder });
-    const done = await heard();
     clang.terminate(); // it takes a lot of memory
-    ({ code, told } = done);
-    if (done.out) files.set("/program.wasm", done.out);
+    ({ code, told } = built);
+    if (built.out) files.set("/program.wasm", built.out);
   } else {
     for (const [path, more] of [["/usr/include/unistd.h", cPause], ["/usr/include/math.h", cMath]]) save(path, new TextDecoder().decode(files.get(path)) + more);
     if (draws) for (const path in raylibFiles) save(path, raylibFiles[path]);

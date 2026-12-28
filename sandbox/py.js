@@ -132,7 +132,7 @@ def start(home, main, page):
 start`;
 
 const runPy = async (main, list) => {
-  const from = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", home = "/program";
+  const from = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", turtleFrom = "https://cdn.jsdelivr.net/gh/python/cpython@v3.14.2/Lib/turtle.py", home = "/program";
   const page = location.href.split(/[?#]/)[0], base = page.slice(0, page.length - main.split("/").map(encodeURIComponent).join("/").length);
   const address = file => location.protocol === "blob:" ? file : base + file.split("/").map(encodeURIComponent).join("/");
   const note = $loading("Python");
@@ -154,6 +154,11 @@ const runPy = async (main, list) => {
   let py, turtle;
   try {
     py = await loadPyodide({ indexURL: from, stdout: say("log"), stderr: say("warn") });
+    if (window.$had) {
+      for (const [path, text] of $had) if (/\.py$/i.test(path)) await py.loadPackagesFromImports(text, { messageCallback() {}, errorCallback() {} }).catch(() => {});
+      if ($had.some(([path, text]) => /\.py$/i.test(path) && /\bturtle\b/.test(text))) fetch(turtleFrom).catch(() => {});
+    }
+    list = await list;
     for (const [path, text] of list) {
       py.FS.mkdirTree(`${home}/${path}`.replace(/\/[^/]*$/, ""));
       py.FS.writeFile(`${home}/${path}`, text);
@@ -165,7 +170,7 @@ const runPy = async (main, list) => {
     }
     // the one that comes with Python, unless the program has its own
     if (imports.has("turtle") && !list.some(([path]) => /(^|\/)turtle\.py$/.test(path))) [turtle] = await Promise.all([
-      fetch("https://cdn.jsdelivr.net/gh/python/cpython@v3.14.2/Lib/turtle.py").then(r => { if (!r.ok) throw Error("turtle.py " + r.status); return r.text(); }),
+      fetch(turtleFrom).then(r => { if (!r.ok) throw Error("turtle.py " + r.status); return r.text(); }),
       new Promise((onload, onerror) => document.head.append(Object.assign(document.createElement("script"), { src: origin + "/turtle.js?start", onload, onerror }))),
     ]);
   } catch (e) {

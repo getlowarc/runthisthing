@@ -5,8 +5,6 @@
 <script src="/spy.js?start"></script> <!-- ?start so sw.js leaves it alone -->
 <script>
   const local = location.hostname.endsWith(".localhost");
-  const isSite = origin => origin === "https://runthisthing.com" || local && /^http:\/\/localhost:\d+$/.test(origin);
-  const types = { html: "text/html", css: "text/css", js: "text/javascript", ts: "text/javascript", mjs: "text/javascript", json: "application/json", svg: "image/svg+xml" };
   const base = location.pathname.replace(/\/?$/, "/");
 
   const error = (text, file, line) => parent.postMessage({ type: "error", text, file, line }, "*");
@@ -46,7 +44,7 @@
 
     addEventListener("message", async e => {
       if (e.source !== parent || !isSite(e.origin)) return; // or any site could run code as this person
-      const main = e.data.main ?? "index.html", page = pageFor(main, e.data.files);
+      const main = e.data.main ?? "index.html", made = pageFor(main, e.data.files), page = made && e.data.early ? earlyPage(made, main, e.data.files) : made;
       const texts = e.data.files.filter(([path]) => /\.(html|m?js|ts)$/i.test(path)).map(([, text]) => text);
       // without them it still runs, it just can't stop a loop
       const check = !page && freezes && texts.some(text => hasLoop.test(text)) && await Promise.all([load("/pjs-lib.js?start"), load("/pjs.js?start")]).then(() => true, () => false);
@@ -61,7 +59,7 @@
       // ponytail: the same program open in two tabs shares these, so the last one to start wins
       const cache = await caches.open("files");
       const at = path => base + path.split("/").map(encodeURIComponent).join("/");
-      const aliases = new Set(), files = new Map(e.data.files.map(([path, text]) => [at(path), text])), made = page && at(main);
+      const aliases = new Set(), files = new Map(e.data.files.map(([path, text]) => [at(path), text])), own = page && at(main);
       if (!page) await Promise.all(e.data.files.filter(([path]) => /\.ts$/i.test(path)).map(async ([path, text]) => {
         const js = await toJs(text, location.origin + at(path)), name = at(path.slice(0, -3));
         if (js === undefined) return files.delete(at(path));
@@ -80,7 +78,7 @@
       const old = (await cache.keys()).filter(r => !files.has(new URL(r.url).pathname) && new URL(r.url).pathname.startsWith(base));
       await Promise.all([
         ...old.map(r => cache.delete(r)),
-        ...[...files].map(([path, text]) => cache.put(path, new Response(path === made ? page : text, { headers: { "content-type": (types[path === made ? "html" : aliases.has(path) ? "js" : path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
+        ...[...files].map(([path, text]) => cache.put(path, new Response(path === own ? page : text, { headers: { "content-type": (fileTypes[path === own ? "html" : aliases.has(path) ? "js" : path.split(".").pop().toLowerCase()] ?? "text/plain") + "; charset=utf-8" } }))),
       ]);
       location.replace(base + (main === "index.html" ? "" : main.split("/").map(encodeURIComponent).join("/")));
     }, { once: true });

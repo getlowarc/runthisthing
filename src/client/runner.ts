@@ -22,7 +22,7 @@ const signs: Record<string, string> = { error: icons.circleX, warn: icons.warnin
 
 declare global { interface Window { playing?: Record<string, () => Program> } }
 
-type Options = { pane?: boolean; onStop?: (picture: string) => void; onBlock?: (id?: string, path?: string) => void }; // onBlock gets the block that went wrong
+type Options = { pane?: boolean; hover?: boolean; onStop?: (picture: string) => void; onBlock?: (id?: string, path?: string) => void }; // hover is for pages with a lot of these, so they only get ready once you point at one. onBlock gets the block that went wrong
 
 // on your own computer, npm run dev runs them too
 const domain = location.hostname === "localhost" ? "localhost:5173" : "runthisthing.dev";
@@ -42,7 +42,7 @@ function requestButton(url: string) {
   return b;
 }
 
-export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock }: Options = {}) {
+export function createRunner(root: HTMLElement, { pane = false, hover = false, onStop, onBlock }: Options = {}) {
   if (!frames.isConnected) document.head.append(frames);
   root.className = "runner" + (pane ? " is-pane" : "");
   root.ariaLabel = "Program window";
@@ -77,6 +77,10 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
   let frame: HTMLIFrameElement | undefined;
   let next: HTMLIFrameElement | undefined; // starting up, swapped in once it's ready
   let waiting: HTMLIFrameElement | undefined; // hasn't said it's ready yet
+  let early: { frame: HTMLIFrameElement; main: string; is?: "ready" | "plain" | "asked" | "held"; size?: [unknown, unknown] } | undefined; // getting its language ready before you press Run
+  let earlySize: [unknown, unknown] | undefined, soonEarly: ReturnType<typeof setTimeout> | undefined;
+  const saving = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData; // someone's low on data
+  let eager = !hover && !saving, tired = false;
   let wantsFocus = false;
   let ranBefore = false, stuck: ReturnType<typeof setTimeout> | undefined, soon: typeof stuck;
   let errors = 0;
@@ -174,6 +178,45 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     said = tell(online ? `It looks like ${domain} is blocked on this device or network. Programs need it to run. Ask whoever manages it to allow ${domain} and *.${domain}.` : "Can't connect. Check your internet.");
   };
 
+  const open = () => {
+    const f = document.createElement("iframe");
+    f.className = "is-next";
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-pointer-lock"); // the same as itself, not us. Saving things needs it
+    f.title = program.name;
+    f.src = address();
+    screen.append(f);
+    return f;
+  };
+  const address = () => addressOf(program.name, program.by, domain) + "?start";
+  const isReady = () => early && early.frame.src === new URL(address()).href && early.main === mainOf(program.files);
+  const drop = () => { early?.frame.remove(); early = undefined; };
+  const getReady = () => {
+    clearTimeout(soonEarly);
+    soonEarly = undefined;
+    if (!isReady()) drop();
+    const main = mainOf(program.files);
+    if (!main || early || tired) return;
+    const made = early = { frame: open(), main };
+    // an endless loop from before is still going, and it can't end while this is open
+    setTimeout(() => { if (early === made && !early.is) { drop(); tired = true; } }, 5000);
+  };
+  // not right away, so the page you're on loads first. Two languages at once is a lot of memory, so not while something runs
+  const getReadySoon = () => { if (eager && !frame && !next) soonEarly ??= setTimeout(getReady, 300); };
+
+  const filesOf = () => [...program.files].filter(([path]) => !isFolder(path) && path !== mainKey);
+  /** Answers a window that said it's ready */
+  const give = (to: HTMLIFrameElement, plain = false, early = false) => {
+    const base = addressOf(program.name, program.by, domain), { html, names: inside } = plain ? build(program.files) : {};
+    names = inside ?? new Map([[base, "index.html"], ...[...program.files.keys()].map(path => [base + path.split("/").map(encodeURIComponent).join("/"), path] as const)]);
+    to.contentWindow!.postMessage({ html, main: mainOf(program.files), owner: program.owner, files: filesOf(), early }, new URL(base).origin);
+  };
+  /** Starts one that already has its language */
+  const go = (to: HTMLIFrameElement) => {
+    const base = addressOf(program.name, program.by, domain);
+    names = new Map([...program.files.keys()].map(path => [base + path.split("/").map(encodeURIComponent).join("/"), path] as const));
+    to.contentWindow!.postMessage({ type: "go", files: filesOf() }, new URL(base).origin);
+  };
+
   const run = (focus = true, waited = false) => {
     clearTimeout(soon);
     clear();
@@ -181,19 +224,22 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     if (said) said = tell("");
     if (!mainOf(program.files)) {
       stop();
-      said = tell("There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby, C, C++, GLSL or blocks file's menu." : ""));
+      said = tell("There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby, C, C++, C#, GLSL or blocks file's menu." : ""));
       return;
     }
     if (program.console && !frame && !next) openConsole(true);
     next?.remove();
-    next = document.createElement("iframe");
-    next.className = "is-next";
-    next.setAttribute("sandbox", "allow-scripts allow-same-origin allow-pointer-lock"); // the same as itself, not us. Saving things needs it
-    next.title = program.name;
-    next.src = addressOf(program.name, program.by, domain) + "?start";
-    const now = waiting = next;
+    if (!isReady()) drop();
+    const had = early, now = waiting = next = had?.frame ?? open();
+    early = undefined;
+    earlySize = had?.size;
+    eager = !saving;
+    tired = false;
+    clearTimeout(soonEarly);
+    soonEarly = undefined;
     fetch(now.src, { method: "HEAD", mode: "no-cors", credentials: "omit" }).catch(() => setTimeout(noAnswer, 1000, now));
-    now.onload = () => setTimeout(noAnswer, 5000, now); // something loaded, but it wasn't ours. Ours takes 3 seconds at most
+    if (had) setTimeout(noAnswer, 5000, now);
+    else now.onload = () => setTimeout(noAnswer, 5000, now); // something loaded, but it wasn't ours. Ours takes 3 seconds at most
     wantsFocus = focus;
     // browsers put everything from one address in the same process, so after an endless loop nothing else from it can
     // start. Chrome ends that process 10 seconds after its last frame is gone
@@ -204,9 +250,11 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
       play.disabled = true;
       play.classList.add("is-loading");
       stopButton.disabled = false;
+      drop();
       stuck = setTimeout(() => { stop(); run(focus, true); }, 10500);
     }, ranBefore ? 4000 : 8000); // the first one has more to download
-    screen.append(next);
+    if (had?.is === "held") go(now);
+    else if (had?.is && had.is !== "asked") give(now, had.is === "plain");
     stopButton.disabled = restartButton.disabled = false;
     if (sideways.matches && !pane) root.scrollIntoView({ block: "start" });
   };
@@ -235,15 +283,28 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
   const onMessage = (e: MessageEvent) => {
     const { type, text, file, line, block, w, h, url, card = url, plain, on } = e.data ?? {};
     if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.([url, card].every(u => /^data:image\/jpeg;base64,[\w+/]+=*$/.test(u)) ? { url, card } : { url: "", card: "" });
+    if (early && e.source && e.source === early.frame.contentWindow) {
+      if (type === "size") early.size = [w, h];
+      if (type === "held") early.is = "held";
+      if (type !== "ready") return;
+      early.is = plain ? "plain" : /\.html$/i.test(early.main) ? "ready" : "asked"; // a webpage starts as soon as it has its files
+      if (early.is === "asked") give(early.frame, false, true);
+      return;
+    }
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
+    if (type === "held") return go(next ?? frame!);
+    if (type === "went") {
+      clearTimeout(stuck);
+      waiting = undefined;
+      ranBefore = true;
+      return earlySize && resize(...earlySize);
+    }
     if (type === "ready") {
       if (e.source !== next?.contentWindow) return;
       clearTimeout(stuck);
       waiting = undefined;
       ranBefore = true;
-      const base = addressOf(program.name, program.by, domain), { html, names: inside } = plain ? build(program.files) : {};
-      names = inside ?? new Map([[base, "index.html"], ...[...program.files.keys()].map(path => [base + path.split("/").map(encodeURIComponent).join("/"), path] as const)]);
-      return next.contentWindow!.postMessage({ html, main: mainOf(program.files), owner: program.owner, files: [...program.files].filter(([path]) => !isFolder(path) && path !== mainKey) }, new URL(base).origin);
+      return give(next, plain);
     }
     if (type === "size") return resize(w, h);
     if (type === "text") {
@@ -296,7 +357,11 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     }
     stop();
     play.focus();
+    getReadySoon();
   };
+  // Restart without changing anything. There's a moment between pointing at it and pressing it
+  restartButton.onpointerenter = () => { if (!restartButton.disabled) getReady(); };
+  root.onpointerenter = () => { if (!frame && !next) getReady(); };
   clearButton.onclick = clear;
   consoleButton.onclick = () => openConsole(!!panel.hidden);
   askForm.onsubmit = e => {
@@ -309,6 +374,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     const id = location.pathname.split("/")[2]!;
     window.playing = { [id]: () => program }; // the new tab runs this, so it has what you haven't saved
     stop(); // or you'd hear it twice
+    drop();
     window.open("/full/" + id);
   };
   addEventListener("message", onMessage);
@@ -324,12 +390,15 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
       program = { ...p, size: p.size ?? (p.name === was.name ? was.size : undefined) };
       if (program.thumb !== was.thumb) showThumb();
       if (program.size !== was.size) fit();
+      getReadySoon();
     },
     /** Runs again once you stop typing, unless something else runs or stops it first */
     runSoon() { clearTimeout(soon); soon = setTimeout(run, 1000, false); },
     get running() { return !!(frame || next); },
     destroy() {
       stop();
+      clearTimeout(soonEarly);
+      drop();
       watch.disconnect();
       removeEventListener("message", onMessage);
       removeEventListener("resize", fit);
