@@ -53,6 +53,10 @@ app.get("/api/health", async (_req, res) => {
   await env.DB.prepare("SELECT 1 FROM people LIMIT 1").all();
   res.json({ ok: true });
 });
+app.get("/api/health/files", async (_req, res) => {
+  await env.FILES.head("health"); // it doesn't have to be there, only answer
+  res.json({ ok: true });
+});
 
 app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 app.get("/api/sign-ups", (_req, res) => { res.json({ open: signUps() === "open", ways: Object.keys(auth().options.socialProviders ?? {}) }); });

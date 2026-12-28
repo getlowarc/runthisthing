@@ -50,7 +50,7 @@ test("every style is in one spot, and used", () => {
         if (seen.has(key)) wrong.push(`${f} has ${key} twice`);
         seen.add(key);
         // these get put together in code, or come from the editor and Blockly
-        for (const [, word] of name.matchAll(/\.([a-z][\w-]*)/g)) if (!/^(cm|tok|kind|nick|toast|is|icon)-/.test(word!) && !new RegExp(`(?<![\\w-])${word}(?![\\w-])`).test(code)) wrong.push(`nothing uses .${word}`);
+        for (const [, word] of name.matchAll(/\.([a-z][\w-]*)/g)) if (!/^(cm|tok|kind|nick|toast|is|icon|bar)-/.test(word!) && !new RegExp(`(?<![\\w-])${word}(?![\\w-])`).test(code)) wrong.push(`nothing uses .${word}`);
       }
       at.push(name);
     }

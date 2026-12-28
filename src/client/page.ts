@@ -153,6 +153,7 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
     ${[["terms", "Terms"], ["privacy", "Privacy"], ["guidelines", "Guidelines"], ["copyright", "Copyright"], ["parents", "Parents"]].map(([at, name]) => `<a href="/legal#${at}">${name}</a>`).join("")}
     <a href="https://github.com/getlowarc/runthisthing">Source Code</a>
     <a href="/licenses">Open Source</a>
+    <a href="https://status.runthisthing.com">Uptime</a>
   </nav>
 </div>`;
 

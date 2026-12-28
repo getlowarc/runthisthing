@@ -1,13 +1,23 @@
 // How every email looks. Mail apps only understand old HTML, so it's tables and inline styles
-export type Email = { subject: string; before: string; button: string; url: string; after: string };
+export type Email = { subject: string; before: string; button: string; url: string; after: string;
+  /** a list under the words, like how each part of the site is doing */ rows?: [name: string, word: string, color: string][];
+  /** an unsubscribe button's link */ stop?: string };
 
 const escape = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
-export const asText = ({ before, url, after }: Email) => `${before}\n${url}\n\n${after}`;
+export const asText = ({ before, rows, url, after, stop }: Email) => `${before}\n${rows ? `\n${rows.map(([name, word]) => `${name}: ${word}`).join("\n")}\n\n` : ""}${url}\n\n${after}${stop ? `\nUnsubscribe: ${stop}` : ""}`;
 
 export const asHtml = (email: Email, site: string) => {
   const [subject, before, button, url, after] = [email.subject, email.before, email.button, email.url, email.after].map(escape);
   const font = "font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif";
+  const rows = email.rows ? `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 20px">${email.rows.map(([name, word, color]) => `
+<tr><td class="text line" style="padding: 10px 0; border-top: 1px solid #d6d6d6; ${font}; font-size: 16px; color: #000">${escape(name)}</td>
+<td class="text line" align="right" style="padding: 10px 0; border-top: 1px solid #d6d6d6; ${font}; font-size: 16px; color: #000; white-space: nowrap"><span style="display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; background: ${color}"></span>${escape(word)}</td></tr>`).join("")}
+</table>` : "";
+  const stop = email.stop ? `<td width="8"></td><td class="edge" style="border: 1px solid #767676; border-radius: 4px">
+<a href="${escape(email.stop)}" class="text" style="display: inline-block; padding: 11px 20px; ${font}; font-size: 16px; font-weight: 600; color: #000; text-decoration: none">Unsubscribe</a>
+</td>` : "";
   // the normal logo has a white background, so it still shows in apps that force dark mode
   return `<!doctype html>
 <html lang="en">
@@ -25,6 +35,7 @@ export const asHtml = (email: Email, site: string) => {
   .quiet { color: #bdbdbd !important; }
   .link { color: #4cc985 !important; }
   .line { border-color: #424242 !important; }
+  .edge { border-color: #8f8f8f !important; }
 }
 </style>
 </head>
@@ -38,12 +49,12 @@ export const asHtml = (email: Email, site: string) => {
 </td></tr>
 <tr><td class="text" style="padding: 24px 28px 0; ${font}; font-size: 16px; line-height: 1.5; color: #000">
 <h1 style="margin: 0 0 8px; font-size: 24px; line-height: 1.25">${subject}</h1>
-<p style="margin: 0; overflow-wrap: anywhere">${before}</p>
+<p style="margin: 0; overflow-wrap: anywhere">${before}</p>${rows}
 </td></tr>
 <tr><td style="padding: 24px 28px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#0b7a3e" style="border-radius: 4px">
 <a href="${url}" style="display: inline-block; padding: 12px 24px; ${font}; font-size: 16px; font-weight: 600; color: #fff; text-decoration: none">${button}</a>
-</td></tr></table>
+</td>${stop}</tr></table>
 </td></tr>
 <tr><td class="quiet" style="padding: 0 28px 28px; ${font}; font-size: 14px; line-height: 1.5; color: #4a4a4a">
 <p style="margin: 0 0 20px">${after}</p>

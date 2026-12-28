@@ -1,0 +1,15 @@
+// status.runthisthing.com, the uptime page. It's separate so it's still there when the main site breaks
+{
+  "name": "runthisthing-status",
+  "compatibility_date": "2026-12-16",
+  "main": "src/server/status.ts",
+  "build": { "command": "npx vite build -c vite.status.ts" },
+  "assets": { "directory": "./node_modules/.status" },
+  "rules": [{ "type": "Text", "globs": ["**/*.svg"], "fallthrough": true }],
+  "kv_namespaces": [{ "binding": "TIMES" }], // the first deploy makes it
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@runthisthing.com"] }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1", "simple": { "limit": 5, "period": 60 } }], // tries a minute for each person
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "routes": [{ "pattern": "status.runthisthing.com", "custom_domain": true }],
+  "workers_dev": false
+}

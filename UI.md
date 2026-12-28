@@ -36,6 +36,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | Someone's picture | `avatar` | `src/client/page.ts` |
 | Someone's name | `personLink` | `src/client/page.ts` |
 | Code in an article | `openExample` | `src/client/editor/Example.tsx` |
+| A row of bars over time | `bars`, `barKey` | `src/client/bars.ts` |
 | An icon | `icon` | `src/client/page.ts` |
 
 Styles are in `src/client/ui.css`, shared pieces first and pages after.
