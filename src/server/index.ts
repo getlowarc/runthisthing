@@ -107,13 +107,14 @@ app.use(onError);
 app.listen(3000);
 const node = httpServerHandler({ port: 3000 });
 
-// Mississippi and Tennessee want age checks and parent consent for every account, so no sign-ups from there for now
-const closed = new Set(["MS", "TN"]);
+// Mississippi and Tennessee want age checks and parent consent for every account, so no sign-ups from there for now.
+// The UK (GB) wants risk assessments, and maybe age checks from May 2027
+const closed = new Set(["US-MS", "US-TN"]);
 export default {
   async fetch(req: globalThis.Request & { cf?: { country?: string; regionCode?: string } }, ...rest: unknown[]) {
     const signingUp = () => req.url.includes("/api/auth/sign-up") || req.url.includes("/api/auth/sign-in/social") && req.clone().json().then((b: any) => !!b?.requestSignUp, () => false);
-    if (req.cf?.country === "US" && closed.has(req.cf.regionCode ?? "") && await signingUp()) {
-      return Response.json({ message: "You can't make an account from your state right now." }, { status: 403 });
+    if ((req.cf?.country === "GB" || closed.has(`${req.cf?.country}-${req.cf?.regionCode}`)) && await signingUp()) {
+      return Response.json({ message: "You can't make an account from your state or country right now." }, { status: 403 });
     }
     return (node as { fetch: Function }).fetch(req, ...rest);
   },
