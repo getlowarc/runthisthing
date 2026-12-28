@@ -256,6 +256,9 @@ export function createRunner(root: HTMLElement, { pane = false, hover = false, o
     if (had?.is === "held") go(now);
     else if (had?.is && had.is !== "asked") give(now, had.is === "plain");
     stopButton.disabled = restartButton.disabled = false;
+    // C# takes the longest to restart, and it loads in a worker, so getting the next one ready doesn't slow this one down.
+    // Phones don't have the memory for two
+    if (eager && /\.cs$/i.test(mainOf(program.files)!) && !matchMedia("(pointer: coarse)").matches) soonEarly = setTimeout(getReady, 3000);
     if (sideways.matches && !pane) root.scrollIntoView({ block: "start" });
   };
 
