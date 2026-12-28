@@ -246,10 +246,10 @@ function Comments({ by, sort }: { by: string; sort: string }) {
 
 const edit = (who: Person, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
   const images = pickImages(programs, who), nick = `<label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>`;
-  return ask(`<h2>Edit Your Profile</h2>
+  return ask(`<h2>Edit Your Profile</h2>${images.html}
     ${paid ? `<div class="ask-row nick-row">${nick}<label>Effect <select name="effect"><button><selectedcontent></selectedcontent></button>${["", ...effects].map(e => `<option value="${e}" ${e === (who.effect ?? "") ? "selected" : ""}>${nickname(e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</option>`).join("")}</select></label></div>` : nick}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
-    <p class="quiet">Don't share your real name, school or where you live.</p>${images.html}${buttons("Save")}`, {
+    <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
     wide: true, fill: images.fill,
     save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner"), ...(paid && { effect: get("effect") }) }),
   });

@@ -181,7 +181,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
     if (said) said = tell("");
     if (!mainOf(program.files)) {
       stop();
-      said = tell("There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby, C, GLSL or blocks file's menu." : ""));
+      said = tell("There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby, C, C++, GLSL or blocks file's menu." : ""));
       return;
     }
     if (program.console && !frame && !next) openConsole(true);
@@ -251,6 +251,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop, onBlock 
       if (on) openConsole(true);
       return;
     }
+    if (type === "clear") return clear();
     if (type === "ask") {
       askForm.querySelector("span")!.textContent = String(text).slice(0, 5000);
       answer.ariaLabel = String(text).trim().slice(0, 200) || "Answer";

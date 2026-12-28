@@ -15,6 +15,8 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></symbol>
   <symbol id="diamond" viewBox="0 0 24 24"><path d="M6 5h12l3 5l-8.5 9.5a.7 .7 0 0 1 -1 0l-8.5 -9.5l3 -5"/><path d="M10 12l-2 -2.2l.6 -1"/></symbol>
   <symbol id="c" viewBox="0 0 24 24"><path d="M19.875 6.27a2.225 2.225 0 0 1 1.125 1.948v7.284c0 .809 -.443 1.555 -1.158 1.948l-6.75 4.27a2.269 2.269 0 0 1 -2.184 0l-6.75 -4.27a2.225 2.225 0 0 1 -1.158 -1.948v-7.285c0 -.809 .443 -1.554 1.158 -1.947l6.75 -3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98h-.033"/><path d="M14 10a2 2 0 1 0 -4 0v4a2 2 0 1 0 4 0"/></symbol>
+  <symbol id="cpp" viewBox="0 0 24 24"><path d="M18 12h4"/><path d="M20 10v4"/><path d="M11 12h4"/><path d="M13 10v4"/><path d="M9 9a3 3 0 0 0 -3 -3h-.5a3.5 3.5 0 0 0 -3.5 3.5v5a3.5 3.5 0 0 0 3.5 3.5h.5a3 3 0 0 0 3 -3"/></symbol>
+  <symbol id="csharp" viewBox="0 0 24 24"><path d="M10 9a3 3 0 0 0 -3 -3h-.5a3.5 3.5 0 0 0 -3.5 3.5v5a3.5 3.5 0 0 0 3.5 3.5h.5a3 3 0 0 0 3 -3"/><path d="M16 7l-1 10"/><path d="M20 7l-1 10"/><path d="M14 10h7.5"/><path d="M21 14h-7.5"/></symbol>
   <symbol id="flame" viewBox="0 0 24 24"><path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235" /></symbol>
   <symbol id="blocks" viewBox="0 0 24 24"><path d="M14 4a1 1 0 0 1 1 -1h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1l0 -5"/><path d="M3 14h12a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h3a2 2 0 0 1 2 2v12"/></symbol>
   <symbol id="database" viewBox="0 0 24 24"><path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0"/><path d="M4 6v6a8 3 0 0 0 16 0v-6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></symbol>
@@ -72,7 +74,7 @@ export const $ = (id: string): any => document.getElementById(id);
 export const icon = (name: string) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 
 /** What to show for a program without a thumbnail */
-export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : type === "python" ? "python" : type === "sql" ? "database" : type === "lua" ? "moon" : type === "ruby" ? "diamond" : type === "c" ? "c" : type === "shader" ? "flame" : type === "blocks" ? "blocks" : "world";
+export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : type === "python" ? "python" : type === "sql" ? "database" : type === "lua" ? "moon" : type === "ruby" ? "diamond" : type === "c" || type === "cpp" || type === "csharp" ? type : type === "shader" ? "flame" : type === "blocks" ? "blocks" : "world";
 
 /** Someone's avatar. Usually their nickname's first letter. With who, their username, pointing at it shows more about them */
 export const avatar = (name: string, img?: string, who = "") => {

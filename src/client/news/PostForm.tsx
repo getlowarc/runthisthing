@@ -1,12 +1,10 @@
 // The form for writing a post. askPost opens it
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { api } from "../account/account.ts";
 import { Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
-import { Icon } from "../editor/Icon.tsx";
-import * as icons from "../icons.ts";
 import { mount } from "../mount.ts";
-import { pickPrograms } from "../pick.ts";
+import { pickRow } from "../pick.ts";
 import { popup } from "../popup.ts";
 
 type Props = { user: string; nick?: string; programs: CardInfo[]; teams?: string[]; as?: string; start?: string; onSend: (text: string, program?: CardInfo, team?: string) => Promise<string> };
@@ -16,14 +14,9 @@ export const postTeams = async (): Promise<string[]> => ((await api("/teams")).d
 
 /** The post's program, with buttons to add one, change it or take it off */
 export const PickProgram = ({ programs, program, onPick }: { programs: CardInfo[]; program?: CardInfo; onPick: (url: string) => void }) => {
-  const choose = () => pickPrograms({ title: program ? "Change Program" : "Add a Program", word: program ? "Change" : "Add", programs, one: true, now: program?.id, save: async ([id]) => onPick(programs.find(p => p.id === id)!.url) });
-  return (
-    <div className="picked">
-      <span className={program ? "cut" : "cut quiet"}>{program?.name ?? "No program selected"}</span>
-      <button type="button" className="btn btn-second" aria-haspopup="dialog" onClick={choose}><span><Icon svg={program ? icons.pencil : icons.plus} />{program ? "Change" : "Add Program"}</span></button>
-      {program && <button type="button" className="btn btn-second" onClick={e => { (e.currentTarget.previousElementSibling as HTMLElement).focus(); onPick(""); }}><span><Icon svg={icons.x} />Remove</span></button>}
-    </div>
-  );
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => pickRow(row.current!, { word: "Program", programs, now: program, onPick: p => onPick(p?.url ?? "") }), []);
+  return <div className="picked" ref={row} />;
 };
 
 let draft = { by: "", text: "" }; // so closing it by accident doesn't lose what you wrote

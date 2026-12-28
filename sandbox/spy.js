@@ -24,6 +24,7 @@ const spy = () => {
     const old = console[type];
     console[type] = (...a) => { old(...a); say(type, ...a); };
   }
+  console.clear = () => { rest = []; send({ type: "clear" }); };
   /* index.html makes loops ask this in browsers where one that never ends would freeze all of RunThisThing */
   let count = 0, began = 0;
   window.$slow = () => {
@@ -162,9 +163,14 @@ const luaPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></
 const isRb = path => /\.rb$/i.test(path);
 const rbPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style>${loadingTag}<script src="https://cdn.jsdelivr.net/npm/@ruby/wasm-wasi@2.10.1/dist/browser.umd.js"></script><script src="${origin}/rb.js?start"></script><body><script>document.currentScript.remove(); runRb(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
-// and for a .c file
+// and for a .c or .cpp file
 const isC = path => /\.c$/i.test(path);
+const isCpp = path => /\.(cpp|cc)$/i.test(path);
 const cPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><style>p { font: 16px system-ui, sans-serif; margin: 16px; }</style>${loadingTag}<script src="${origin}/c.js?start"></script><body><script>document.currentScript.remove(); runC(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+
+// and for a .cs file
+const isCs = path => /\.cs$/i.test(path);
+const csPage = (main, files) => cPage(main, files).replace("/c.js?start", "/cs.js?start").replace("runC(", "runCs(");
 
 // and for a .glsl file
 const isGlsl = path => /\.glsl$/i.test(path);
@@ -175,4 +181,4 @@ const isBlocks = path => /\.blocks$/i.test(path);
 const blocksPage = (main, files) => pjsPage(main, files).replace("<script>runPjs(", `<script src="https://cdn.jsdelivr.net/npm/blockly@13.5.1/blockly.min.js"></script><script src="${origin}/blocks.js?start"></script><script>runBlocks(`);
 
 /** The page around a main file that isn't one */
-const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : isC(main) ? cPage(main, files) : isGlsl(main) ? glslPage(main, files) : isBlocks(main) ? blocksPage(main, files) : undefined;
+const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : isC(main) || isCpp(main) ? cPage(main, files) : isCs(main) ? csPage(main, files) : isGlsl(main) ? glslPage(main, files) : isBlocks(main) ? blocksPage(main, files) : undefined;

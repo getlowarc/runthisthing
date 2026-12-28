@@ -66,8 +66,8 @@ export default async (swap: Swap) => {
   if ($("no")) $("no").onclick = () => go($("no"), `/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("edit")) $("edit").onclick = async () => {
     const images = pickImages([...t.programs, ...mine], t);
-    if (await ask(`<h2>Edit Your Team</h2>
-      <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(t.bio)}</textarea></label>${images.html}${joinPicks(!!t.open)}${buttons("Save")}`, {
+    if (await ask(`<h2>Edit Your Team</h2>${images.html}
+      <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(t.bio)}</textarea></label>${joinPicks(!!t.open)}${buttons("Save")}`, {
       wide: true, fill: images.fill,
       save: async get => (await api(at, { bio: get("bio"), open: !!get("open"), picture: programOf(get("img")), banner: programOf(get("banner")) }, "PATCH")).error,
     })) again();

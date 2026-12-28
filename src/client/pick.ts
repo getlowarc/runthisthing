@@ -52,25 +52,44 @@ export const pickPrograms = ({ programs, ...more }: { title: string; word: strin
   draw: (p, picked) => card({ name: p.name, url: "", icon: typeIcon(p.type), img: p.img, picked }),
 });
 
+/** What's picked, then the buttons to change it. onPick gets nothing once it's taken off. name is what it says instead of the program's */
+export const pickRow = <P extends Program>(row: HTMLElement, { word, programs, now, name, onPick }: { word: string; programs: P[]; now?: P; name?: string; onPick: (p?: P) => void }) => {
+  row.innerHTML = `<span class="cut"></span><button type="button" class="btn btn-second" aria-haspopup="dialog"></button><button type="button" class="btn btn-second" aria-label="Remove ${word}"><span>${icon("x")}Remove</span></button>`;
+  const [text, pick, remove] = row.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
+  const show = () => {
+    text.textContent = now ? name ?? now.name : `No ${word.toLowerCase()} selected`;
+    text.classList.toggle("quiet", !now);
+    pick.innerHTML = `<span>${now ? icon("pencil") + "Change" : icon("plus") + "Add " + word}</span>`;
+    pick.ariaLabel = `${now ? "Change" : "Add"} ${word}`;
+    remove.hidden = !now;
+  };
+  const set = (p?: P) => { now = p; show(); onPick(p); };
+  pick.onclick = () => pickPrograms({ title: now ? `Change ${word}` : `Add a ${word}`, word: now ? "Change" : "Add", programs, one: true, now: now?.id, save: async ([id]) => set(programs.find(p => p.id === id)) });
+  remove.onclick = () => { set(); pick.focus(); };
+  show();
+};
+
 /** Which program a thumbnail is from */
 export const programOf = (img = "") => img.split("/")[3] ?? "";
 /** A picture and a banner, for a form in ask: html goes in it, and fill starts it. They come from programs' thumbnails, so nobody can upload anything */
-export const pickImages = (all: Program[], now: { img?: string; banner?: string }) => {
-  const programs = [...new Map(all.filter(p => p.img).map(p => [p.id, p])).values()], kinds = [["img", "Picture"], ["banner", "Banner"]] as const;
+export const pickImages = (all: Program[], who: { name: string; nick?: string; img?: string; banner?: string }) => {
+  const programs = [...new Map(all.filter(p => p.img).map(p => [p.id, p])).values()], now = { img: who.img ?? "", banner: who.banner ?? "" };
   return {
-    html: !programs.length && !now.img && !now.banner ? "" : kinds.map(([name, word]) => `<div class="picked"><input type="hidden" name="${name}" value="${esc(now[name] ?? "")}"><span class="thumb"></span>
-      <button type="button" class="btn btn-second" aria-haspopup="dialog"><span>Pick ${word}</span></button><button type="button" class="btn btn-second" aria-label="Remove ${word}"><span>${icon("x")}Remove</span></button></div>`).join(""),
-    fill: (box: HTMLElement) => box.querySelectorAll(".picked").forEach((row, i) => {
-      const input = row.querySelector("input")!, [pick, remove] = row.querySelectorAll("button"), word = kinds[i]![1];
-      const show = (img: string) => {
-        input.value = img;
-        row.querySelector(".thumb")!.innerHTML = img ? `<img src="${esc(img)}" alt="">` : icon("photo");
-        remove!.hidden = !img;
+    html: !programs.length && !now.img && !now.banner ? "" : `<div class="profile-top"></div>${["img", "banner"].map(name => `<input type="hidden" name="${name}"><div class="picked"></div>`).join("")}`,
+    fill: (box: HTMLElement) => {
+      const top = box.querySelector(".profile-top"), rows = box.querySelectorAll<HTMLElement>(".picked");
+      if (!top) return;
+      const show = () => {
+        top.classList.toggle("has-banner", !!now.banner);
+        top.innerHTML = (now.banner && `<img class="profile-banner" src="${esc(now.banner)}" alt="">`) + `<div class="profile-who">${avatar(who.nick || who.name, now.img)}</div>`;
+        for (const name of ["img", "banner"] as const) box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value = now[name];
       };
-      pick!.onclick = () => pickPrograms({ title: `Pick a ${word}`, word: "Pick", programs, one: true, now: programOf(input.value), save: async ([id]) => show(programs.find(p => p.id === id)?.img ?? input.value) });
-      remove!.onclick = () => { show(""); pick!.focus(); };
-      show(input.value);
-    }),
+      (["img", "banner"] as const).forEach((name, i) => {
+        const word = ["Picture", "Banner"][i]!, img = now[name];
+        pickRow(rows[i]!, { word, name: word, programs, now: img ? { id: programOf(img), name: "", img } : undefined, onPick: p => { now[name] = p?.img ?? ""; show(); } });
+      });
+      show();
+    },
   };
 };
 

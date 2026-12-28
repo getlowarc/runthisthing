@@ -7,3 +7,8 @@ dist/
 .dev.vars*
 !.env.example
 !.dev.vars.example
+
+# What building the C# runner makes, and what it needs
+cs/bin/
+cs/obj/
+cs/runtime/

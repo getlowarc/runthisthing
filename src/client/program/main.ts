@@ -104,13 +104,15 @@ const firstBlocks = JSON.stringify({ blocks: { languageVersion: 0, blocks: [{ ty
 const kinds: Record<string, { name: string; family: string; kind?: string; files: Record<string, string> }> = {
   blocks: { name: "Blocks", family: "Visual", kind: "new blocks", files: { ".main": "main.blocks", "main.blocks": firstBlocks } },
   webpage: { name: "Webpage", family: "Web", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
+  sql: { name: "SQL", family: "Data", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
   pjs: { name: "PJS", family: "Visual", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
   python: { name: "Python", family: "Scripting", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
   lua: { name: "Lua", family: "Scripting", kind: "new lua", files: { ".main": "main.lua", "main.lua": "print(\"Hello!\")\n" } },
   ruby: { name: "Ruby", family: "Scripting", kind: "new ruby", files: { ".main": "main.rb", "main.rb": "puts \"Hello!\"\n" } },
   c: { name: "C", family: "C Family", kind: "new c", files: { ".main": "main.c", "main.c": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" } },
+  cpp: { name: "C++", family: "C Family", kind: "new cpp", files: { ".main": "main.cpp", "main.cpp": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello!\" << std::endl;\n    return 0;\n}\n" } },
+  csharp: { name: "C#", family: "C Family", kind: "new csharp", files: { ".main": "main.cs", "main.cs": "Console.WriteLine(\"Hello!\");\n" } },
   shader: { name: "Shader", family: "Visual", kind: "new shader", files: { ".main": "main.glsl", "main.glsl": "void main() {\n    vec2 spot = gl_FragCoord.xy / size;\n\n    color = vec4(spot, 0.5 + 0.5 * sin(time), 1.0);\n}\n" } },
-  sql: { name: "SQL", family: "Data", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
 };
 screens.set("new", async box => () => {
   box.className = "families under-tabs";

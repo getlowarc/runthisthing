@@ -400,7 +400,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .toast .said:hover { text-decoration: underline; }
 
 /* every popup. See popup.ts */
-.ask { box-sizing: border-box; width: min(400px, calc(100vw - 16px)); max-width: none; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; overflow-wrap: anywhere; }
+.ask { box-sizing: border-box; width: min(400px, calc(100vw - 16px)); max-width: none; --pad: 20px; padding: var(--pad); border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; overflow-wrap: anywhere; }
 .ask.is-wide { width: min(480px, calc(100vw - 16px)); }
 .ask::backdrop { background: rgb(0 0 0 / .6); }
 .ask h2 { margin: 0; font-size: 20px; }
@@ -422,7 +422,8 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
     margin: auto 0 var(--keys);
     scroll-padding: 64px 0 16px;
     overscroll-behavior: contain;
-    padding: 0 16px 16px;
+    --pad: 16px;
+    padding: 0 var(--pad) var(--pad);
     border-width: 1px 0 0;
     border-radius: 12px 12px 0 0;
     translate: 0 100%;
@@ -580,6 +581,9 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 /* program page */
 .program { padding: 16px; }
+/* room beside the cards. A card and its gap take 166px at least, so half of that on each side is one less in a row, and they stay the same size */
+@media (min-width: 1200px) { [data-page="community"] { padding-inline: 99px; } }
+@media (min-width: 2200px) { [data-page="community"] { padding-inline: 182px; } }
 .page-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .page-top .tabs { margin: 0; }
 .page-top h2 { margin: 0; font-size: 20px; }
@@ -669,13 +673,12 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .pick-person:is(:hover, [aria-pressed="true"]) { background: var(--card); }
 .pick-person:focus-visible { outline: 2px solid var(--select); }
 
-/* what you picked, then the buttons to change it. See pickImages in pick.ts and PickProgram in PostForm.tsx */
+/* what you picked, then the buttons to change it. See pickRow in pick.ts */
 .picked { display: flex; align-items: center; gap: 8px; }
 .picked .cut { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; }
 .picked .quiet { font-weight: 400; }
 .picked .btn { flex: none; }
-.thumb { display: grid; flex: none; place-items: center; width: 56px; height: 56px; border-radius: 4px; background: var(--card); color: var(--quiet); overflow: hidden; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; }
+dialog.ask.ask :is(.profile-top, .post-pic) { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } /* edge to edge */
 
 /* someone's comments, on their profile */
 .history > li { padding: 12px 0; }
@@ -1224,7 +1227,7 @@ section:has(> .lessons) { margin-top: 24px; }
 
 /* phones don't have room for a box around things, so these go edge to edge */
 @media (max-width: 640px) {
-  :is(.profile-top, .run-area, .settings-group, .video, .parts, .legal pre, .legal #parents li, .discussion.feed > :is(.comment, .comment-box, .box-row)) { margin-inline: -8px; border-inline: 0; border-radius: 0; }
+  :is(.profile-top, .run-area, .settings-group, .video, .parts, .legal pre, .legal [id="parents"] li, .discussion.feed > :is(.comment, .comment-box, .box-row)) { margin-inline: -8px; border-inline: 0; border-radius: 0; }
   .profile-top { margin-top: -12px; padding: 12px 8px; }
   .runner { --fill-w: 100cqw; --fill-h: max(300px, 100dvh - 232px); min-width: 100%; border-inline: 0; border-radius: 0; }
   .settings-group { max-width: none; }

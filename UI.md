@@ -21,6 +21,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | The dot on something you select | `pickDot` | `src/client/cards.ts` |
 | A popup where you pick programs | `pickPrograms` | `src/client/pick.ts` |
 | A popup where you invite people | `pickPeople` | `src/client/pick.ts` |
+| The row for something you picked | `pickRow` | `src/client/pick.ts` |
 | Picking a picture and a banner | `pickImages` | `src/client/pick.ts` |
 | A popup where you pick anything else | `pickSome` | `src/client/pick.ts` |
 | A popup with a form | `ask`, `buttons` | `src/client/popup.ts` |
@@ -62,7 +63,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - Programs and people get picked in a popup with a search, whether it's one or several. Never a dropdown.
 - For just one, the name is on the left and the buttons are on the right. It says "No program selected" with **Add Program**, then the name with **Change** and **Remove**.
-- A picture is a small square on the left, then **Pick Picture**, then **Remove** once there is one. With none it shows an icon.
+- Pictures and banners use the same row, with what they look like together at the top of the popup.
 - Dropdowns are only for short lists of words, like how long or which month. They're a plain `<select>`, and `ui.css` does the rest. The box shows what's picked, and the list is as wide as the box, so it never sticks out the side of a popup.
 
 ## Buttons

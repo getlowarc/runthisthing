@@ -2,7 +2,7 @@ To start your own program, press **New Program** at the top of any page. On a ph
 
 First you pick a type. That's the language your program is written in.
 
-![The nine types you can pick from](types.png)
+![The eleven types you can pick from](types.png)
 
 ## Which One?
 
@@ -13,7 +13,8 @@ First you pick a type. That's the language your program is written in.
 | Make a page with buttons, words and links | Webpage |
 | Learn a language people use everywhere | Python |
 | Write something small and simple | Lua or Ruby |
-| Get close to how a computer really works | C |
+| Get close to how a computer really works | C or C++ |
+| Build something bigger, out of lots of parts | C# |
 | Make wild colors and effects out of math | Shader |
 | Ask questions about a pile of data | SQL |
 

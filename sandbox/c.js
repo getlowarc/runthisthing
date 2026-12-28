@@ -1,4 +1,4 @@
-// Runs .c programs. xcc turns them into WebAssembly right here in the browser. The page comes from cPage in spy.js
+// Runs .c and .cpp programs. xcc turns the .c ones into WebAssembly right here in the browser, and cpp.js does the .cpp ones. The page comes from cPage in spy.js
 // xcc.zip is wccfiles.zip from https://tyfkda.github.io/xcc/, and xcc.txt is its license
 
 // goes along with every program. sleep is only there for the ones that include unistd.h
@@ -76,11 +76,11 @@ const watchLoops = bytes => {
       else if (op === 0x03) { skip(); copy(p); all.push(...check); }
       else if (op === 0x0e) for (let n = read() + 1; n--;) skip();
       else if (op === 0x11 || op === 0x13 || op >= 0x28 && op <= 0x3e) { skip(); skip(); }
-      else if (op === 0x02 || op === 0x04 || op === 0x0c || op === 0x0d || op >= 0x20 && op <= 0x26 || op >= 0x3f && op <= 0x42 || op === 0xd0) skip();
+      else if (op === 0x02 || op === 0x04 || op >= 0x06 && op <= 0x09 || op === 0x18 || op === 0x0c || op === 0x0d || op >= 0x20 && op <= 0x26 || op >= 0x3f && op <= 0x42 || op === 0xd0) skip();
       else if (op === 0x43) p += 4;
       else if (op === 0x44) p += 8;
       else if (op === 0xfc) { const more = read(); if (more > 7) skip(); if (more === 8 || more === 10 || more === 12 || more === 14) skip(); }
-      else if (op > 0xc4 || op >= 0x06 && op <= 0x0a) throw Error("xcc made something new: " + op);
+      else if (op > 0xc4 || op === 0x0a) throw Error("xcc made something new: " + op);
     }
     copy(end);
     return all;
@@ -155,6 +155,17 @@ const runWasm = async (module, args, files, { print, ask, page = {}, game }) => 
     args_sizes_get(count, size) { put(count, argv.length); put(size, argv.reduce((n, a) => n + a.length, 0)); return 0; },
     args_get(list, at) { for (const a of argv) { put(list, at); bytes().set(a, at); list += 4; at += a.length; } return 0; },
     clock_time_get(_id, _precision, at) { put64(at, Math.round((performance.timeOrigin + performance.now()) * 1000) * 1000); return 0; },
+    environ_sizes_get(count, size) { put(count, 0); put(size, 0); return 0; },
+    environ_get() { return 0; },
+    // what C++ sleeps with. It only ever waits for one thing
+    async poll_oneoff(at, out, _n, got) {
+      const until = Number(view().getBigUint64(at + 24, true)) / 1e6, id = view().getBigUint64(at, true);
+      await page.wait(view().getUint16(at + 40, true) & 1 ? until - (view().getUint32(at + 16, true) ? performance.now() + performance.timeOrigin : Date.now()) : until);
+      bytes().fill(0, out, out + 32);
+      put64(out, id);
+      put(got, 1);
+      return 0;
+    },
     fd_close(fd) { if (!open[fd]) return 8; open[fd] = undefined; return 0; },
     fd_fdstat_get(fd, at) { if (!open[fd]) return 8; bytes().fill(0, at, at + 24); bytes()[at] = fd < 3 ? 2 : 4; return 0; },
     fd_filestat_get(fd, at) { return !open[fd] ? 8 : fd < 3 ? about(at, 2) : about(at, 4, files.get(open[fd].path)?.length); },
@@ -212,12 +223,14 @@ const runWasm = async (module, args, files, { print, ask, page = {}, game }) => 
   };
   const wait = f => pauses ? new WebAssembly.Suspending(f) : f;
   // 52 means it can't do that here
-  const imports = { wasi_snapshot_preview1: new Proxy({ ...wasi, fd_read: ask ? wait(wasi.fd_read) : wasi.fd_read }, { get: (all, name) => all[name] ?? (() => 52) }), page: Object.fromEntries(Object.entries(page).map(([name, f]) => [name, wait(f)])), ...game && { raylib: game.does(() => wasm.memory.buffer) } };
+  const imports = { wasi_snapshot_preview1: new Proxy({ ...wasi, fd_read: ask ? wait(wasi.fd_read) : wasi.fd_read, poll_oneoff: wait(wasi.poll_oneoff) }, { get: (all, name) => all[name] ?? (() => 52) }), page: Object.fromEntries(Object.entries(page).map(([name, f]) => [name, wait(f)])), ...game && { raylib: game.does(() => wasm.memory.buffer) } };
   wasm = (await WebAssembly.instantiate(module, imports)).exports;
   try { await (pauses ? WebAssembly.promising(wasm._start) : wasm._start)(); }
   catch (e) {
     if (e instanceof CExit) return e.code;
     try { wasm.__flush?.(); } catch {} // the rest of the last line
+    const at = wasm.__lost?.(+(e instanceof WebAssembly.Exception)), text = at && new TextDecoder().decode(bytes().slice(at, bytes().indexOf(0, at)));
+    if (text) throw Error(text);
     throw e;
   }
   return 0;
@@ -227,7 +240,7 @@ const runC = async (main, list) => {
   const home = "/program/", folder = (home + main).replace(/\/[^/]*$/, "");
   const page = location.href.split(/[?#]/)[0], base = page.slice(0, page.length - main.split("/").map(encodeURIComponent).join("/").length);
   const address = file => location.protocol === "blob:" ? file : base + file.split("/").map(encodeURIComponent).join("/");
-  const note = $loading("C");
+  const cpp = !/\.c$/i.test(main), note = $loading(cpp ? "C++" : "C");
 
   // the console only keeps 200 lines, so a program that prints nonstop doesn't send them all
   let lines = [], timer;
@@ -252,35 +265,49 @@ const runC = async (main, list) => {
   };
   const finish = fd => { if (held[fd]) say(types[fd], held[fd]); held[fd] = ""; };
 
-  const program = list.filter(([path]) => !path.endsWith("/")), sources = program.map(([path]) => path).filter(path => /\.c$/i.test(path));
+  const program = list.filter(([path]) => !path.endsWith("/")), sources = program.map(([path]) => path).filter(path => (cpp ? /\.(c|cpp|cc)$/i : /\.c$/i).test(path));
   const draws = program.some(([, text]) => /^[ \t]*#[ \t]*include[ \t]*[<"]ray(lib|math)\.h/m.test(text));
-  let files, cc;
+  let files = new Map(), cc;
+  const clang = cpp && new Worker(origin + "/cpp.js?start"), heard = () => new Promise((done, stop) => {
+    clang.onmessage = ({ data }) => data.lost ? stop(Error(data.lost)) : done(data);
+    clang.onerror = () => stop(Error("cpp.js"));
+  });
   try {
     const [zip] = await Promise.all([
-      fetch(origin + "/xcc.zip?start").then(r => { if (!r.ok) throw Error("xcc.zip " + r.status); return r.arrayBuffer(); }),
+      cpp ? heard() : fetch(origin + "/xcc.zip?start").then(r => { if (!r.ok) throw Error("xcc.zip " + r.status); return r.arrayBuffer(); }),
       draws && new Promise((done, stop) => document.head.append(Object.assign(document.createElement("script"), { src: origin + "/raylib.js?start", onload: done, onerror: () => stop(Error("raylib.js")) }))),
     ]);
-    files = await unzip(zip);
-    cc = await WebAssembly.compile(files.get("/usr/bin/cc"));
+    if (!cpp) {
+      files = await unzip(zip);
+      cc = await WebAssembly.compile(files.get("/usr/bin/cc"));
+    }
   } catch (e) {
-    note.textContent = "Couldn't load C. Check your internet, then try again.";
+    note.textContent = `Couldn't load ${cpp ? "C++" : "C"}. Check your internet, then try again.`;
     return void console.error(e);
   }
 
+  const save = (path, text) => files.set(path, new TextEncoder().encode(text));
+  for (const [path, text] of program) save(home + path, text);
+  let told = "", code;
+  if (cpp) {
+    if (draws) for (const path in raylibFiles) save(path.replace("/usr", ""), raylibFiles[path]);
+    clang.postMessage({ files, sources: [...draws ? ["/lib/raylib.c"] : [], ...sources.map(path => home + path)], main: home + main, folder });
+    const done = await heard();
+    clang.terminate(); // it takes a lot of memory
+    ({ code, told } = done);
+    if (done.out) files.set("/program.wasm", done.out);
+  } else {
+    for (const [path, more] of [["/usr/include/unistd.h", cPause], ["/usr/include/math.h", cMath]]) save(path, new TextDecoder().decode(files.get(path)) + more);
+    if (draws) for (const path in raylibFiles) save(path, raylibFiles[path]);
+    save("/usr/lib/help.c", cHelp(folder));
+    code = await runWasm(cc, ["/usr/bin/cc", "-I/usr/include", "-L/usr/lib", "-I" + folder, "--stack-size=1048576", "-e", "__flush", "-o", "/program.wasm", "/usr/lib/help.c", ...draws ? ["/usr/lib/raylib.c"] : [], ...sources.map(path => home + path)], files,
+      { print: (_fd, bytes) => { told += new TextDecoder().decode(bytes); } }).catch(e => { console.error(e); return 1; });
+  }
   // a program that doesn't put anything on the page gets the console instead of an empty window
   const look = () => parent.postMessage({ type: "text", on: window.onlyText = !document.body.childElementCount }, "*");
   new MutationObserver(look).observe(document.body, { childList: true });
   note.remove();
 
-  const save = (path, text) => files.set(path, new TextEncoder().encode(text));
-  for (const [path, more] of [["/usr/include/unistd.h", cPause], ["/usr/include/math.h", cMath]]) save(path, new TextDecoder().decode(files.get(path)) + more);
-  if (draws) for (const path in raylibFiles) save(path, raylibFiles[path]);
-  save("/usr/lib/help.c", cHelp(folder));
-  for (const [path, text] of program) save(home + path, text);
-
-  let told = "";
-  const code = await runWasm(cc, ["/usr/bin/cc", "-I/usr/include", "-L/usr/lib", "-I" + folder, "--stack-size=1048576", "-e", "__flush", "-o", "/program.wasm", "/usr/lib/help.c", ...draws ? ["/usr/lib/raylib.c"] : [], ...sources.map(path => home + path)], files,
-    { print: (_fd, bytes) => { told += new TextDecoder().decode(bytes); } }).catch(e => { console.error(e); return 1; });
   const problems = [...told.matchAll(/^(\/.+?)\((\d+)\): (warning: )?(.+)$/gm)].map(([, path, line, warning, text]) => ({ path, line: +line, warning, text: text.replace(/`(.+?)'/g, '"$1"') }));
   const clean = path => path.startsWith(home) ? path.slice(home.length) : "";
   for (const { path, line, text } of problems.filter(p => p.warning && p.text !== "unreachable")) say("warn", `${clean(path)}:${line}: ${text}`);
@@ -288,13 +315,13 @@ const runC = async (main, list) => {
     const errors = problems.filter((p, i, all) => !p.warning && all.findIndex(o => !o.warning && o.path === p.path && o.line === p.line) === i); // one mistake can make a few on the same line
     for (const { path, line, text } of errors.slice(0, 20)) fail(text, clean(path), line);
     if (errors.length) return;
-    const lost = /^Cannot open file: (.+)$/m.exec(told)?.[1], links = [...told.matchAll(/^(Unresolved|duplicate symbol): (?:env\.)?(.+)$/gm)];
+    const lost = /^Cannot open file: (.+)$/m.exec(told)?.[1], links = [...told.matchAll(/^(Unresolved|duplicate symbol): (?:env\.)?(.+)$/gm)].filter(([, , name], i, all) => name !== "__original_main" && all.findIndex(l => l[2] === name) === i);
     for (const [, kind, name] of links) {
-      const main = /^__main_/.test(name);
+      const main = /^(__main_.*|main)$/.test(name);
       fail(kind === "Unresolved" ? main ? "There's no main function." : `The function "${name}" isn't in any of your files.` : `"${main ? "main" : name}" is in there more than once.`);
     }
     if (links.length) return;
-    if (!lost) return fail(told.trim() || "xcc stopped before it finished.");
+    if (!lost) return fail(told.trim() || (cpp ? "Clang" : "xcc") + " stopped before it finished.");
     for (const [path, text] of program) {
       const line = text.split("\n").findIndex(l => /^\s*#\s*include/.test(l) && l.includes(lost));
       if (line >= 0) return fail(`Can't find ${lost}`, path, line + 1);
@@ -348,6 +375,6 @@ const runC = async (main, list) => {
     const text = String(e.message);
     fail(!(e instanceof WebAssembly.RuntimeError) ? /stack|recursion/i.test(text) ? "A function kept calling itself until it ran out of room." : text
       : /zero/i.test(text) ? "Can't divide by 0." : /bounds/i.test(text) ? "Used memory that isn't there. Check your pointers and arrays." : /stack|recursion/i.test(text) ? "A function kept calling itself until it ran out of room."
-      : /null|signature/i.test(text) ? "Used something that's NULL. Check your pointers, and that your files opened." : text);
+      : /null|signature/i.test(text) ? "Used something that's NULL. Check your pointers, and that your files opened." : /unreachable/i.test(text) ? "The program stopped itself." : text);
   }
 };

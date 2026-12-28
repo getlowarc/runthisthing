@@ -30,6 +30,8 @@ export { default as python } from "@tabler/icons/outline/brand-python.svg?raw";
 export { default as moon } from "@tabler/icons/outline/moon.svg?raw";
 export { default as diamond } from "@tabler/icons/outline/diamond.svg?raw";
 export { default as c } from "@tabler/icons/outline/hexagon-letter-c.svg?raw";
+export { default as cpp } from "@tabler/icons/outline/brand-cpp.svg?raw";
+export { default as csharp } from "@tabler/icons/outline/brand-c-sharp.svg?raw";
 export { default as flame } from "@tabler/icons/outline/flame.svg?raw";
 export { default as blocks } from "@tabler/icons/outline/blocks.svg?raw";
 export { default as bolt } from "@tabler/icons/outline/bolt.svg?raw";

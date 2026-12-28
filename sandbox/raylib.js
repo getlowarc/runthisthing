@@ -1,15 +1,20 @@
-// raylib for .c programs, drawn on a canvas. Only the 2D parts, with no pictures or sounds. c.js loads it when a program includes raylib.h or raymath.h
+// raylib for .c and .cpp programs, drawn on a canvas. Only the 2D parts, with no pictures or sounds. c.js loads it when a program includes raylib.h or raymath.h
 
 const raylibTypes = `#pragma once
 #include <stdarg.h>
 #include <stdbool.h>
 #define RAYLIB_VERSION "5.5"
+#ifdef __cplusplus
+extern "C" {
+#define CLITERAL(type) type
+#else
+#define CLITERAL(type) (type)
+#endif
 #ifndef PI
 #define PI 3.14159265358979323846f
 #endif
 #define DEG2RAD (PI / 180.0f)
 #define RAD2DEG (180.0f / PI)
-#define CLITERAL(type) (type)
 typedef struct Vector2 { float x, y; } Vector2;
 typedef struct Vector3 { float x, y, z; } Vector3;
 typedef struct Vector4 { float x, y, z, w; } Vector4;
@@ -351,7 +356,7 @@ int Vector2Equals(Vector2 a, Vector2 b) { return FloatEquals(a.x, b.x) && FloatE
 
 const raylibFiles = {
   "/usr/include/raylib.h": raylibTypes + raylibDrawn.replace(/^(.+?)(\w+)\(/gm, '__attribute__((import_module("raylib"), import_name("$2"))) $1$2(')
-    + raylibSource.match(/^(?!static|__attribute__)\w.*?\)(?= \{)/gm).join(";\n") + ";\n",
+    + raylibSource.match(/^(?!static|__attribute__)\w.*?\)(?= \{)/gm).join(";\n") + ";\n#ifdef __cplusplus\n}\n#endif\n",
   "/usr/include/raymath.h": raymath,
   "/usr/lib/raylib.c": raylibSource,
 };

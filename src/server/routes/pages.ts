@@ -6,7 +6,7 @@ import { img, type } from "./programs.ts";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const kinds: Record<string, string> = { pjs: "A PJS program", python: "A Python program", sql: "An SQL program", lua: "A Lua program", ruby: "A Ruby program", c: "A C program", shader: "A shader", blocks: "A blocks program" };
+const kinds: Record<string, string> = { pjs: "A PJS program", python: "A Python program", sql: "An SQL program", lua: "A Lua program", ruby: "A Ruby program", c: "A C program", cpp: "A C++ program", csharp: "A C# program", shader: "A shader", blocks: "A blocks program" };
 
 /** The first paragraph of a program's README, without the Markdown */
 export function intro(files: Record<string, string>) {
