@@ -1,0 +1,18 @@
+var x = 200;
+var y = 200;
+var size = 200;
+
+background(120, 200, 255);
+noStroke();
+
+// the head
+fill(255, 200, 0);
+ellipse(x, y, size, size);
+
+// the eyes
+fill(0, 0, 0);
+ellipse(x - size * 0.2, y - size * 0.1, size * 0.15, size * 0.15);
+
+// the mouth
+
+// everything else

@@ -1,0 +1,13 @@
+var temp = 95;
+
+background(20, 50, 75);
+fill(255, 255, 255);
+textSize(60);
+
+if (temp > 60) {
+    text("Warm", 100, 220);
+} else if (temp > 85) {
+    text("Hot", 100, 220);
+} else {
+    text("Cold", 100, 220);
+}

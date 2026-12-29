@@ -1,0 +1,12 @@
+draw = function() {
+    background(150, 210, 255);
+    noStroke();
+
+    // the grass
+    fill(90, 180, 90);
+    rect(0, 350, 400, 50);
+
+    // the basket
+    fill(170, 110, 60);
+    rect(mouseX, mouseY, 100, 40);
+};

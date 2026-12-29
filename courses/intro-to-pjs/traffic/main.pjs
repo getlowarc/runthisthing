@@ -1,0 +1,20 @@
+var cars = [
+    { x: 20, y: 70, speed: 2 },
+    { x: 60, y: 180, speed: 1 },
+    { x: 0, y: 290, speed: 3 }
+];
+
+draw = function() {
+    background(90, 90, 90);
+    noStroke();
+
+    for (var i = 0; i < cars.length; i++) {
+        // the car
+        fill(230, 60, 60);
+        rect(cars[i].x, cars[i].y, 90, 40, 10);
+        fill(170, 220, 240);
+        rect(cars[i].x + 50, cars[i].y + 6, 20, 28);
+
+        cars[0].x = cars[0].x + cars[0].speed;
+    }
+};

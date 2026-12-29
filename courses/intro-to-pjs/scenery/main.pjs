@@ -1,0 +1,18 @@
+var cloudX = 80;
+
+draw = function() {
+    background(150, 210, 255);
+    noStroke();
+
+    // the ground
+    fill(90, 180, 90);
+    rect(0, 300, 400, 100);
+
+    // the cloud
+    fill(255, 255, 255);
+    ellipse(cloudX, 90, 120, 50);
+    ellipse(cloudX + 15, 70, 60, 50);
+
+    // everything else
+
+};

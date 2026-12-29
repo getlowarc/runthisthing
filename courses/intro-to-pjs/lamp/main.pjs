@@ -1,0 +1,25 @@
+var isOn = false;
+
+draw = function() {
+    noStroke();
+
+    // the wall and the light
+    if (isOn) {
+        background(255, 240, 190);
+        fill(255, 220, 0);
+    } else {
+        background(60, 60, 80);
+        fill(100, 100, 120);
+    }
+    ellipse(150, 170, 120, 120);
+
+    // the switch
+    fill(255, 255, 255);
+    rect(300, 170, 50, 80);
+};
+
+mouseClicked = function() {
+    if (mouseX > 300 && mouseX < 350) {
+        isOn = !isOn;
+    }
+};

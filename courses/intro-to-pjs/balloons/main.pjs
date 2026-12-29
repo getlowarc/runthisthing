@@ -1,0 +1,13 @@
+background(190, 225, 255);
+
+var drawBalloon = function(x, y, size, red) {
+    stroke(80, 80, 80);
+    line(x, y + size / 2, x, y + size * 1.5);
+    noStroke();
+    fill(red, 80, 160);
+    ellipse(x, y, size * 0.85, size);
+};
+
+drawBalloon(100, 150, 80, 255);
+drawBalloon(230, 100, 120, 120);
+drawBalloon(330, 230, 50, 0);

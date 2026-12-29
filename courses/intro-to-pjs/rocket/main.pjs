@@ -1,0 +1,18 @@
+var y = 400;
+
+draw = function() {
+    background(20, 20, 60);
+    noStroke();
+
+    // the fire
+    fill(255, 150, 0);
+    triangle(185, y + 40, 215, y + 40, 200, y + 80);
+
+    // the rocket
+    fill(230, 230, 230);
+    rect(180, y - 40, 40, 80);
+    fill(230, 60, 60);
+    triangle(180, y - 40, 220, y - 40, 200, y - 80);
+
+    y = y - 2;
+};

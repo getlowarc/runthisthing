@@ -1,0 +1,22 @@
+var bigX = 0;
+var bigSpeed = 1;
+var smallX = 0;
+var smallSpeed = 3;
+
+draw = function() {
+    background(30, 120, 180);
+    noStroke();
+
+    // the big one
+    fill(255, 150, 50);
+    ellipse(bigX, 140, 120, 70);
+    triangle(bigX - 50, 140, bigX - 90, 105, bigX - 90, 175);
+
+    // the small one
+    fill(255, 230, 80);
+    ellipse(smallX, 290, 60, 35);
+    triangle(smallX - 25, 290, smallX - 45, 270, smallX - 45, 310);
+
+    bigX = bigX + bigSpeed;
+    smallX = smallX + smallSpeed;
+};

@@ -1,0 +1,21 @@
+var balls = [
+    { x: 80, y: 60, size: 40, speed: 3 },
+    { x: 200, y: 150, size: 70, speed: 2 },
+    { x: 320, y: 250, size: 30, speed: 5 }
+];
+
+draw = function() {
+    background(20, 50, 75);
+    noStroke();
+    fill(255, 200, 0);
+
+    for (var i = 0; i < balls.length; i++) {
+        var ball = balls[i];
+        ellipse(ball.x, ball.y, ball.size, ball.size);
+
+        ball.y = ball.y + ball.speed;
+        if (ball.y > 400 - ball.size / 2 || ball.y < ball.size / 2) {
+            ball.speed = -ball.speed;
+        }
+    }
+};

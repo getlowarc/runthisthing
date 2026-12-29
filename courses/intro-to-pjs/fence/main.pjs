@@ -1,0 +1,16 @@
+background(150, 210, 255);
+noStroke();
+
+// the grass
+fill(90, 180, 90);
+rect(0, 290, 400, 110);
+
+// the boards
+fill(240, 240, 230);
+for (var x = 10; x < 400; x = x + 50) {
+    rect(x, 180, 40, 140, 8);
+}
+
+// the rails
+rect(0, 210, 400, 14);
+rect(0, 270, 400, 14);

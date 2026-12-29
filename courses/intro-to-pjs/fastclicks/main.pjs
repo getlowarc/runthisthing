@@ -1,0 +1,33 @@
+var scene = "start";
+var score = 0;
+var time = 300;
+
+draw = function() {
+    background(20, 50, 75);
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(28);
+
+    if (scene === "start") {
+        text("Click as fast as you can!", 200, 200);
+    } else if (scene === "play") {
+        text("Score: " + score, 200, 170);
+        text("Time: " + ceil(time / 60), 200, 220);
+
+        time = time - 1;
+        if (time <= 0) {
+            scene = "over";
+        }
+    } else {
+        text("You got " + score, 200, 170);
+        text("Click to play again", 200, 220);
+    }
+};
+
+mouseClicked = function() {
+    if (scene === "play") {
+        score = score + 1;
+    } else {
+        scene = "play";
+    }
+};

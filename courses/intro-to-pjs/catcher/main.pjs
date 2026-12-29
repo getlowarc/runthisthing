@@ -1,0 +1,13 @@
+draw = function() {
+    background(150, 210, 255);
+    noStroke();
+
+    // the grass
+    fill(90, 180, 90);
+    rect(0, 350, 400, 50);
+
+    // the basket
+    var x = constrain(mouseX, 50, 350);
+    fill(170, 110, 60);
+    rect(x - 50, 330, 100, 40, 10);
+};

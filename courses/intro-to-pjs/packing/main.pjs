@@ -1,0 +1,13 @@
+var bag = ["map", "flashlight", "snacks"];
+
+bag.push("rope");
+
+background(255, 240, 210);
+fill(90, 60, 40);
+textSize(32);
+text("Don't forget:", 40, 60);
+
+textSize(26);
+for (var i = 0; i < bag.length; i++) {
+    text("- " + bag[i], 60, 110 + i * 40);
+}

@@ -1,0 +1,9 @@
+var middle = function(a, b) {
+    a + b / 2;
+};
+
+background(20, 50, 75);
+fill(255, 255, 255);
+textAlign(CENTER, CENTER);
+textSize(20);
+text("The middle of 10 and 20 is " + middle(10, 20), 200, 200);

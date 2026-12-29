@@ -1,0 +1,14 @@
+background(150, 210, 255);
+noStroke();
+
+// the ground
+fill(90, 180, 90);
+rect(0, 260, 400, 140);
+
+// x and y are the top left corner of the walls
+var drawHouse = function(x, y) {
+    fill(230, 200, 150);
+    rect(x, y, 80, 70);
+};
+
+drawHouse(40, 220);

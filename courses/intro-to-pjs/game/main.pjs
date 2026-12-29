@@ -1,0 +1,24 @@
+var scene = "start";
+var score = 0;
+
+draw = function() {
+    background(20, 50, 75);
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(32);
+
+    if (scene === "start") {
+        text("Name Your Game", 200, 200);
+    } else if (scene === "play") {
+        // the game goes here
+
+    } else {
+        // what they see when it's over
+
+    }
+};
+
+mouseClicked = function() {
+    // what a click does on each screen
+
+};

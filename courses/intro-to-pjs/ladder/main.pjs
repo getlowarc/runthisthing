@@ -1,0 +1,12 @@
+background(255, 220, 170);
+noStroke();
+fill(130, 80, 40);
+
+// the sides
+rect(130, 0, 14, 400);
+rect(256, 0, 14, 400);
+
+// the rungs
+for (var y = 30; y < 200; y = y + 40) {
+    rect(130, y, 140, 12);
+}

@@ -1,0 +1,19 @@
+import { optional, type Goal, type Ran } from "../../src/goals.ts";
+
+// a click could be on a button, so these try the whole picture until it does something
+const click = "mouseX = 20 + i % 10 * 40; mouseY = 20 + floor(i / 10) * 40; (mouseClicked || mousePressed || mouseReleased)()";
+const answers = ({ got }: Ran) => got as [scene: string, score: number][];
+/** Plays it the same way twice with random turned off, once with everything to one side and once to the other */
+const both = `const real = random; random = (low = 1, high) => high === undefined ? low / 2 : (low + high) / 2;
+  try { for (const [at, keys] of [[60, [LEFT, UP]], [340, [RIGHT, DOWN]]]) again({}, 40, \`if (!i) scene = "play"; mouseX = mouseY = \${at}; keyIsPressed = true; keyCode = \${JSON.stringify(keys)}[i % 2]; if (i % 10 === 5) { if (keyPressed) keyPressed(); if (\${at} > 200) (mouseClicked || mousePressed || mouseReleased || (() => {}))(); }\`); } finally { random = real; }`;
+
+export default [
+  ["Start the game with a click", ran => answers(ran)[0]![0] === "start" && answers(ran).some(([scene]) => scene === "play"), `again({ scene: "start" }, 101, "if (i && scene === 'start') { ${click.replace("i %", "(i - 1) %").replace("i /", "(i - 1) /")} } [scene, score]")`],
+  ["Make something they control with the mouse or the arrow keys", ({ drewFrames }) => { const half = drewFrames.length / 2; return JSON.stringify(drewFrames.slice(0, half)) !== JSON.stringify(drewFrames.slice(half)); }, both],
+  ["Make the score go up", ({ code }) => /\bscore\s*(\+\+|\+=|=(?!=)[^;]*\bscore\b[^;]*\+|=(?!=)[^;]*\+[^;]*\bscore\b)|\+\+\s*score\b/.test(code)],
+  ["Write the score on the screen", ({ drewWords }) => drewWords.some(w => /\b4[78]\b/.test(w)), `for (const at of ["play", "over"]) again({}, 1, "scene = '" + at + "'; score = 47")`],
+  ["Set scene to \"over\" when the game ends", ({ code }) => /\bscene\s*=\s*["'`]over["'`]/.test(code)],
+  ["Start over with a click, and put the score back at 0", ran => answers(ran).some(([scene, score]) => scene !== "over" && Math.abs(score) < 1), `again({}, 201, "if (!i) { scene = 'over'; score = 50; } if (i && !(scene === 'play')) { ${click.replace("i %", "(i - 1) % 100 %").replace("i /", "(i - 1) % 100 /")} } [scene, score]")`],
+  optional("Make a variable called best that remembers the highest score", ({ got, code }) => typeof got === "number" && /\bbest\s*=\s*(?!=|\d)/.test(code), "best"),
+  optional("Use a list to have more than one of something", ({ code }) => /\.push\s*\(|=\s*\[/.test(code)),
+] satisfies Goal[];
