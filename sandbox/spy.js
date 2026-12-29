@@ -1,6 +1,6 @@
 // Runs inside every program. Sends RunThisThing its console, its size if it's only a canvas, and a picture when asked
 // ponytail: video calls ignore the rules in _headers and give away your IP address, so they're gone. A page inside the
-// program can still get them back, until browsers support webrtc 'block'
+// program can still get them back. No browser has a rule against that yet
 const spy = () => {
   delete window.RTCPeerConnection;
   delete window.webkitRTCPeerConnection;

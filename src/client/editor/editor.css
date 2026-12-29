@@ -106,6 +106,10 @@
 .editor .cm-editor.cm-focused { outline: none; }
 .editor .cm-scroller { font-family: ui-monospace, Consolas, monospace; line-height: 1.5; }
 .editor .cm-gutters { border: 0; background: var(--gutter, light-dark(#e8e8e8, #111)); color: var(--quiet); }
+.editor .cm-foldGutter span { display: block; width: 18px; height: 1.5em; cursor: pointer; font-size: inherit; text-indent: -99px; overflow: hidden; background: currentColor; mask: var(--down) center / 18px no-repeat; }
+.editor .cm-foldGutter span[title="Unfold line"] { rotate: -90deg; }
+.editor .cm-foldGutter span:hover { color: var(--text); }
+.editor .cm-foldPlaceholder { padding: 0 4px; border: 1px solid var(--border); background: var(--card); color: var(--quiet); }
 .editor .cm-indent { background: repeating-linear-gradient(to right, var(--press) 0 1px, transparent 1px var(--unit)) 6px 0 / var(--indent) 100% no-repeat; }
 .editor :is(.cm-activeLine, .cm-activeLineGutter) { background-color: color-mix(in srgb, var(--hover), transparent 50%); }
 .editor .cm-cursor.cm-cursor { border-left-color: var(--text); }

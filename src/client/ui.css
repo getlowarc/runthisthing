@@ -1,6 +1,7 @@
 /* Styles for the whole site */
 
 :root {
+  --down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E"); /* the chevron-down icon */
   color-scheme: light dark;
   accent-color: var(--main);
   --bg: light-dark(#fff, #1c1c1c);
@@ -154,7 +155,7 @@ select::picker-icon {
   height: 20px;
   margin-right: -4px;
   background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
+  mask: var(--down);
 }
 ::picker(select) {
   box-sizing: border-box;
