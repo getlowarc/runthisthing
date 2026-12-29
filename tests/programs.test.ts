@@ -2242,3 +2242,35 @@ test("bad words get starred in text and refused in names", async () => {
   assert.equal(post.text, "∗∗∗∗ it");
   close();
 });
+
+test("votes from new people don't count yet", async () => {
+  const { call, db, close } = await start();
+  const id = (await call("POST", "/", "a", { name: "Dodge", files: { "main.js": "1" } })).data.id, post = (await call("POST", "/posts", "a", { text: "hi" })).data.id, comment = (await call("POST", `/posts/${post}/comments`, "a", { text: "hey" })).data.id;
+  db.exec("UPDATE people SET approved = 0 WHERE id IN ('b', 'c')");
+  assert.deepEqual([(await call("PUT", `/${id}/like`, "b")).status, (await call("PATCH", `/posts/${post}/comments/${comment}`, "b", { vote: 1 })).status, (await call("PATCH", `/posts/${post}`, "b", { vote: 1 })).status], [200, 200, 200]);
+  const seen = async (who: string) => [(await call("GET", "/?sort=trending", who)).data.programs[0].likes, (await call("GET", "/" + id, who)).data.likes,
+    (await call("GET", "/posts", who)).data.find((p: any) => p.id === post).up, (await call("GET", `/posts/${post}/comments`, who)).data.find((c: any) => c.id === comment).up];
+  assert.deepEqual([await seen("a"), await seen("c"), (await call("GET", "/" + id, "b")).data.likes], [[1, 1, 0, 0], [1, 1, 0, 0], 2]); // you still see your own
+  db.exec("UPDATE people SET joined = joined - 259201000 WHERE id = 'b'");
+  assert.deepEqual(await seen("a"), [2, 2, 1, 1]);
+  close();
+});
+
+test("a moderator can block someone's connection from making accounts", async () => {
+  const { call, db, close } = await start();
+  db.exec(`INSERT INTO moderators (person) VALUES ('c'); INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('a', '', 'a@x', 1, 0, 0);
+    INSERT INTO "session" (id, expiresAt, token, createdAt, updatedAt, ipAddress, userId) VALUES ('1', 9e15, 'x', '2026-01-01', 0, '203.0.113.1', 'a'), ('2', 9e15, 'y', '2026-02-01', 0, '203.0.113.2', 'a')`);
+  await call("POST", "/people/orbitkid/report", "b", { reason: "Spam" });
+  await call("POST", "/people/mossy/report", "a", { reason: "Spam" });
+  const act = (who: string, body: object) => (db.exec("UPDATE reports SET closed = NULL"), call("POST", `/reports/person/${who === "orbitkid" ? "a" : "b"}`, "c", body));
+  const blocked = () => (db.prepare("SELECT network, person, until FROM blocked_networks").all() as any[]).map(b => [b.network, b.person, Math.round((b.until - Date.now()) / 86400000)]);
+  assert.equal((await act("orbitkid", { block: true })).status, 400); // only along with a suspension
+  assert.deepEqual([(await act("orbitkid", { suspend: 7 })).data, blocked()], [{ waiting: false }, []]); // only if they ask
+  assert.deepEqual([(await act("orbitkid", { suspend: 1, block: true })).data.blocked, blocked()], [true, [["203.0.113.2", "a", 30]]]);
+  assert.deepEqual([(await act("orbitkid", { suspend: 0, block: true })).data.blocked, blocked()], [true, [["203.0.113.2", "a", 30]]]);
+  assert.ok((await call("GET", "/suspensions", "c")).data[0].blocked > Date.now());
+  assert.equal((await act("mossy", { suspend: 1, block: true })).data.blocked, false); // never signed in
+  await call("POST", "/suspensions/a", "c", { action: "lift", yes: true });
+  assert.deepEqual(blocked(), []);
+  close();
+});

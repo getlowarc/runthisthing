@@ -4,7 +4,7 @@ import { isMenuOpen, withMenu } from "./menu.ts";
 import { nickClass, splitEmoji } from "../effects.ts";
 import { api, call } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
-import { clearToasts, noteRow, watchNotes } from "./notes.ts";
+import { clearToasts, formatNotes, noteRow, watchNotes } from "./notes.ts";
 import { profileOf } from "./people/bond.ts";
 import { goTo, send } from "./send.ts";
 import { tell } from "./tell.ts";
@@ -230,6 +230,7 @@ const draw = (me: Me) => {
     if (e.newState !== "open") return;
     const { data: list, error } = await api("/notifications");
     if (error) return void tell(error);
+    await formatNotes(list);
     $("notes-list").innerHTML = list.length ? list.map(noteRow).join("") : `<p class="none">No notifications yet.</p>`;
     clearToasts();
     if (!user?.unread && !list.some((n: { new?: number }) => n.new)) return;

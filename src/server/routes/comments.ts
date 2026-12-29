@@ -1,7 +1,7 @@
 // Comments on programs, posts and lessons: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { effectOf, report, talksAt, tooNew } from "../things.ts";
+import { counts, effectOf, report, talksAt, tooNew } from "../things.ts";
 import { clean } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
 import { moderators } from "./reports.ts";
@@ -32,8 +32,8 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     const { results } = await db.prepare(`
       SELECT c.id, c.parent, c.text, c.created, c.edited, c.pinned, c.locked, c.deleted, iif(c.deleted, NULL, o.name) AS by, iif(c.deleted, NULL, o.nick) AS byNick, iif(c.deleted, NULL, ${effectOf("o")}) AS byEffect,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture AND NOT c.deleted) AS img,
-        (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = 1 AND person <> ?2) AS up,
-        (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = -1 AND person <> ?2) AS down,
+        (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = 1 AND person <> ?2 AND ${counts("comment_votes.person")}) AS up,
+        (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = -1 AND person <> ?2 AND ${counts("comment_votes.person")}) AS down,
         (SELECT vote FROM comment_votes WHERE comment = c.id AND person = ?2) AS vote,
         EXISTS (SELECT 1 FROM muted_threads WHERE comment = c.id AND person = ?2) AS muted,
         EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2) AS reported,

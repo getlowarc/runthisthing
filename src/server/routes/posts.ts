@@ -1,7 +1,7 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { effectOf, report, talksAt, tooNew } from "../things.ts";
+import { counts, effectOf, report, talksAt, tooNew } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
@@ -21,8 +21,8 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
         p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, ${type.replace("AS type", "AS programType")}, (SELECT name FROM people WHERE id = p.owner) AS programBy, (SELECT nick FROM people WHERE id = p.owner) AS programNick,
         (SELECT count(*) FROM comments WHERE post = w.id AND deleted = 0) AS count,
-        (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = 1 AND person <> ?1) AS up,
-        (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = -1 AND person <> ?1) AS down,
+        (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = 1 AND person <> ?1 AND ${counts("post_votes.person")}) AS up,
+        (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = -1 AND person <> ?1 AND ${counts("post_votes.person")}) AS down,
         (SELECT vote FROM post_votes WHERE post = w.id AND person = ?1) AS vote,
         EXISTS (SELECT 1 FROM muted_posts WHERE post = w.id AND person = ?1) AS muted,
         coalesce((SELECT 1 + best FROM follows WHERE person = ?1 AND follows = w.author), 0) AS you,
@@ -33,7 +33,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author)
-      ORDER BY ${req.query.sort === "top" ? "(SELECT coalesce(sum(vote), 0) FROM post_votes WHERE post = w.id) DESC," : ""} w.created DESC LIMIT CASE WHEN ?6 <> '' THEN 300 WHEN ?5 <> '' THEN 30 ELSE -1 END`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000, String(req.query.team ?? ""), String(req.query.by ?? "")).all();
+      ORDER BY ${req.query.sort === "top" ? `(SELECT coalesce(sum(vote), 0) FROM post_votes WHERE post = w.id AND ${counts("post_votes.person")}) DESC,` : ""} w.created DESC LIMIT CASE WHEN ?6 <> '' THEN 300 WHEN ?5 <> '' THEN 30 ELSE -1 END`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000, String(req.query.team ?? ""), String(req.query.by ?? "")).all();
     res.json(results);
   });
 

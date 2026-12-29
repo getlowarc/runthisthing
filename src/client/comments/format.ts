@@ -59,4 +59,12 @@ md.renderer.rules.link_open = (tokens, i, options, _env, self) => {
   return self.renderToken(tokens, i, options);
 };
 
+// _underline_. Regular markdown makes that italic, and __this__ bold
+for (const way of ["em", "strong"]) for (const [when, slash] of [["open", ""], ["close", "/"]]) md.renderer.rules[`${way}_${when}`] = (tokens, i) => `<${slash}${tokens[i]!.markup[0] === "_" ? "u" : way}>`;
+
+const esc = md.utils.escapeHtml;
+/** All on one line, for notifications. They're links already, so nothing in it can be pressed */
+export const brief = (text: string) => md.parse(text, {}).map(t => t.type === "fence" ? `<code>${esc(t.content.trim())}</code>` : (t.children ?? []).map((c, i, all) =>
+  c.type === "text" ? esc(c.content) : c.type === "code_inline" ? `<code>${esc(c.content)}</code>` : c.type.endsWith("break") ? " " : c.type === "spoiler_open" ? `<span class="spoiler">` : c.type === "spoiler_close" ? "</span>"
+    : /^(strong|em|s)_/.test(c.type) ? md.renderer.rules[c.type]?.(all, i, md.options, {}, md.renderer) ?? `<${c.nesting < 0 ? "/" : ""}${c.tag}>` : "").join("")).filter(Boolean).join(" ");
 export const format = (text: string) => md.render(text);

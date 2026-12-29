@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
 import { canTurnOff } from "../../noteKinds.ts";
-import { effectOf, report, talksAt, things } from "../things.ts";
+import { counts, effectOf, report, talksAt, things } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { by, canSee, card, has, hidden, img, searchFrom, type } from "./programs.ts";
 import { yourTeams } from "./teams.ts";
@@ -169,7 +169,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     const page = Math.max(0, Math.min(1e6, Math.trunc(Number(req.query.page)) || 0));
     const { results } = await db.prepare(`
       SELECT c.id, c.text, c.created, c.edited, c.parent IS NOT NULL AS reply, c.program, c.lesson, p.name AS programName, a.name AS postBy, a.nick AS postNick,
-        1 + (SELECT coalesce(sum(vote), 0) FROM comment_votes WHERE comment = c.id) AS score
+        1 + (SELECT coalesce(sum(vote), 0) FROM comment_votes WHERE comment = c.id AND ${counts("comment_votes.person")}) AS score
       FROM comments c LEFT JOIN programs p ON p.id = c.program LEFT JOIN posts w ON w.id = c.post LEFT JOIN people a ON a.id = w.author
       WHERE c.author = (SELECT id FROM people WHERE name = ?1) AND c.deleted = 0 AND (c.program IS NULL OR c.program IN (SELECT id FROM programs WHERE private = 0))
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2)

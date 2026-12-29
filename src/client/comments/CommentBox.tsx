@@ -14,6 +14,7 @@ addEventListener("mouseup", () => { pressed = false; }, true);
 const ways: [string, string, string][] = [
   ["**", "bold", "**"],
   ["*", "italic", "*"],
+  ["_", "underline", "_"],
   ["~~", "crossed out", "~~"],
   ["||", "spoiler", "||"],
   ["`", "code", "`"],

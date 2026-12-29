@@ -2,6 +2,7 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
 import { urgent } from "../../reasons.ts";
+import { networks } from "../networks.ts";
 import { allFine, checkSoon, known, picturesIn, show } from "../pictures.ts";
 import { keepCopy, talksAt, things } from "../things.ts";
 import { vote, voters } from "../votes.ts";
@@ -82,11 +83,11 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
   });
 
   // remove: true removes it, "account" votes to delete the whole account (or takes it back, with yes: false), "name" gives them a random username. A profile only gets cleared.
-  // suspend: how many days, 0 is until someone lifts it. copy: save a locked copy first
+  // suspend: how many days, 0 is until someone lifts it. block: no new accounts from their connection either, for 30 days. copy: save a locked copy first
   router.post("/reports/:kind/:target", async (req, res) => {
-    const me = await moderator(req), { kind, target } = req.params, { remove = false, suspend, copy, yes = true } = req.body ?? {}, thing = things[kind], now = Date.now();
+    const me = await moderator(req), { kind, target } = req.params, { remove = false, suspend, block = false, copy, yes = true } = req.body ?? {}, thing = things[kind], now = Date.now();
     if (!me) return void res.status(403).json({ error: "Only moderators can do that." });
-    if ((!thing && kind !== "site") || ![false, true, ...kind === "person" ? ["account", "name"] : []].includes(remove) || ![undefined, 0, 1, 7, 30].includes(suspend) || typeof yes !== "boolean" || !yes && remove !== "account") return void res.status(400).json({ error: "That request doesn't look right." });
+    if ((!thing && kind !== "site") || ![false, true, ...kind === "person" ? ["account", "name"] : []].includes(remove) || ![undefined, 0, 1, 7, 30].includes(suspend) || typeof yes !== "boolean" || typeof block !== "boolean" || block && suspend === undefined || !yes && remove !== "account") return void res.status(400).json({ error: "That request doesn't look right." });
     // the reason most people gave
     const open = await db.prepare("SELECT reason FROM reports WHERE kind = ? AND target = ? AND closed IS NULL GROUP BY reason ORDER BY count(*) DESC LIMIT 1").bind(kind, target).first<{ reason: string }>();
     if (!open) return void res.status(409).json({ error: "Someone already dealt with this." });
@@ -122,7 +123,9 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     if (canLock && !has) await db.prepare("DELETE FROM votes WHERE kind IN ('suspend', 'lift') AND target = ?").bind(who).run(); // left over from an old one
     const until = suspend === 0 && canLock && has?.until !== null && await vote(db, "suspend", who, me) ? null : now + (suspend || 30) * day;
     const lock = canLock && (!has || has.until !== null && (until === null || until > has.until));
+    const network = block && canLock ? await networks(db).last(who) : null;
     const work = [
+      ...network ? [db.prepare("INSERT INTO blocked_networks VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET network = excluded.network, until = excluded.until").bind(network, who, now + 30 * day)] : [],
       ...lock && until === null ? [db.prepare("DELETE FROM votes WHERE kind = 'suspend' AND target = ?").bind(who)] : [],
       ...remove && remove !== "account" && found ? [tell(remove === "name" ? "name" : kind, found.what)] : [],
       ...remove === "name" ? [db.prepare("DELETE FROM verification WHERE identifier = 'username:' || ?").bind(target)] : [], // or an old link could bring one back
@@ -140,7 +143,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     if (held && !remove && !waiting) await allFine(db, target);
     if (work.length) await db.batch(work); // a vote that's still waiting has nothing else to do
     if (held && !remove && !waiting) checkSoon(db, target); // it might have been saved while it was hidden
-    res.json({ waiting });
+    res.json({ waiting, ...block && { blocked: !!network } });
   });
 
   // who can't comment or post yet
@@ -160,8 +163,8 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
 
   router.get("/suspensions", async (req, res) => {
     if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
-    const { results } = await db.prepare(`SELECT o.id, o.name, o.nick, s.until, (SELECT name FROM people WHERE id = s.by) AS by, ${voters("'lift'", "o.id")} AS lift, ${voters("'suspend'", "o.id")} AS forever,
-      (SELECT count(*) FROM notes WHERE kind = 'person' AND target = o.id) AS notes FROM suspensions s JOIN people o ON o.id = s.person WHERE s.until IS NULL OR s.until > ? ORDER BY s.created DESC`).bind(Date.now()).all<{ lift: string; forever: string }>();
+    const { results } = await db.prepare(`SELECT o.id, o.name, o.nick, s.until, (SELECT name FROM people WHERE id = s.by) AS by, (SELECT until FROM blocked_networks WHERE person = o.id AND until > ?1) AS blocked, ${voters("'lift'", "o.id")} AS lift, ${voters("'suspend'", "o.id")} AS forever,
+      (SELECT count(*) FROM notes WHERE kind = 'person' AND target = o.id) AS notes FROM suspensions s JOIN people o ON o.id = s.person WHERE s.until IS NULL OR s.until > ?1 ORDER BY s.created DESC`).bind(Date.now()).all<{ lift: string; forever: string }>();
     res.json(results.map(r => ({ ...r, lift: JSON.parse(r.lift), forever: JSON.parse(r.forever) })));
   });
 
@@ -175,7 +178,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     if (!s || !lift && s.until === null) return void res.status(409).json({ error: "Someone already dealt with this." });
     const enough = await vote(db, lift ? "lift" : "suspend", id, me, yes);
     if (yes && (enough || lift && s.until !== null && s.by === me)) await db.batch([
-      ...lift ? [db.prepare("DELETE FROM suspensions WHERE person = ?").bind(id)] : [
+      ...lift ? [db.prepare("DELETE FROM suspensions WHERE person = ?").bind(id), db.prepare("DELETE FROM blocked_networks WHERE person = ?").bind(id)] : [
         db.prepare("UPDATE suspensions SET until = NULL WHERE person = ?").bind(id),
         db.prepare("INSERT INTO removals (person, kind, created) VALUES (?, 'suspended', ?)").bind(id, now),
       ],
