@@ -1,4 +1,5 @@
 // File tree, open files, editor and the running program
+import { Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { readSettings } from "../../programSettings.ts";
@@ -37,7 +38,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const [draft] = useState(() => saved && readDraft(saved.id ?? saved.kind));
   const [files, setFiles] = useState<Files>(() => draft ? new Map(Object.entries(draft.files)) : start);
   const still = useRef(saved?.thumb ?? "");
-  const saving = useSaving(files, saved, draft, () => runner.current?.picture() ?? Promise.resolve(still.current));
+  const saving = useSaving(files, saved, draft, () => runner.current?.picture() ?? Promise.resolve(still.current), (...both) => onCombine(...both));
   const [tabs, setTabs] = useState(() => [mainOf(files)].filter(f => f !== undefined));
   const [active, setActive] = useState<string | undefined>(tabs[0]);
   const [shown, setShown] = useShown("program");
@@ -124,6 +125,20 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
     setFiles(old => paths.reduce<Files>(remove, old));
     keepTabs(tabs.filter(t => !gone(t)));
     for (const p of [...states.current.keys()]) if (gone(p)) states.current.delete(p);
+  };
+
+  /** Somebody else's changes just went in. Your cursor and undo stay */
+  const onCombine: Parameters<typeof useSaving>[4] = (both, edits) => {
+    for (const [path, state] of states.current) {
+      const text = both.get(path);
+      if (text === undefined) { states.current.delete(path); continue; }
+      const change = { changes: edits(state.doc.toString(), text), annotations: Transaction.addToHistory.of(false) };
+      if (path === active) view.current?.dispatch(change);
+      else states.current.set(path, state.update(change).state);
+    }
+    if (active && isBlocks(active) && both.get(active) !== files.get(active)) setMoves(n => n + 1);
+    setFiles(both);
+    keepTabs(tabs.filter(t => both.has(t)));
   };
 
   const menuFor = (path: string): Item[] => [

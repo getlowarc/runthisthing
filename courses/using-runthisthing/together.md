@@ -16,16 +16,16 @@ Developers can save, change the settings, and accept suggestions. Only the owner
 
 You can **Remove** someone whenever you need to. If you're done with the program, **Make Owner** gives it to another developer. They have to say yes to that too.
 
-## Don't Save Over Each Other
+## Working at the Same Time
 
-You can't see each other type. If somebody saves while you have the code open, you'll get this when you save:
+You can't see each other type, but you can both work on it. If somebody saves while you have the code open, your next save puts your changes in with theirs.
 
-> A newer version was saved after you opened this.
+If you both changed the same part, it compares them for you. Red lines are theirs, and green lines are what goes in instead. Pick one, then press **Save**:
 
-- **Save Mine** keeps yours, and theirs is gone.
-- **Open Newest** opens theirs, and your changes are gone.
+- **Keep Mine** uses yours for that part.
+- **Keep Theirs** uses theirs for that part.
 
-Neither one is great, so don't work on it at the same time. Say in the **Discussion** tab when you're starting and when you're done. If you both want to work, one of you can [fork it and send the changes](suggesting.md).
+Everything else still gets combined. It only looks at the text, so run the program after to make sure it still works. Say in the **Discussion** tab what you're working on, so you don't both do the same thing.
 
 ## Teams
 
