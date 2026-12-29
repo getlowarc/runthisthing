@@ -8,9 +8,9 @@ There's one house so far, and it's kind of plain. Make a town out of it. You'll 
 2. **Make sure all of it moves.** Every number for where something goes needs `x` or `y` in it. If the door stays behind when the house moves, it has a plain number.
 3. **Build some more.** Call `drawHouse` until there are at least four.
 4. **Plant some trees.** Make a `drawTree` function that takes an `x` and a `y` too.
-5. **Count the people.** Four people live in every house. Make a function called `people` that you tell how many houses there are, and it gives back how many people that is. So `people(3)` gives back `12`. Then write it somewhere, like on a sign.
+5. **Count the people.** Four people live in every house. Make a function called `people` that takes how many houses there are, and returns how many people that is. So `people(3)` is `12`. Then use `text` to write it somewhere, like on a sign.
 
-`text` can go around the answer from your function:
+You can put your function right inside `text`. If you have 4 houses:
 
 ```js
 text("Population: " + people(4), 20, 40);

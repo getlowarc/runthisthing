@@ -12,8 +12,8 @@ const resizes = ({ shapes, drew, got }: Ran) => {
 export default [
   ["Draw the other eye", ran => eyesOf(ran).length > 0],
   ["Draw a mouth", ran => eyesOf(ran).some(([a, b]) => ran.shapes.some(s => s.y > Math.max(a.y, b.y) + 5 && s.x > a.x - 10 && s.x < b.x + 10 && !(isOn(a, s) && isOn(b, s))))],
-  ["Add something else", ({ shapes }) => shapes.length >= 5],
-  ["Make all of it grow and shrink with size", resizes, "again({ size: size * 2 }), [x, y, size]"],
+  ["Add something else, like ears or a hat", ({ shapes }) => shapes.length >= 5],
+  ["Use size for every part, so it all grows and shrinks together", resizes, "again({ size: size * 2 }), [x, y, size]"],
   optional("Make a variable called eyeSize, and use it for both eyes", ({ drew }) => drew.filter(s => Math.abs(s.w - 7) < .1).length >= 2, "again({ eyeSize: 7 })"),
-  optional("Write its name under it", ({ calls, got }) => calls.some(c => c[0] === "text" && String(c[1]).trim() && Number(c[3]) > Number(got)), "y"),
+  optional("Write the face's name under it", ({ calls, got }) => calls.some(c => c[0] === "text" && String(c[1]).trim() && Number(c[3]) > Number(got)), "y"),
 ] satisfies Goal[];

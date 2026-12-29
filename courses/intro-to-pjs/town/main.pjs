@@ -12,3 +12,7 @@ var drawHouse = function(x, y) {
 };
 
 drawHouse(40, 220);
+
+// make a drawTree function here
+
+// make a people function here

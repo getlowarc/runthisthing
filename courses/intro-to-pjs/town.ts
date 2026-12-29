@@ -9,12 +9,12 @@ const two = (name: string) => `${name}(50, 60, 80); ${name}(250, 160, 80)`;
 const loops = /\b(for|while)\b[^]*\bdrawHouse\s*\(/;
 
 export default [
-  ["Give the house a roof and a door", ({ drew }) => drew.length >= 3, "drawHouse(50, 60, 80)"],
-  ["Make the whole house go where it's told", ran => movesAll(ran) && ran.drew.length >= 6, two("drawHouse")],
-  ["Put in at least four houses", ({ code }) => (code.match(/(?<!function\s+)\bdrawHouse\s*\(/g) ?? []).length >= 4 || loops.test(code)],
-  ["Make drawTree draw a tree where it's told", movesAll, two("drawTree")],
-  ["Make people give back 4 for every house", ({ got }) => like(got, [12, 0, 40]), "[people(3), people(0), people(10)]"],
-  ["Write how many people live there", ({ words }) => words.some(w => /\d/.test(w))],
-  optional("Add a size to drawHouse, after x and y", ({ drew }) => drew.length >= 2 && drew.length % 2 === 0 && drew[drew.length / 2]!.w > drew[0]!.w * 1.5, "drawHouse(50, 60, 40); drawHouse(50, 60, 160)"),
-  optional("Make something random every time it runs", ({ drewFrames: [a, b] }) => !!a && JSON.stringify(a) !== JSON.stringify(b), "again(); again()"),
+  ["Give the house a roof and a door, inside drawHouse", ({ drew }) => drew.length >= 3, "drawHouse(50, 60, 80)"],
+  ["Use x and y for every part of the house, so it all moves together", ran => movesAll(ran) && ran.drew.length >= 6, two("drawHouse")],
+  ["Draw at least four houses with drawHouse", ({ code }) => (code.match(/(?<!function\s+)\bdrawHouse\s*\(/g) ?? []).length >= 4 || loops.test(code)],
+  ["Write a drawTree(x, y) function that draws a tree at that spot", movesAll, two("drawTree")],
+  ["Write a people(houses) function that returns 4 for each house, so people(3) is 12", ({ got }) => like(got, [12, 0, 40]), "[people(3), people(0), people(10)]"],
+  ["Use text to write how many people live in your town", ({ words }) => words.some(w => /\d/.test(w))],
+  optional("Give drawHouse a third number for its size, like drawHouse(40, 220, 80)", ({ drew }) => drew.length >= 2 && drew.length % 2 === 0 && drew[drew.length / 2]!.w > drew[0]!.w * 1.5, "drawHouse(50, 60, 40); drawHouse(50, 60, 160)"),
+  optional("Use random, so your town is different every time it runs", ({ drewFrames: [a, b] }) => !!a && JSON.stringify(a) !== JSON.stringify(b), "again(); again()"),
 ] satisfies Goal[];

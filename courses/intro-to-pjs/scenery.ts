@@ -8,7 +8,7 @@ const follows = (ran: Ran, ways: ("x" | "y")[], toward: number[]) => each(ran).s
 
 export default [
   ["Make something move by itself", ran => moves({ ...ran, frames: ran.drewFrames }), still],
-  ["Make something else move at another speed", ran => new Set(each(ran).map(([, , , , , a, b]) => `${(b!.x - a!.x).toFixed(1)},${(b!.y - a!.y).toFixed(1)}`).filter(speed => !/^-?0\.0,-?0\.0$/.test(speed))).size > 1, still],
+  ["Make something else move at a different speed", ran => new Set(each(ran).map(([, , , , , a, b]) => `${(b!.x - a!.x).toFixed(1)},${(b!.y - a!.y).toFixed(1)}`).filter(speed => !/^-?0\.0,-?0\.0$/.test(speed))).size > 1, still],
   ["Make something follow the mouse", ran => follows(ran, ["x", "y"], [1, -1]), back],
   optional("Make something grow, shrink or change color", ran => each(ran).some(all => all[0]!.fill !== all.at(-1)!.fill || Math.abs(all[0]!.w - all.at(-1)!.w) > .1), still),
   optional("Make something go the opposite way of the mouse", ran => follows(ran, ["x", "y"], [-1]), back),
