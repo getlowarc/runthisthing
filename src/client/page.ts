@@ -1,7 +1,7 @@
 // The header, sidebar and small helpers every page shares. Icons are from tabler/tabler-icons (MIT)
 
 import { isMenuOpen, withMenu } from "./menu.ts";
-import { splitEmoji } from "../effects.ts";
+import { nickClass, splitEmoji } from "../effects.ts";
 import { api, call } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { clearToasts, noteRow, watchNotes } from "./notes.ts";
@@ -84,7 +84,7 @@ export const avatar = (name: string, img?: string, who = "") => {
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
-export const nickname = (text: string, effect?: string) => effect ? `<span class="nick nick-${effect}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
+export const nickname = (text: string, effect?: string) => effect ? `<span class="${nickClass(effect)}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
 export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };

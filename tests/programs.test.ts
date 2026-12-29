@@ -1713,7 +1713,7 @@ test("nickname effects only show while the upgrade lasts", async () => {
   const put = async (effect?: unknown) => (await call("PUT", "/me", "a", { nick: "Orbit", effect })).status;
   assert.deepEqual([await put("gold"), await put("")], [403, 200]);
   db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
-  assert.deepEqual([await put("gold"), await put('x" onclick="'), await put(["gold"]), await put({}), await put()], [200, 400, 400, 400, 200]);
+  assert.deepEqual([await put("glow"), await put("gold shimmer"), await put("glow gold"), await put("gold fire"), await put("glow shimmer"), await put("gold "), await put("gold"), await put('x" onclick="'), await put(["gold"]), await put({}), await put()], [200, 200, 400, 400, 400, 400, 200, 400, 400, 400, 200]);
   const made = [await call("POST", "/posts", "a", { text: "hi" }), await call("POST", `/${id}/comments`, "a", { text: "hi" })];
   assert.deepEqual(made.map(m => m.data.byEffect), ["gold", "gold"]);
   const shown = async () => {
@@ -1737,9 +1737,9 @@ test("people who join before 2027 are beta testers", async t => {
   assert.deepEqual([await join("d", "early"), has("d")], [200, { joined: ends - 1, paid: 8.64e15, promo: "beta tester" }]);
   t.mock.timers.setTime(ends);
   assert.deepEqual([await join("e", "late"), has("e")], [200, { joined: ends, paid: 0, promo: null }]);
-  assert.deepEqual([await put("d", "beta"), await put("e", "beta")], [200, 403]);
+  assert.deepEqual([await put("d", "beta glow"), await put("e", "beta"), await put("e", "beta glow")], [200, 403, 403]);
   db.exec("UPDATE people SET paid = 9e15 WHERE id = 'e'"); // upgrading later doesn't make you one
-  assert.deepEqual([await put("e", "beta"), await put("e", "gold")], [403, 200]);
+  assert.deepEqual([await put("e", "beta"), await put("e", "beta glow"), await put("e", "gold")], [403, 403, 200]);
   close();
 });
 

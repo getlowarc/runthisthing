@@ -28,6 +28,9 @@ export const onSend = <T extends Said>(form: HTMLFormElement, call: (get: Get) =
   };
 };
 
+/** Shift+Enter sends, and Enter is a new line. Phones only have the button, since they press Shift by themselves to start a sentence */
+export const sends = (e: KeyboardEvent) => e.key === "Enter" && e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches;
+
 /** Goes to another page. It never finishes, so the button keeps loading until you're there */
 export const goTo = (to: string) => (location.href = to, new Promise<never>(() => {}));
 if (globalThis.window) addEventListener("pageshow", e => { if (e.persisted) for (const b of document.querySelectorAll(".btn.is-loading")) b.classList.remove("is-loading"); }); // the back button

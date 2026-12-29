@@ -2,7 +2,7 @@ You can comment on programs, posts and lessons. For a program, it's in the **Dis
 
 ![A comment with a reply under it](comment.png)
 
-On a computer, Enter sends your comment and Shift+Enter starts a new line. On a phone, press the **Comment** button.
+On a computer, Enter starts a new line and Shift+Enter sends your comment. On a phone, press the **Comment** button.
 
 To answer someone, press **Reply** under their comment. That way they find out about it.
 

@@ -72,22 +72,23 @@ export const pickRow = <P extends Program>(row: HTMLElement, { word, programs, n
 /** Which program a thumbnail is from */
 export const programOf = (img = "") => img.split("/")[3] ?? "";
 /** A picture and a banner, for a form in ask: html goes in it, and fill starts it. They come from programs' thumbnails, so nobody can upload anything */
-export const pickImages = (all: Program[], who: { name: string; nick?: string; img?: string; banner?: string }) => {
-  const programs = [...new Map(all.filter(p => p.img).map(p => [p.id, p])).values()], now = { img: who.img ?? "", banner: who.banner ?? "" };
+export const pickImages = (all: Program[], who: { name: string; nick?: string; img?: string; banner?: string }, name?: (box: HTMLElement) => string) => {
+  const programs = [...new Map(all.filter(p => p.img).map(p => [p.id, p])).values()], now = { img: who.img ?? "", banner: who.banner ?? "" }, some = programs.length || now.img || now.banner;
   return {
-    html: !programs.length && !now.img && !now.banner ? "" : `<div class="profile-top"></div>${["img", "banner"].map(name => `<input type="hidden" name="${name}"><div class="picked"></div>`).join("")}`,
+    html: (some || name ? `<div class="profile-top"></div>` : "") + (some ? ["img", "banner"].map(name => `<input type="hidden" name="${name}"><div class="picked"></div>`).join("") : ""),
     fill: (box: HTMLElement) => {
       const top = box.querySelector(".profile-top"), rows = box.querySelectorAll<HTMLElement>(".picked");
       if (!top) return;
       const show = () => {
         top.classList.toggle("has-banner", !!now.banner);
-        top.innerHTML = (now.banner && `<img class="profile-banner" src="${esc(now.banner)}" alt="">`) + `<div class="profile-who">${avatar(who.nick || who.name, now.img)}</div>`;
-        for (const name of ["img", "banner"] as const) box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value = now[name];
+        top.innerHTML = (now.banner && `<img class="profile-banner" src="${esc(now.banner)}" alt="">`) + `<div class="profile-who">${avatar(who.nick || who.name, now.img)}${name ? `<div class="profile-name" aria-hidden="true"><h1>${name(box)}</h1></div>` : ""}</div>`;
+        if (some) for (const name of ["img", "banner"] as const) box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value = now[name];
       };
-      (["img", "banner"] as const).forEach((name, i) => {
+      if (some) (["img", "banner"] as const).forEach((name, i) => {
         const word = ["Picture", "Banner"][i]!, img = now[name];
         pickRow(rows[i]!, { word, name: word, programs, now: img ? { id: programOf(img), name: "", img } : undefined, onPick: p => { now[name] = p?.img ?? ""; show(); } });
       });
+      if (name) box.addEventListener("input", show);
       show();
     },
   };

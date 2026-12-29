@@ -1,7 +1,7 @@
 // Someone's profile: who they are, their programs, posts and comments, and the people they know
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lessonAt } from "../../address.ts";
-import { effects, isBeta } from "../../effects.ts";
+import { colors, effects, isBeta, lookOf } from "../../effects.ts";
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
@@ -245,13 +245,17 @@ function Comments({ by, sort }: { by: string; sort: string }) {
 }
 
 const edit = (who: Person & { joined: Date }, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
-  const images = pickImages(programs, who), nick = `<label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>`;
+  const now = (who.effect ?? "").split(" "), pick = (name: string, all: Record<string, string>) =>
+    `<label>${name} <select name="${name.toLowerCase()}"><button><selectedcontent></selectedcontent></button>${Object.entries({ "": "None", ...all }).map(([key, word]) => `<option value="${key}" ${now.includes(key) ? "selected" : ""}>${nickname(word, key)}</option>`).join("")}</select></label>`;
+  const { beta, ...most } = colors, value = (box: HTMLElement, name: string) => box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value;
+  const images = pickImages(programs, who, paid ? box => nickname(value(box, "nick").trim() || who.name, lookOf(value(box, "color"), value(box, "effect"))) : undefined);
+  const nick = `<label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>`;
   return ask(`<h2>Edit Your Profile</h2>${images.html}
-    ${paid ? `<div class="ask-row nick-row">${nick}<label>Effect <select name="effect"><button><selectedcontent></selectedcontent></button>${["", ...effects.filter(e => e !== "beta" || isBeta(who.joined))].map(e => `<option value="${e}" ${e === (who.effect ?? "") ? "selected" : ""}>${nickname(e === "beta" ? "Beta Tester" : e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</option>`).join("")}</select></label></div>` : nick}
+    ${paid ? `<div class="ask-row nick-row">${nick}${pick("Color", isBeta(who.joined) ? colors : most)}${pick("Effect", effects)}</div>` : nick}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
     <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
     wide: true, fill: images.fill,
-    save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner"), ...(paid && { effect: get("effect") }) }),
+    save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner"), ...(paid && { effect: lookOf(get("color"), get("effect")) }) }),
   });
 };
 

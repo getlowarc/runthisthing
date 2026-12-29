@@ -409,7 +409,8 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .ask fieldset { padding: 0; border: 0; }
 .ask legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
 .ask-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.ask-row.nick-row { grid-template-columns: minmax(0, 1fr) 140px; }
+.ask-row.nick-row { grid-template-columns: minmax(0, 1fr) 118px 118px; gap: 8px; }
+@media (max-width: 479px) { .ask-row.nick-row { grid-template-columns: 1fr 1fr; } .nick-row > :first-child { grid-column: 1 / -1; } }
 .ask :is(fieldset label, label:has(> [type="checkbox"])) { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 400; }
 .ask fieldset select { width: auto; }
 
@@ -1198,24 +1199,25 @@ section:has(> .lessons) { margin-top: 24px; }
   .with-parts { display: block; }
 }
 
-/* nickname effects. The words stay readable on light, dark and banners */
-.nick { font-weight: 600; }
-.nick i { font-style: normal; text-shadow: none; -webkit-text-fill-color: currentColor; }
-.nick:not(.nick-neon) { background: linear-gradient(90deg, var(--look)) text; -webkit-text-fill-color: transparent; }
-.nick-rainbow { --look: light-dark(#c2201f, #ffb0b0), light-dark(#a34a00, #ffc78a), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #8aefb4), light-dark(#1759b8, #a3d2ff), light-dark(#8a2bb8, #e0bcff); }
-.nick-fire { --look: light-dark(#b3202c, #ffb0a3), light-dark(#b83a0a, #ffc27a), light-dark(#8f5600, #ffe066); }
-.nick-ocean { --look: light-dark(#1759b8, #a8ccff), light-dark(#00707a, #7deaea); }
-.nick-candy { --look: light-dark(#b8186f, #ffb3da), light-dark(#7a35c9, #d6b8ff); }
-.nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); }
-.nick-neon { color: light-dark(#8a1fb8, #f0c2ff); text-shadow: 0 0 6px light-dark(#e08aff, #c026ff), 0 0 12px light-dark(#e08aff, #c026ff); }
-.nick-shimmer { --look: var(--text) 40%, light-dark(#767676, #c8c8c8) 50%, var(--text) 60%; }
-.nick-beta { --look: light-dark(#0b7a3e, #4cc985) 35%, light-dark(#5c6b00, #e4ffb0) 50%, light-dark(#0b7a3e, #4cc985) 65%; }
-.nick:is(.nick-shimmer, .nick-beta) { background-size: 300% 100%; background-position: 100% 0; animation: shimmer 1.5s .5s 2; }
-:hover > :is(.nick-shimmer, .nick-beta) { animation-name: shimmer-again; }
-@keyframes shimmer { to { background-position: 0 0; } }
-@keyframes shimmer-again { to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .nick:is(.nick-shimmer, .nick-beta) { animation: none; } }
-@media print { .nick { text-shadow: none; } }
+/* nickname colors, then effects. The words stay readable on light, dark and banners */
+.nick { --look: var(--text), var(--text); --glow: light-dark(#8a8a8a, #bdbdbd); --shine: light-dark(#ffffffa0, #ffffffd0); font-weight: 600; background: linear-gradient(90deg, var(--look)) text; -webkit-text-fill-color: transparent; }
+.nick i { font-style: normal; -webkit-text-fill-color: currentColor; }
+.nick-rainbow { --look: light-dark(#c2201f, #ffb0b0), light-dark(#a34a00, #ffc78a), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #8aefb4), light-dark(#1759b8, #a3d2ff), light-dark(#8a2bb8, #e0bcff); --glow: light-dark(#e08aff, #c026ff); }
+.nick-fire { --look: light-dark(#b3202c, #ffb0a3), light-dark(#b83a0a, #ffc27a), light-dark(#8f5600, #ffe066); --glow: light-dark(#ff9a5c, #ff5a1f); }
+.nick-ocean { --look: light-dark(#1759b8, #a8ccff), light-dark(#00707a, #7deaea); --glow: light-dark(#6fc3ff, #1f8fff); }
+.nick-candy { --look: light-dark(#b8186f, #ffb3da), light-dark(#7a35c9, #d6b8ff); --glow: light-dark(#ff9ad0, #ff3da5); }
+.nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); --glow: light-dark(#f0c040, #d99a00); }
+.nick-neon { --look: light-dark(#8a1fb8, #f0c2ff), light-dark(#8a1fb8, #f0c2ff); --glow: light-dark(#e08aff, #c026ff); }
+.nick-beta { --look: light-dark(#0b7a3e, #4cc985), light-dark(#0b7a3e, #4cc985); --glow: light-dark(#6fe0a0, #12b45c); }
+.nick-glow { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 6px var(--glow)); }
+.cut:has(> .nick-glow) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
+.nick-shimmer { background: linear-gradient(90deg, transparent 40%, var(--shine) 50%, transparent 60%) 100% 0 / 300% 100% text, linear-gradient(90deg, var(--look)) text; animation: shimmer 1.5s .5s 2; }
+.nick[class="nick nick-shimmer"] { --shine: light-dark(#767676, #c8c8c8); }
+:hover > .nick-shimmer { animation-name: shimmer-again; }
+@keyframes shimmer { to { background-position: 0 0, 0 0; } }
+@keyframes shimmer-again { to { background-position: 0 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .nick-shimmer { animation: none; } }
+@media print { .nick { filter: none; } }
 
 /* private programs */
 .is-private svg { width: 1em; height: 1em; margin-right: 4px; vertical-align: -.125em; }

@@ -5,7 +5,7 @@ import type { Swap } from "./app.ts";
 import { covered } from "./covered.ts";
 import { $, ago, esc, getMe, icon, leave, personLink } from "./page.ts";
 import { ask, buttons } from "./popup.ts";
-import { onSend, send } from "./send.ts";
+import { onSend, send, sends } from "./send.ts";
 import { tell } from "./tell.ts";
 import { needsTwoStep } from "./two-step.ts";
 import { again } from "./visit.ts";
@@ -38,6 +38,7 @@ export default async (swap: Swap) => {
     box.innerHTML = `<summary class="btn"><span>${icon("message-circle")}<span>Discussion${count ? " " + count : ""}</span></span></summary><div></div>
       <form><textarea name="text" rows="2" maxlength="2000" aria-label="Comment" required></textarea><button class="btn btn-second can-load"><span>Send</span></button></form>`;
     const form = box.querySelector("form")!;
+    form.onkeydown = e => { if (sends(e)) { e.preventDefault(); form.requestSubmit(); } };
     const load = async () => {
       const { data, error } = await api(at);
       if (tell(error)) return;

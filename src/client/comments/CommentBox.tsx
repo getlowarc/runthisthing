@@ -2,11 +2,10 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
-import { send } from "../send.ts";
+import { send, sends } from "../send.ts";
 import { format } from "./format.ts";
 
 const longest = 2000;
-const touch = matchMedia("(pointer: coarse)");
 let pressed = false;
 addEventListener("mousedown", () => { pressed = true; }, true);
 addEventListener("mouseup", () => { pressed = false; }, true);
@@ -71,9 +70,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Escape") onCancel?.();
-    if (e.key !== "Enter" || e.shiftKey || touch.matches || e.nativeEvent.isComposing) return;
-    // like Discord, Enter makes a new line inside a code block
-    if (text.slice(0, e.currentTarget.selectionStart).split("```").length % 2 === 0) return;
+    if (!sends(e.nativeEvent)) return;
     e.preventDefault();
     void post();
   };

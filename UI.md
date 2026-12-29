@@ -100,6 +100,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 - On phones, fit more by dropping words. Don't shrink things.
 - No boxes around content on phones. It goes edge to edge, with a line between things. New ones go in the list at the end of `ui.css`.
 - Everything works with the keyboard, and shows where you are.
+- **Writing something:** Enter is a new line and Shift+Enter sends it, for comments, posts and anything like them. `sends` in `send.ts` does it.
 - Check it in light and dark.
 
 `npm test` checks that these pieces are only made in one place, and that everything in the table is real.
