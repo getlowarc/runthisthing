@@ -549,7 +549,9 @@ test("color presets", async () => {
   assert.equal(await mine(), null);
   assert.equal(await save({ on: "x-1", mine: [{ ...one, extra: 1 }] }), 200);
   assert.deepEqual([JSON.parse(await mine()), await mine("b")], [{ on: "x-1", mine: [one] }, null]);
-  const bad = [{ ...side, bg: "red;}" }, { ...side, bg: '#fff"><b' }, {}].map(light => ({ on: "x-1", mine: [{ ...one, light }] }));
+  const newer = { ...side, second: "#f2c14e" }; // the one above is from before there was a secondary
+  assert.deepEqual([await save({ on: "x-1", mine: [{ ...one, dark: newer }] }), JSON.parse(await mine()).mine[0].dark], [200, newer]);
+  const bad = [{ ...side, second: "gold" }, { ...side, bg: "red;}" }, { ...side, bg: '#fff"><b' }, {}].map(light => ({ on: "x-1", mine: [{ ...one, light }] }));
   for (const colors of [...bad, "nope", "null", { on: "x-1" }, { on: '"', mine: [] }, { on: "x-1", mine: Array(11).fill(one) }, { on: "x-1", mine: [{ ...one, name: " " }] }]) assert.equal(await save(colors), 400);
   assert.deepEqual([await save({ on: "x-1", mine: Array(10).fill({ ...one, name: "w".repeat(30), id: "x".repeat(36) }) }), await save({ on: "sunset", mine: [] }, ""), await save({ on: "sunset", mine: [] }, "nameless")], [200, 401, 403]);
   close();

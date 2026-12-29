@@ -90,7 +90,8 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 ## Colors and Icons
 
 - Only use the color variables at the top of `ui.css`, so presets, light and dark all work. The exception is anything on top of a picture.
-- `--main` fills main buttons. `--select` is the accent, for anything picked or focused.
+- `--main` fills main buttons. `--select` is the accent, for anything picked, and for the outline around a focused button.
+- `--second` fills badges and counts, with `--second-text` on it. `--second-line` is the same color for words and lines: links, @names and the box you're typing in.
 - Green is good, yellow is careful, red is bad.
 - Icons are from [Tabler](https://tabler.io/icons).
 
