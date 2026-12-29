@@ -88,7 +88,12 @@ export function Editor(props: Props) {
     });
     view.current!.setState(state);
     view.current!.dispatch({
-      effects: [language.reconfigure(languageFor(path)), options.reconfigure(optionsFrom(settings)), EditorView.scrollIntoView(state.selection.main, { y: "center" })],
+      effects: [language.reconfigure(languageFor(path)), options.reconfigure(optionsFrom(settings))],
+    });
+    // back to your cursor. CodeMirror's own scrollIntoView moves the whole page too
+    view.current!.requestMeasure({
+      read: v => { const line = v.lineBlockAt(state.selection.main.head); return line.top + (line.height - v.scrollDOM.clientHeight) / 2; },
+      write: (top, v) => { v.scrollDOM.scrollTop = top; },
     });
     if (!languages.has(kindOf(path))) void loadLanguage(path).then(() => { if (now.current.path === path) view.current?.dispatch({ effects: language.reconfigure(languageFor(path)) }); });
   }, [path]);
