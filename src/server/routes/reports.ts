@@ -9,9 +9,11 @@ import { vote, voters } from "../votes.ts";
 
 const day = 86400000;
 
+// all of it, since someone could name a team "block"
+const allowed = /^(POST (\/(programs|posts|lessons|people|teams))?\/[^/]+(\/(comments|suggestions)\/[^/]+)?\/report|PUT \/people\/[^/]+\/block|POST \/(notifications\/seen|me\/agree))\/?$/;
 /** Suspended people can read, report, block, and delete their own things. Nothing else */
 export const suspended = (db: D1Database, userId: (req: Request) => Promise<string | undefined>): RequestHandler => async (req, res, next) => {
-  if (["GET", "HEAD", "DELETE"].includes(req.method) || /\/(report|block|seen|agree)\/?$/.test(req.path)) return next();
+  if (["GET", "HEAD", "DELETE"].includes(req.method) || allowed.test(`${req.method} ${req.path}`)) return next();
   const found = await db.prepare("SELECT until FROM suspensions WHERE person = ? AND (until IS NULL OR until > ?)").bind(await userId(req) ?? "", Date.now()).first<{ until: number | null }>();
   if (!found) return next();
   res.status(403).json({ error: `Your account is suspended${found.until ? " until " + new Date(found.until).toLocaleDateString("en-US", { dateStyle: "long" }) : ""}.` });

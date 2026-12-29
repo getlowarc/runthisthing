@@ -30,7 +30,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
       FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program AND p.private = 0
       WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR w.id IN (${which})
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
-        AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
+        AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1 AND closed IS NULL)
         AND (w.from_site OR NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author))
       ORDER BY ${req.query.sort === "top" ? `(SELECT coalesce(sum(vote), 0) FROM post_votes WHERE post = w.id AND ${counts("post_votes.person")}) DESC,` : ""} w.created DESC LIMIT CASE WHEN ?5 <> '' THEN 300 WHEN ?4 <> '' THEN 30 ELSE -1 END`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, String(req.query.team ?? ""), String(req.query.by ?? "")).all();
     res.json(results);

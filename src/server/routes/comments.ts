@@ -36,7 +36,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = -1 AND person <> ?2 AND ${counts("comment_votes.person")}) AS down,
         (SELECT vote FROM comment_votes WHERE comment = c.id AND person = ?2) AS vote,
         EXISTS (SELECT 1 FROM muted_threads WHERE comment = c.id AND person = ?2) AS muted,
-        EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2) AS reported,
+        EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2 AND closed IS NULL) AS reported,
         EXISTS (SELECT 1 FROM blocks WHERE person = ?2 AND blocked = c.author) AS blocked,
         ${badges.replaceAll("comments.", "c.")}
       FROM comments c LEFT JOIN people o ON o.id = c.author LEFT JOIN comments t ON t.id = c.parent

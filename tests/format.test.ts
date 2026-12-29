@@ -16,6 +16,7 @@ test("Discord style", () => {
   is("# Big", "<h3>Big</h3>");
   assert.match(format("| a |\n| --- |\n| b |"), /<table>/);
   assert.match(format("hi @mossy!"), /hi <a class="name" href="\/profile\/mossy">@mossy<\/a>!/);
+  for (const after of ["_", "-", "_-"]) assert.match(format("@mossy" + after), new RegExp(`href="/profile/mossy">@mossy</a>${after}`)); // names can't end with those
 });
 
 test("links show where they really go, and file names aren't links", () => {
