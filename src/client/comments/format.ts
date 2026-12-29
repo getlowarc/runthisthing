@@ -42,7 +42,7 @@ md.inline.ruler.before("emphasis", "spoiler", (state, silent) => {
 });
 
 md.inline.ruler.before("emphasis", "name", (state, silent) => {
-  const name = /^@([a-z0-9][a-z0-9_-]{1,29})/i.exec(state.src.slice(state.pos, state.pos + 31))?.[1];
+  const name = /^@([a-z0-9][a-z0-9_-]{0,28}[a-z0-9])/i.exec(state.src.slice(state.pos, state.pos + 31))?.[1];
   if (!name || /\w/.test(state.src[state.pos - 1] ?? "")) return false;
   if (!silent) {
     state.push("name_open", "a", 1).attrs = [["class", "name"], ["href", profileOf(name)]];

@@ -34,8 +34,8 @@ const sync = async (db: D1Database, stripe: Stripe, id: string) => {
   const sub = await stripe("subscriptions/" + id);
   if (!sub.metadata?.person) return; // made somewhere else, like the Dashboard
   if (!live.includes(sub.status)) return void await db.prepare("UPDATE people SET paid = iif(promo IS NULL, 0, paid), subscription = NULL WHERE subscription = ?").bind(id).run();
-  const { meta } = await db.prepare("UPDATE people SET paid = iif(promo IS NULL, ?, paid), subscription = ?, customer = ? WHERE id = ?").bind(sub.items.data[0].current_period_end * 1000, id, sub.customer, sub.metadata?.person ?? "").run();
-  if (!meta.changes) await stripe("subscriptions/" + id, undefined, "DELETE"); // their account is gone
+  const { meta } = await db.prepare("UPDATE people SET paid = iif(promo IS NULL, ?, paid), subscription = ?, customer = ? WHERE id = ? AND (subscription IS NULL OR subscription = ? OR paid <= ?)").bind(sub.items.data[0].current_period_end * 1000, id, sub.customer, sub.metadata?.person ?? "", id, Date.now()).run();
+  if (!meta.changes) await stripe("subscriptions/" + id, undefined, "DELETE"); // their account is gone, or they paid in two tabs
   else if (sub.metadata.promo) await db.prepare("INSERT OR IGNORE INTO promo_uses VALUES (?, ?)").bind(sub.metadata.promo, sub.metadata.person).run();
 };
 /** Refunds and disputes end it right away */

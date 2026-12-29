@@ -455,6 +455,12 @@ test("thumbs-up", async () => {
   assert.deepEqual([await look("b"), await look("a")], [[3, true], [3, false]]);
   await like("b", "DELETE");
   assert.deepEqual(await look("b"), [2, false]);
+
+  // one from before you were a developer goes away
+  await call("POST", `/${id}/developers`, "a", { names: ["newperson"] });
+  assert.deepEqual(await look("c"), [2, true]);
+  await call("POST", `/${id}/join`, "c", {});
+  assert.deepEqual(await look("c"), [1, false]);
   close();
 });
 
@@ -841,6 +847,52 @@ test("moderators", async () => {
   close();
 });
 
+test("reporting something again after a moderator dealt with it", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  const { id } = (await call("POST", "/", "a", { name: "x", files })).data;
+  const report = async (reason: string) => (await call("POST", `/${id}/report`, "b", { reason })).status, reported = async () => (await call("GET", "/" + id, "b")).data.reported;
+  assert.deepEqual([await report("Spam"), await reported()], [200, true]);
+  assert.equal((await call("POST", "/reports/program/" + id, "c", {})).status, 200);
+  assert.equal(await reported(), false);
+  assert.deepEqual([await report("Threats or violence"), await report("Threats or violence"), await reported()], [200, 200, true]);
+  assert.deepEqual((await call("GET", "/reports", "c")).data.map((r: any) => [r.target, r.count, r.saved]), [[id, 1, 1]]);
+  assert.deepEqual(db.prepare("SELECT reason, outcome FROM reports ORDER BY id").all().map((r: any) => Object.values(r)), [["Spam", "kept"], ["Threats or violence", null]]);
+  // moderators kept it, so the same person can't hide it on their own now
+  await call("POST", "/reports/program/" + id, "c", {});
+  await report("Sexual content or a child in danger");
+  assert.equal((await call("GET", "/" + id)).status, 200);
+  close();
+});
+
+test("comments, posts and people come back once a moderator keeps them", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id, post = (await call("POST", "/posts", "a", { text: "hi" })).data.id;
+  const comment = (await call("POST", `/${program}/comments`, "a", { text: "hey" })).data.id;
+  const reported = async () => [(await call("GET", `/${program}/comments`, "b")).data[0].reported, (await call("GET", "/people/orbitkid", "b")).data.reported, !(await call("GET", "/posts?by=orbitkid", "b")).data.length, !(await call("GET", "/people/orbitkid/comments", "b")).data.comments.length];
+  const all: [string, string | number, string][] = [["comment", comment, `/${program}/comments/${comment}`], ["person", "a", "/people/orbitkid"], ["post", post, "/posts/" + post]];
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await reported(), [0, false, false, false]);
+    for (const [, , at] of all) assert.equal((await call("POST", at + "/report", "b", { reason: "Spam" })).status, 200);
+    assert.deepEqual(await reported(), [1, true, true, true]);
+    for (const [kind, target] of all) assert.equal((await call("POST", `/reports/${kind}/${target}`, "c", { remove: false })).status, 200);
+  }
+  assert.equal(db.prepare("SELECT count(*) AS n FROM reports WHERE outcome = 'kept'").get()!.n, 6);
+  close();
+});
+
+test("programs with the same address", async () => {
+  const { call, address, close } = await start();
+  const make = async (name: string) => (await call("POST", "/", "a", { name, files })).data.id;
+  const at = async (slug: string) => (await fetch(`http://127.0.0.1:${address().port}/at/orbitkid/${slug}`, { redirect: "manual" })).headers.get("location");
+  const id = await make("My Game");
+  assert.deepEqual([await at("my-game"), await at("nope")], ["/program/" + id, "/"]);
+  await make("My Game!");
+  assert.equal(await at("my-game"), "/profile/orbitkid");
+  close();
+});
+
 test("requesting sites for programs", async () => {
   const { call, db, close } = await start();
   db.exec("INSERT INTO moderators (person) VALUES ('c')");
@@ -856,6 +908,9 @@ test("requesting sites for programs", async () => {
   assert.deepEqual([(await call("POST", "/reports/site/i.example.com", "c", { remove: false })).status, (await call("GET", "/reports", "c")).data.length], [200, 0]);
   for (let i = 0; i < 20; i++) await ask("a", `https://s${i}.example.com/`);
   assert.equal(await ask("a", "https://more.example.com/"), 429);
+  // it can come up again after it's dealt with
+  db.exec("UPDATE reports SET closed = 1");
+  assert.deepEqual([await ask("a", "https://i.example.com/d.png"), (await call("GET", "/reports", "c")).data.map((r: any) => [r.target, r.count])], [200, [["i.example.com", 1]]]);
   close();
 });
 
@@ -932,6 +987,8 @@ test("search", async () => {
   await call("PUT", "/people/mossy/block", "a", {});
   const inviting = async (who: string) => (await call("GET", "/people?invite&q=o", who)).data.map((p: any) => p.name);
   assert.deepEqual([await inviting("a"), await inviting("b"), await inviting("c")], [["orbitkid", "newperson"], ["mossy", "newperson"], ["mossy", "orbitkid", "newperson"]]);
+  // too long to be anything's name
+  assert.deepEqual([await programs("o".repeat(101)), await people("o".repeat(101))], [[], []]);
   close();
 });
 
@@ -973,6 +1030,10 @@ test("teams", async () => {
   assert.equal(await status("POST", "/teams/Rockets/invites", "a", { names: ["mossy"] }), 403);
   assert.deepEqual([await status("PATCH", "/teams/Rockets", "a", { bio: "new" }), (await team()).bio], [200, "new"]);
   assert.deepEqual([await status("DELETE", "/teams/Rockets", "b"), await status("DELETE", "/teams/Rockets", "a"), (await call("GET", "/teams/Rockets", "a")).status], [403, 200, 404]);
+
+  // people and teams can't have the same name
+  await status("POST", "/teams", "a", { name: "Rockets" });
+  assert.deepEqual([await status("PUT", "/me", "d", { name: "rockets" }), await status("PUT", "/me", "d", { name: "rocket" })], [409, 200]);
   close();
 });
 
@@ -1101,6 +1162,11 @@ test("teams and suggestions can be reported and removed", async () => {
   for (const r of all) assert.equal((await call("POST", `/reports/${r.kind}/${r.target}`, "c", { remove: true })).status, 200);
   assert.deepEqual([(await call("GET", at)).status, (await call("GET", "/teams/rude-team")).status, (await call("GET", "/" + fork)).status], [404, 404, 200]);
   assert.deepEqual((await call("GET", "/notifications", "b")).data.filter((n: any) => n.kind === "removed").map((n: any) => [n.removedKind, n.text]).sort(), [["suggestion", "rude note"], ["team", "rude-team"]]);
+
+  // only from the program it's on
+  const other = (await call("POST", "/", "a", { name: "y", files })).data.id;
+  const again = (await call("POST", `/${fork}/suggest`, "b", { note: "another" })).data.id;
+  assert.deepEqual([await report("a", `/${other}/suggestions/${again}`), await report("a", `/${program.id}/suggestions/${again}`)], [404, 200]);
   close();
 });
 
@@ -1154,6 +1220,14 @@ test("suspending people and resetting names", async () => {
   assert.equal((await act("person", "a", { remove: "name" })).status, 200);
   assert.match((await call("GET", "/me", "a")).data.name, /^user-[0-9a-f]{8}$/);
   assert.deepEqual((await call("GET", "/notifications", "a")).data.find((n: any) => n.removedKind === "name").text, "orbitkid");
+
+  // a name that looks like something they can still do doesn't get around it
+  for (const name of ["block", "report", "seen", "agree"]) await call("POST", "/teams", "b", { name });
+  db.exec("INSERT INTO suspensions (person, until, created) VALUES ('b', NULL, 0)");
+  for (const name of ["block", "report", "seen", "agree"]) assert.equal((await call("PATCH", "/teams/" + name, "b", { bio: "hi" })).status, 403);
+  assert.equal((await call("PUT", "/teams/block/members/report", "b", { role: "captain" })).status, 403);
+  const still = async (method: string, path: string) => (await call(method, path, "b", { reason: "Spam" })).status;
+  assert.deepEqual([await still("PUT", "/people/newperson/block"), await still("POST", "/notifications/seen"), await still("POST", "/people/newperson/report"), await still("POST", "/teams/block/report")], [200, 200, 200, 403]); // it's their own team
   close();
 });
 
@@ -1193,6 +1267,13 @@ test("nicknames, and changing your username by email", async () => {
   assert.equal((await confirm(mail.at(-1)!.token)).status, 403);
   await ask("a", "late");
   db.exec("UPDATE verification SET expiresAt = '2020-01-01T00:00:00.000Z'");
+  assert.equal((await confirm(mail.at(-1)!.token)).status, 403);
+
+  // a team's name is taken too, even if they made it after you asked
+  db.exec("DELETE FROM verification");
+  await call("POST", "/teams", "c", { name: "Rockets" });
+  assert.deepEqual([await ask("a", "rockets"), await ask("a", "comets")], [409, 200]);
+  await call("POST", "/teams", "c", { name: "Comets" });
   assert.equal((await confirm(mail.at(-1)!.token)).status, 403);
   close();
 });
@@ -1951,6 +2032,18 @@ test("upgrading through Stripe", async () => {
   assert.equal((await plan("a")).failing, true);
   await call("/upgrade/cancel", "a");
   assert.deepEqual([subs.get("sub_1").status, person("a"), await plan("a")], ["canceled", { paid: 0, customer: "cus_a", subscription: null }, {}]);
+
+  // paying in two tabs only keeps the first one
+  for (const id of ["sub_1", "sub_2"]) sub(id, "active", "a");
+  for (const id of ["sub_1", "sub_2", "sub_1"]) assert.equal(await event("checkout.session.completed", { subscription: id }), 200);
+  await event("customer.subscription.deleted", { id: "sub_2" });
+  assert.deepEqual([subs.get("sub_1").status, subs.get("sub_2").status, person("a").subscription], ["active", "canceled", "sub_1"]);
+  // but one that ran out doesn't get in the way
+  db.exec("UPDATE people SET paid = 1 WHERE id = 'a'");
+  sub("sub_2", "active", "a");
+  await event("checkout.session.completed", { subscription: "sub_2" });
+  assert.deepEqual([subs.get("sub_2").status, person("a").subscription], ["active", "sub_2"]);
+  db.exec("UPDATE people SET paid = 0, subscription = NULL WHERE id = 'a'");
 
   // tips: one time, and only sensible amounts
   assert.equal((await call("/closed/tip", "", { amount: 5 })).status, 503);

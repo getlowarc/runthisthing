@@ -68,7 +68,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
       db.prepare(`SELECT ${card} FROM team_programs t JOIN programs p ON p.id = t.program WHERE t.team = ? AND p.private = 0 ORDER BY t.added DESC`).bind(team.id).all(),
       db.prepare("SELECT 1 FROM team_invites WHERE team = ? AND person = ?").bind(team.id, team.me).all(),
       waiting("team_invites", team),
-      db.prepare("SELECT 1 FROM reports WHERE kind = 'team' AND target = CAST(? AS TEXT) AND person = ?").bind(String(team.id), team.me).all(),
+      db.prepare("SELECT 1 FROM reports WHERE kind = 'team' AND target = CAST(? AS TEXT) AND person = ? AND closed IS NULL").bind(String(team.id), team.me).all(),
       db.prepare("SELECT 1 FROM team_requests WHERE team = ? AND person = ?").bind(team.id, team.me).all(),
       waiting("team_requests", team),
     ]);
