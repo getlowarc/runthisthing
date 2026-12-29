@@ -1,7 +1,7 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { counts, effectOf, report, talksAt, tooNew } from "../things.ts";
+import { counts, devProblem, effectOf, report, talksAt, tooNew } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
@@ -9,13 +9,12 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
   const router = Router();
 
   // post and comment are for links to one that's too old to be in here
-  // the newest 300, plus the last month from you and people you follow and your teams. With ?team it's that team's newest 30, and ?by is one person's, newest or ?sort=top first. TODO: pick them better once there are that many
+  // the newest 300 from you, people you follow, your teams and the site. With ?team it's that team's newest 30, and ?by is one person's, newest or ?sort=top first
   router.get("/", async (req, res) => {
-    const which = req.query.by ? "SELECT id FROM posts WHERE author = (SELECT id FROM people WHERE name = ?6)"
-      : req.query.team ? "SELECT id FROM posts WHERE team = (SELECT id FROM teams WHERE name = ?5)"
-      : `SELECT id FROM (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
-        UNION ALL SELECT id FROM posts WHERE created > ?4 AND author IN (SELECT ?1 UNION ALL SELECT follows FROM follows WHERE person = ?1)
-        UNION ALL SELECT id FROM posts WHERE created > ?4 AND team IN (SELECT team FROM team_members WHERE person = ?1)`;
+    const which = req.query.by ? "SELECT id FROM posts WHERE author = (SELECT id FROM people WHERE name = ?5)"
+      : req.query.team ? "SELECT id FROM posts WHERE team = (SELECT id FROM teams WHERE name = ?4)"
+      : `SELECT id FROM (SELECT id, created FROM posts WHERE from_site = 1 OR author IN (SELECT ?1 UNION ALL SELECT follows FROM follows WHERE person = ?1)
+        OR team IN (SELECT team FROM team_members WHERE person = ?1) ORDER BY created DESC LIMIT 300)`;
     const { results } = await db.prepare(`
       SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, ${effectOf("o")} AS byEffect, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
@@ -27,13 +26,13 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         EXISTS (SELECT 1 FROM muted_posts WHERE post = w.id AND person = ?1) AS muted,
         coalesce((SELECT 1 + best FROM follows WHERE person = ?1 AND follows = w.author), 0) AS you,
         coalesce((SELECT 1 + best FROM follows WHERE person = w.author AND follows = ?1), 0) AS them,
-        (SELECT name FROM teams WHERE id = w.team) AS team, EXISTS (SELECT 1 FROM team_members WHERE team = w.team AND person = ?1) AS yourTeam
+        (SELECT name FROM teams WHERE id = w.team) AS team
       FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program AND p.private = 0
       WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR w.id IN (${which})
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
-        AND NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author)
-      ORDER BY ${req.query.sort === "top" ? `(SELECT coalesce(sum(vote), 0) FROM post_votes WHERE post = w.id AND ${counts("post_votes.person")}) DESC,` : ""} w.created DESC LIMIT CASE WHEN ?6 <> '' THEN 300 WHEN ?5 <> '' THEN 30 ELSE -1 END`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000, String(req.query.team ?? ""), String(req.query.by ?? "")).all();
+        AND (w.from_site OR NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author))
+      ORDER BY ${req.query.sort === "top" ? `(SELECT coalesce(sum(vote), 0) FROM post_votes WHERE post = w.id AND ${counts("post_votes.person")}) DESC,` : ""} w.created DESC LIMIT CASE WHEN ?5 <> '' THEN 300 WHEN ?4 <> '' THEN 30 ELSE -1 END`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, String(req.query.team ?? ""), String(req.query.by ?? "")).all();
     res.json(results);
   });
 
@@ -46,11 +45,14 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     if (!who) return void res.status(403).json({ error: "Pick a username first." });
     if (who.wait) return void res.status(403).json({ error: tooNew });
     if (who.lately >= 3) return void res.status(429).json({ error: "Too many posts. Wait a minute, then try again." });
-    const { team } = req.body;
+    const { team, official = false } = req.body;
+    if (!flag(official)) return void res.status(400).json({ error: "That request doesn't look right." });
+    const no = official && await devProblem(db, person);
+    if (no) return void res.status(403).json({ error: no === "none" ? "Only the site's developers can make official posts." : no });
     const as = team === undefined ? null : await db.prepare("SELECT t.id FROM teams t JOIN team_members m ON m.team = t.id WHERE t.name = ? AND m.person = ? AND m.role IN ('leader', 'captain')").bind(String(team), person).first<{ id: number }>();
     if (team !== undefined && !as) return void res.status(403).json({ error: "Only the leader and captains can post as the team." });
-    const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team) SELECT ?1, ?2, ?3, ?4, ?5
-      WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) AND ?2 IN (SELECT id FROM programs WHERE private = 0) RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null).first();
+    const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team, from_site) SELECT ?1, ?2, ?3, ?4, ?5, ?6
+      WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) AND ?2 IN (SELECT id FROM programs WHERE private = 0) RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null, +official).first();
     if (!made) return void res.status(403).json({ error: "You can only add public programs you're a developer on." });
     res.status(201).json({ ...made, text });
   });

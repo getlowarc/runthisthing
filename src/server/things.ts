@@ -87,3 +87,9 @@ export async function report(db: D1Database, res: Response, kind: string, target
   if (kind === "program") await hold(db, target, me!, reason);
   res.json({});
 }
+
+/** Why they can't do things only the site's developers can. "none" when they aren't one, and "" when they can */
+export async function devProblem(db: D1Database, person = "") {
+  const dev = await db.prepare(`SELECT (SELECT twoFactorEnabled FROM "user" WHERE id = person) AS safe FROM devs WHERE person = ?`).bind(person).first();
+  return !dev ? "none" : dev.safe ? "" : "Turn on two-step sign-in first.";
+}

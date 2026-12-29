@@ -843,6 +843,12 @@ dialog.ask.ask :is(.profile-top, .post-pic) { margin: 0 calc(-1 * var(--pad)); b
 .post-pic { display: block; margin: 0 -16px; background: var(--card); }
 .post-thumb { display: block; width: 100%; max-height: 640px; aspect-ratio: auto 1; object-fit: contain; } /* square until it loads */
 .post-thumb.card-empty { display: grid; height: 160px; aspect-ratio: auto; }
+.post-logo, .site-avatar { --g: var(--select); }
+.site-avatar svg { width: 100%; height: 100%; stroke: none; }
+.post-logo { padding: 32px 16px; }
+.post-logo svg { display: block; width: 100%; height: auto; stroke: none; }
+.post-logo + div > h2 { margin-top: 16px; }
+.post-logo ~ .program-do { margin-bottom: 8px; }
 .post-pic:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
 .card-empty .icon-box svg { width: 40%; height: 40%; }
 .activity { padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }

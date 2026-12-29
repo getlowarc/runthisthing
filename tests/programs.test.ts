@@ -622,18 +622,20 @@ test("posts", async () => {
   const program = (await call("POST", "/", "a", { name: "x", files })).data.id;
   const write = (who: string, text: string, program?: string) => call("POST", "/posts", who, { text, program });
   const change = async (who: string, id: number, body: object) => (await call("PATCH", "/posts/" + id, who, body)).status;
+  db.exec("INSERT INTO follows (person, follows) VALUES ('b', 'a'), ('c', 'a')");
   const list = async (who = "", query = "") => new Map<number, any>((await call("GET", "/posts" + query, who)).data.map((p: any) => [p.id, p]));
 
   assert.deepEqual([(await write("", "hi")).status, (await write("nameless", "hi")).status, (await write("a", " ")).status, (await write("b", "mine now", program)).status], [401, 403, 400, 403]);
   const id = (await write("a", " look ", program)).data.id, plain = (await write("b", "hello")).data.id;
-  const { text, by, programName, programBy, count } = (await list()).get(id);
-  assert.deepEqual([text, by, programName, programBy, count, (await list()).get(plain).program], ["look", "orbitkid", "x", "orbitkid", 0, null]);
+  const { text, by, programName, programBy, count } = (await list("", "?post=" + id)).get(id);
+  assert.deepEqual([text, by, programName, programBy, count, (await list("b")).get(plain).program], ["look", "orbitkid", "x", "orbitkid", 0, null]);
 
   assert.deepEqual([await change("a", id, { vote: 1 }), await change("", id, { vote: 1 }), await change("b", id, { vote: 1 }), await change("c", id, { vote: -1 })], [403, 403, 200, 200]);
-  const { up, down, vote } = (await list("b")).get(id);
+  const one = async (who = "") => (await list(who, "?post=" + id)).get(id);
+  const { up, down, vote } = await one("b");
   assert.deepEqual([up, down, vote], [0, 1, 1]);
   assert.deepEqual([await change("b", id, { text: "no" }), await change("a", id, { text: "edited" }), await change("b", id, { muted: true }), await change("b", id, { huh: 1 })], [403, 200, 200, 400]);
-  assert.deepEqual([(await list("b")).get(id).muted, (await list("a")).get(id).muted, (await list()).get(id).text], [1, 0, "edited"]);
+  assert.deepEqual([(await one("b")).muted, (await one("a")).muted, (await one()).text], [1, 0, "edited"]);
 
   // comments work the same, except nobody can lock them
   const at = `/posts/${id}/comments`;
@@ -643,7 +645,7 @@ test("posts", async () => {
   assert.deepEqual([await edit("a", { pinned: true }), await edit("b", { pinned: true }), await edit("a", { locked: true }), await edit("c", { vote: 1 })], [200, 403, 403, 200]);
   assert.equal((await call("POST", "/posts/999/comments", "b", { text: "lost" })).status, 403);
   assert.equal((await call("PATCH", `/posts/${plain}/comments/${said}`, "c", { vote: 1 })).status, 403);
-  assert.deepEqual([(await call("GET", at)).data.length, (await call("GET", `/${program}/comments`)).data.length, (await list()).get(id).count], [2, 0, 2]);
+  assert.deepEqual([(await call("GET", at)).data.length, (await call("GET", `/${program}/comments`)).data.length, (await one()).count], [2, 0, 2]);
 
   // hidden and reported ones only show from a link
   await change("c", id, { hidden: true });
@@ -653,12 +655,40 @@ test("posts", async () => {
   assert.deepEqual([(await list("c")).has(id), await report("a"), await report("c"), await report("c"), (await list("c")).has(id)], [true, 403, 200, 200, false]);
 
   await call("DELETE", "/" + program, "a");
-  assert.equal((await list()).get(id).program, null);
+  assert.equal((await one()).program, null);
   const remove = async (who: string) => (await call("DELETE", "/posts/" + id, who)).status;
   assert.deepEqual([await remove("b"), await remove("a"), await remove("a")], [403, 200, 403]);
   assert.equal(db.prepare("SELECT count(*) AS n FROM comments").get()!.n, 0);
   await write("b", "2"); await write("b", "3");
   assert.equal((await write("b", "4")).status, 429);
+  close();
+});
+
+test("News is only you, who you follow, your teams and official posts", async () => {
+  const { call, db, close } = await start();
+  const post = async (who: string, text: string, more = {}) => (await call("POST", "/posts", who, { text, ...more })).status;
+  const news = async (who = "") => (await call("GET", "/posts", who)).data.map((p: any) => p.text).sort().join();
+  await call("POST", "/teams", "c", { name: "Rockets" });
+  assert.deepEqual([await post("a", "a"), await post("b", "b"), await post("c", "team", { team: "Rockets" })], [201, 201, 201]);
+  assert.deepEqual([await news(), await news("a"), await news("b"), await news("c")], ["", "a", "b", "team"]);
+  await call("PUT", "/people/mossy/follow", "a", { level: 1 });
+  db.exec("INSERT INTO team_members (team, person, role) VALUES (1, 'b', 'member')");
+  assert.deepEqual([await news("a"), await news("b")], ["a,b", "b,team"]);
+
+  // official ones are only from developers with two-step sign-in, and reach everyone, even if they blocked who wrote it
+  assert.deepEqual([await post("a", "x", { official: true }), await post("", "x", { official: true }), await post("a", "x", { official: "yes" })], [403, 401, 400]);
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  assert.equal(await post("c", "x", { official: true }), 403);
+  db.exec("INSERT INTO devs VALUES ('b')");
+  assert.equal(await post("b", "news", { official: true }), 201);
+  await call("PUT", "/people/mossy/block", "c", {});
+  assert.deepEqual([await news(), await news("a"), await news("c")], ["news", "a,b,news", "news,team"]);
+  const { id, fromSite } = (await call("GET", "/posts")).data[0];
+  assert.deepEqual([fromSite, (await call("PATCH", "/posts/" + id, "a", { text: "no" })).status], [1, 403]);
+  await call("PATCH", "/posts/" + id, "a", { hidden: true });
+  assert.equal(await news("a"), "a,b");
+  db.exec(`UPDATE "user" SET twoFactorEnabled = 0 WHERE id = 'b'`);
+  assert.equal(await post("b", "x", { official: true }), 403);
   close();
 });
 
@@ -688,7 +718,7 @@ test("following", async () => {
   await follow("a", "mossy", 0);
   assert.deepEqual([(await look("orbitkid", "b")).bonds.orbitkid, (await look("orbitkid")).lists.following], [{ you: 1, them: 0 }, []]);
 
-  // News knows who you follow, and keeps their posts around longer
+  // News is only people you follow, no matter how much everyone else posts
   await follow("a", "mossy", 1);
   const old = (await call("POST", "/posts", "b", { text: "old" })).data.id;
   db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 301) INSERT INTO posts (author, text, created) SELECT 'c', i, CAST(unixepoch('subsec') * 1000 AS INTEGER) + 1000 + i FROM n");
@@ -725,6 +755,7 @@ test("blocking", async () => {
   await call("POST", `/${theirProgram}/comments`, "b", { text: "on my own" });
   const reply = (await call("GET", `/${theirProgram}/comments`, "a")).data.find((c: any) => c.by === "mossy");
   await call("POST", "/posts", "b", { text: "from mossy" });
+  await follow("c", "mossy");
   assert.deepEqual([reply.blocked, (await call("GET", `/${theirProgram}/comments`, "c")).data.find((c: any) => c.by === "mossy").blocked], [1, 0]);
   assert.deepEqual([(await call("GET", "/posts", "a")).data.some((p: any) => p.by === "mossy"), (await call("GET", "/posts", "c")).data.some((p: any) => p.by === "mossy")], [false, true]);
 
@@ -778,7 +809,7 @@ test("moderators", async () => {
   assert.deepEqual([await act("c", "comment", reply, true), await act("c", "comment", reply, true)], [200, 409]);
   assert.equal((await call("GET", `/${program}/comments`)).data.length, 0); // the gap above it went too
   await act("c", "post", post, false);
-  assert.equal((await call("GET", "/posts")).data.length, 1);
+  assert.equal((await call("GET", "/posts?by=orbitkid")).data.length, 1);
   await act("c", "person", "a", true);
   await act("c", "program", program, true);
   assert.deepEqual([(await list()).data.length, (await call("GET", "/" + program)).status], [0, 404]);
@@ -1024,11 +1055,11 @@ test("team posts", async () => {
   assert.deepEqual(all.map(r => r.status), [201, 201, 403, 403, 403, 403, 401]);
   const [first, id] = [all[0]!.data.id, all[1]!.data.id], plain = (await post("b")).data.id;
   const list = async (who: string, query = "") => (await call("GET", "/posts" + query, who)).data as any[];
-  const see = async (who: string, at = id) => { const p = (await list(who)).find(p => p.id === at); return p && [p.by, p.team, p.yourTeam]; };
-  assert.deepEqual([await see("c"), await see("d"), await see("d", plain)], [["mossy", "Rockets", 1], ["mossy", "Rockets", 0], ["mossy", null, 0]]);
+  const see = async (who: string, at = id) => { const p = (await list(who)).find(p => p.id === at); return p && [p.by, p.team]; };
+  assert.deepEqual([await see("c"), await see("d"), await see("c", plain), await see("b", plain)], [["mossy", "Rockets"], undefined, undefined, ["mossy", null]]);
   assert.deepEqual([(await list("d", "?team=rockets")).map(p => p.id).sort(), await list("", "?team=nope")], [[first, id], []]);
 
-  // members still see it once it's too old for everyone else
+  // other people's posts never push it out
   db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 301) INSERT INTO posts (author, text, created) SELECT 'd', i, CAST(unixepoch('subsec') * 1000 AS INTEGER) + 1000 + i FROM n");
   assert.deepEqual([!!await see("c"), !!await see("d"), (await list("d", "?team=Rockets")).length], [true, false, 2]);
   db.exec("DELETE FROM posts WHERE author = 'd'");
@@ -1048,7 +1079,7 @@ test("team posts", async () => {
 
   // without the team it's a normal post
   await call("DELETE", "/teams/Rockets", "a");
-  assert.deepEqual(await see("d", first), ["orbitkid", null, 0]);
+  assert.deepEqual(await see("a", first), ["orbitkid", null]);
   assert.equal((await call("DELETE", "/posts/" + first, "a")).status, 200);
   close();
 });
@@ -1720,7 +1751,7 @@ test("nickname effects only show while the upgrade lasts", async () => {
   const made = [await call("POST", "/posts", "a", { text: "hi" }), await call("POST", `/${id}/comments`, "a", { text: "hi" })];
   assert.deepEqual(made.map(m => m.data.byEffect), ["gold", "gold"]);
   const shown = async () => {
-    const [who, card, posts, comments] = (await Promise.all(["/people/orbitkid", "/people/orbitkid/card", "/posts", `/${id}/comments`].map(at => call("GET", at, "")))).map(r => r.data);
+    const [who, card, posts, comments] = (await Promise.all(["/people/orbitkid", "/people/orbitkid/card", "/posts?by=orbitkid", `/${id}/comments`].map(at => call("GET", at, "")))).map(r => r.data);
     return [who.who.effect, card.effect, posts[0].byEffect, comments[0].byEffect];
   };
   assert.deepEqual(await shown(), ["gold", "gold", "gold", "gold"]);
@@ -2249,7 +2280,7 @@ test("votes from new people don't count yet", async () => {
   db.exec("UPDATE people SET approved = 0 WHERE id IN ('b', 'c')");
   assert.deepEqual([(await call("PUT", `/${id}/like`, "b")).status, (await call("PATCH", `/posts/${post}/comments/${comment}`, "b", { vote: 1 })).status, (await call("PATCH", `/posts/${post}`, "b", { vote: 1 })).status], [200, 200, 200]);
   const seen = async (who: string) => [(await call("GET", "/?sort=trending", who)).data.programs[0].likes, (await call("GET", "/" + id, who)).data.likes,
-    (await call("GET", "/posts", who)).data.find((p: any) => p.id === post).up, (await call("GET", `/posts/${post}/comments`, who)).data.find((c: any) => c.id === comment).up];
+    (await call("GET", "/posts?by=orbitkid", who)).data.find((p: any) => p.id === post).up, (await call("GET", `/posts/${post}/comments`, who)).data.find((c: any) => c.id === comment).up];
   assert.deepEqual([await seen("a"), await seen("c"), (await call("GET", "/" + id, "b")).data.likes], [[1, 1, 0, 0], [1, 1, 0, 0], 2]); // you still see your own
   db.exec("UPDATE people SET joined = joined - 259201000 WHERE id = 'b'");
   assert.deepEqual(await seen("a"), [2, 2, 1, 1]);

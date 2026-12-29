@@ -3,16 +3,17 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { promoError } from "../../promos.ts";
 import { newInvite, usedBy } from "../invites.ts";
+import { devProblem } from "../things.ts";
 
 export function dev(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
 
   // for everyone else it looks like it doesn't exist
   router.use("/dev", async (req, res, next) => {
-    const dev = await db.prepare(`SELECT (SELECT twoFactorEnabled FROM "user" WHERE id = person) AS safe FROM devs WHERE person = ?`).bind(await userId(req) ?? "").first();
-    if (dev?.safe) return next();
-    if (dev) return void res.status(403).json({ error: "Turn on two-step sign-in first." });
-    res.status(404).json({ error: "Nothing here." });
+    const no = await devProblem(db, await userId(req));
+    if (!no) return next();
+    if (no === "none") return void res.status(404).json({ error: "Nothing here." });
+    res.status(403).json({ error: no });
   });
 
   router.get("/dev/promos", async (_req, res) => {

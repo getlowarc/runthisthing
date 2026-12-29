@@ -8,7 +8,7 @@ Open your program and press **Share**. On a phone, it's in the **...** menu.
 
 ![The Share menu on a program](share.png)
 
-**Copy Link** is for sending it to someone. **Post** puts it on [News](/), where everyone can see it.
+**Copy Link** is for sending it to someone. **Post** puts it on your profile, and on [News](/) for everyone who follows you.
 
 On somebody else's program, **Share** copies the link right away.
 

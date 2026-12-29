@@ -82,6 +82,8 @@ export const avatar = (name: string, img?: string, who = "") => {
   const about = `class="avatar"${who && ` data-who="${who}"`}`;
   return img ? `<img ${about} src="${img}" alt="">` : `<span ${about} aria-hidden="true">${esc([...name][0]?.toUpperCase() ?? "")}</span>`;
 };
+/** For official posts. Not an <img>, since Safari would go by the computer's light or dark instead of yours */
+export const siteAvatar = `<span class="avatar site-avatar" aria-hidden="true"><svg viewBox="-8 -14 223 223"><use href="/logo.svg#logo"/></svg></span>`;
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
