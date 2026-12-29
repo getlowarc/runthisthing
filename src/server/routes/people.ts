@@ -11,7 +11,7 @@ import { yourTeams } from "./teams.ts";
 import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
 import { colorsFrom } from "../../colors.ts";
-import { effects } from "../../effects.ts";
+import { effects, isBeta } from "../../effects.ts";
 import { badName, clean, isBad } from "../words.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
@@ -86,10 +86,12 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     if (nick === undefined) return void res.status(400).json({ error: "That nickname doesn't work. Try another." });
     if (bio === undefined) return void res.status(400).json({ error: "That bio is too long." });
     if (effect && !effects.includes(effect)) return void res.status(400).json({ error: "That request doesn't look right." });
-    if (effect && !await db.prepare("SELECT 1 FROM people WHERE id = ? AND paid > ?").bind(id, Date.now()).first()) return void res.status(403).json({ error: "Upgrade to use nickname effects." });
+    const now = Date.now(), beta = isBeta(now), had = effect && await db.prepare("SELECT joined FROM people WHERE id = ? AND paid > ?").bind(id, now).first<{ joined: number }>();
+    if (effect && !had) return void res.status(403).json({ error: "Upgrade to use nickname effects." });
+    if (effect === "beta" && !isBeta(had.joined)) return void res.status(403).json({ error: "Only beta testers can use that effect." });
     try {
       const { meta } = await db.prepare("UPDATE people SET nick = ?, bio = ? WHERE id = ?").bind(nick, bio, id).run();
-      if (!meta.changes) await db.prepare("INSERT INTO people (id, name, nick, bio) VALUES (?, ?, ?, ?)").bind(id, name, nick, bio).run();
+      if (!meta.changes) await db.prepare("INSERT INTO people (id, name, nick, bio, joined, paid, promo) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, name, nick, bio, now, beta ? 8640000000000000 : 0, beta ? "beta tester" : null).run();
     } catch (error) {
       if (!String(error).includes("UNIQUE")) throw error;
       return void res.status(409).json({ error: "That username is taken." });

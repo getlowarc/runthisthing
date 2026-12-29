@@ -10,6 +10,7 @@ import { qr } from "../src/qr.ts";
 import { terms } from "../src/terms.ts";
 import { asHtml, asText } from "../src/server/email.ts";
 import { makeAuth } from "../src/server/auth.ts";
+import { cleanInvite, invites, newInvite } from "../src/server/invites.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
 const site = "http://localhost:5173";
@@ -29,12 +30,13 @@ globalThis.fetch = async (url, init) => {
   return Response.json(verdict);
 };
 
+const asD1 = (db: DatabaseSync) => ({ prepare: (sql: string) => ({ bind: (...v: any[]) => ({ first: async () => db.prepare(sql).get(...v) ?? null, run: async () => db.prepare(sql).run(...v) }) }) }) as any;
 function start(signUps = "open", at = site, botSecret: string | undefined = "shh") {
   const database = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) database.exec(readFileSync(new URL(file, folder), "utf8"));
   const mail: { to: string; subject: string; link: string }[] = [];
   const auth = makeAuth({
-    database, site: at, botSecret, signUps, ways: { github: { clientId: "id", clientSecret: "shh" } }, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
+    database, site: at, botSecret, open: signUps === "open", invites: invites(asD1(database)), ways: { github: { clientId: "id", clientSecret: "shh" } }, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
     send: async (to, email) => { mail.push({ to, subject: email.subject, link: /http\S+/.exec(asText(email))![0] }); },
   });
   const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : at + "/api/auth" + path, {
@@ -134,12 +136,20 @@ test("signing up and in with GitHub", async () => {
   assert.match((await go2())!, /error=account_not_linked/);
 
   // closed sign-ups cover GitHub too
-  const closed = start("someone@example.com");
-  const started = await closed.call("/sign-in/social", { provider: "github", callbackURL: "/in", errorCallbackURL: "/account", ...up });
-  const state = new URL((await started.json()).url).searchParams.get("state")!;
-  const back = await closed.call(`/callback/github?code=c&state=${state}`, undefined, { cookie: started.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") });
-  assert.match(back.headers.get("location")!, /error=closed/);
-  assert.equal(closed.database.prepare('SELECT count(*) AS n FROM "user"').get()!.n, 0);
+  const closed = start(""), code = newInvite();
+  const tryWith = async (invite: string) => {
+    const started = await closed.call("/sign-in/social", { provider: "github", callbackURL: "/in", errorCallbackURL: "/account", ...up });
+    const state = new URL((await started.json()).url).searchParams.get("state")!;
+    const back = await closed.call(`/callback/github?code=c&state=${state}`, undefined, { cookie: started.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") + invite });
+    return [back.headers.get("location"), closed.database.prepare('SELECT count(*) AS n FROM "user"').get()!.n];
+  };
+  assert.deepEqual([(await tryWith(""))[1], (await tryWith("; invite=" + code))[1]], [0, 0]);
+  assert.match(String((await tryWith("; invite=" + code))[0]), /error=closed/);
+  closed.database.prepare("INSERT INTO invite_codes VALUES (?, 0, 1)").run(code);
+  assert.deepEqual(await tryWith("; invite=" + code), ["/in", 1]);
+  github = { ...github, id: 8, email: "other@example.com" };
+  assert.match(String((await tryWith("; invite=" + code))[0]), /error=closed/); // it's used up
+  github = { ...github, id: 7, email: "kid@example.com" };
 });
 
 test("two-step sign-in", async () => {
@@ -153,7 +163,7 @@ test("two-step sign-in", async () => {
   };
   // signed up with GitHub, and added a password
   const here = jar(await github({ requestSignUp: true, born: "2000-01", terms })), elsewhere = jar(await github());
-  const { auth } = { auth: makeAuth({ database, site, signUps: "open", secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {}, send: async () => {} }) };
+  const { auth } = { auth: makeAuth({ database, site, open: true, invites: invites(asD1(database)), secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {}, send: async () => {} }) };
   await auth.api.setPassword({ body: { newPassword: someone.password }, headers: new Headers({ cookie: here }) });
 
   assert.equal((await as("/two-factor/enable", {}, here)).status, 400); // it takes the password
@@ -231,17 +241,31 @@ test("bots can't sign up or send password emails", async () => {
   verdict = { success: true };
 });
 
-test("closed sign-ups only let in invited emails", async () => {
-  const up = async (signUps: string, email?: unknown) => (await start(signUps).call("/sign-up/email", { ...someone, email })).status;
-  for (const list of ["", "other@example.com", "bigkid@example.com", "Open"]) assert.equal(await up(list, someone.email), 403, list);
-  for (const bad of ["", undefined, ["kid@example.com"], "kid@example.com,"]) assert.notEqual(await up("kid@example.com,", bad), 200, String(bad));
-  assert.deepEqual([await up("a@b.c, Kid@example.com\n", "KID@example.com"), await up("open", someone.email)], [200, 200]);
+test("closed sign-ups take an invite code", async () => {
+  const { call, mail, database } = start(""), code = newInvite(), two = newInvite();
+  assert.match(code, /^[B-DF-HJ-NP-TV-Z2-9]{4}(-[B-DF-HJ-NP-TV-Z2-9]{4}){2}$/);
+  assert.deepEqual([cleanInvite(` ${code.toLowerCase().replaceAll("-", " ")} `), cleanInvite(["a"]), cleanInvite("x".repeat(51))], [code, "", ""]);
+  database.prepare("INSERT INTO invite_codes VALUES (?, 0, 1), (?, 0, 2)").run(code, two);
+  const people = () => database.prepare('SELECT email FROM "user" ORDER BY createdAt, rowid').all().map(u => (u.email as string).split("@")[0]);
+  const up = async (name: string, invite?: string) => { database.exec('DELETE FROM "rateLimit"'); return (await call("/sign-up/email", { ...someone, email: name + "@example.com" }, invite === undefined ? {} : { cookie: "a=b; invite=" + invite })).status; };
+  for (const bad of [undefined, "", "BBBB-BBBB-BBBB", "%"]) assert.equal(await up("kid", bad), 403, bad);
+  assert.equal((await call("/sign-up/email", { ...someone, invite: code })).status, 403); // it has to be the cookie
+  assert.deepEqual(people(), []);
+
+  // it isn't used up until they confirm, so a typo doesn't waste it
+  assert.deepEqual([await up("tyop", code), await up("typo", code), people()], [200, 200, ["typo"]]);
+  await call(mail.at(-1)!.link);
+  assert.deepEqual([await up("friend", code), people()], [403, ["typo"]]);
+  assert.equal(database.prepare('SELECT invite FROM "user"').get()!.invite, code);
+
+  // never more accounts than uses, and the confirmed ones stay
+  await up("a", two);
+  await call(mail.at(-1)!.link);
+  assert.deepEqual([await up("b", two), await up("c", two), people()], [200, 200, ["typo", "a", "c"]]);
 
   // people who already have accounts can still get in
-  const { mail, call } = start("kid@example.com");
-  await call("/sign-up/email", someone);
-  await call(mail[0]!.link);
-  assert.equal((await call("/sign-in/email", someone)).status, 200);
+  database.exec("DELETE FROM invite_codes");
+  assert.deepEqual([(await call("/sign-in/email", { ...someone, email: "typo@example.com" })).status, await up("d", two)], [200, 403]);
 });
 
 test("a new password signs out everywhere else", async () => {

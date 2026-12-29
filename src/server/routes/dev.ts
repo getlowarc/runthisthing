@@ -2,6 +2,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { promoError } from "../../promos.ts";
+import { newInvite, usedBy } from "../invites.ts";
 
 export function dev(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
@@ -35,6 +36,22 @@ export function dev(db: D1Database, userId: (req: Request) => Promise<string | u
   // the code isn't in the address, so it doesn't end up in logs
   router.delete("/dev/promos", async (req, res) => {
     await db.prepare("DELETE FROM promos WHERE code = ?").bind(String(req.body?.code)).run();
+    res.json({});
+  });
+
+  router.get("/dev/invites", async (_req, res) => {
+    res.json((await db.prepare(`SELECT i.*, ${usedBy} AS used FROM invite_codes i ORDER BY created DESC, code`).all()).results);
+  });
+
+  router.post("/dev/invites", async (req, res) => {
+    const { codes = 1, uses = 1 } = req.body ?? {}, whole = (n: unknown, most: number) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= most;
+    if (!whole(codes, 50) || !whole(uses, 1000)) return void res.status(400).json({ error: "You can make 1 to 50 codes, with 1 to 1,000 uses each." });
+    await db.prepare("INSERT INTO invite_codes (code, created, uses) SELECT value, ?2, ?3 FROM json_each(?1)").bind(JSON.stringify(Array.from({ length: codes }, newInvite)), Date.now(), uses).run();
+    res.json({});
+  });
+
+  router.delete("/dev/invites", async (req, res) => {
+    await db.prepare("DELETE FROM invite_codes WHERE code = ?").bind(String(req.body?.code)).run();
     res.json({});
   });
 

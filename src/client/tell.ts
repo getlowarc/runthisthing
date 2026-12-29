@@ -31,4 +31,6 @@ export function tell(words = "", kind: keyof typeof kinds = "bad", { seconds = k
   return true;
 }
 
+/** For codes */
+export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => tell("Copied.", "good"), () => tell("Your browser didn't let us copy it."));
 export const copyLink = (link: string) => navigator.clipboard.writeText(link).then(() => tell("Link copied.", "good"), () => tell("Your browser didn't let us copy the link."));

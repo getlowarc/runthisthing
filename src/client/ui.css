@@ -1209,11 +1209,12 @@ section:has(> .lessons) { margin-top: 24px; }
 .nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); }
 .nick-neon { color: light-dark(#8a1fb8, #f0c2ff); text-shadow: 0 0 6px light-dark(#e08aff, #c026ff), 0 0 12px light-dark(#e08aff, #c026ff); }
 .nick-shimmer { --look: var(--text) 40%, light-dark(#767676, #c8c8c8) 50%, var(--text) 60%; }
-.nick.nick-shimmer { background-size: 300% 100%; background-position: 100% 0; animation: shimmer 1.5s .5s 2; }
-:hover > .nick-shimmer { animation-name: shimmer-again; }
+.nick-beta { --look: light-dark(#0b7a3e, #4cc985) 35%, light-dark(#5c6b00, #e4ffb0) 50%, light-dark(#0b7a3e, #4cc985) 65%; }
+.nick:is(.nick-shimmer, .nick-beta) { background-size: 300% 100%; background-position: 100% 0; animation: shimmer 1.5s .5s 2; }
+:hover > :is(.nick-shimmer, .nick-beta) { animation-name: shimmer-again; }
 @keyframes shimmer { to { background-position: 0 0; } }
 @keyframes shimmer-again { to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .nick.nick-shimmer { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .nick:is(.nick-shimmer, .nick-beta) { animation: none; } }
 @media print { .nick { text-shadow: none; } }
 
 /* private programs */

@@ -523,6 +523,15 @@ test("the dev page is only for devs", async () => {
   assert.deepEqual(await list(), [[code, 1]]);
   await call("DELETE", "/dev/promos", "a", { code });
   assert.deepEqual(await list(), []);
+
+  for (const who of ["", "b", "c"]) for (const method of ["GET", "POST", "DELETE"]) assert.equal((await call(method, "/dev/invites", who, method === "GET" ? undefined : {})).status, 404);
+  for (const bad of [{ codes: 0 }, { codes: 51 }, { codes: 1.5 }, { codes: "2" }, { uses: 0 }, { uses: 1001 }, { uses: null }]) assert.equal((await call("POST", "/dev/invites", "a", bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await call("POST", "/dev/invites", "a", { codes: 3, uses: 2 })).status, 200);
+  const made = async () => (await call("GET", "/dev/invites", "a")).data, [first] = await made();
+  for (const [id, yes] of [["d", 0], ["e", 1]] as const) db.prepare(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, invite) VALUES (?1, '', ?1, ?2, 0, 0, ?3)`).run(id, yes, first.code);
+  assert.deepEqual((await made()).map((i: any) => [i.uses, i.used]), [[2, 1], [2, 0], [2, 0]]); // only confirmed ones count
+  await call("DELETE", "/dev/invites", "a", { code: first.code });
+  assert.equal((await made()).length, 2);
   close();
 });
 
@@ -1610,7 +1619,7 @@ test("private programs don't show up anywhere", async () => {
     "people.ts": ["/me", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
     "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
     "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", "/new-people", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
-    "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos"],
+    "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos", "/dev/invites"],
   };
   // a new GET route has to be added above before this passes
   const routes = new URL("../src/server/routes/", import.meta.url);
@@ -1717,6 +1726,20 @@ test("nickname effects only show while the upgrade lasts", async () => {
   db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
   assert.equal((await shown())[0], "gold"); // they get it back
   assert.deepEqual([await put(""), (await shown())[0]], [200, ""]);
+  close();
+});
+
+test("people who join before 2027 are beta testers", async t => {
+  const { call, db, close } = await start(), ends = Date.UTC(2027, 0, 1, 5);
+  t.mock.timers.enable({ apis: ["Date"], now: ends - 1 });
+  const join = async (who: string, name: string) => (await call("PUT", "/me", who, { name })).status, put = async (who: string, effect: string) => (await call("PUT", "/me", who, { effect })).status;
+  const has = (who: string) => ({ ...db.prepare("SELECT joined, paid, promo FROM people WHERE id = ?").get(who) });
+  assert.deepEqual([await join("d", "early"), has("d")], [200, { joined: ends - 1, paid: 8.64e15, promo: "beta tester" }]);
+  t.mock.timers.setTime(ends);
+  assert.deepEqual([await join("e", "late"), has("e")], [200, { joined: ends, paid: 0, promo: null }]);
+  assert.deepEqual([await put("d", "beta"), await put("e", "beta")], [200, 403]);
+  db.exec("UPDATE people SET paid = 9e15 WHERE id = 'e'"); // upgrading later doesn't make you one
+  assert.deepEqual([await put("e", "beta"), await put("e", "gold")], [403, 200]);
   close();
 });
 

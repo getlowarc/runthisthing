@@ -26,8 +26,9 @@ export const ways = () => call("/sign-ups").then(r => (r.data.ways ?? []) as str
 /** For what bots go after */
 const checked = async (path: string, body: object, pass: string) => {
   const { error, code } = await api(path, body, "POST", { "x-captcha-response": pass });
-  return ["VERIFICATION_FAILED", "MISSING_RESPONSE"].includes(code) ? notSure : error;
+  return { error: ["VERIFICATION_FAILED", "MISSING_RESPONSE"].includes(code) ? notSure : error, code };
 };
+const saveInvite = (code: string) => { document.cookie = `invite=${code}; path=/; max-age=${code ? 3600 : 0}; samesite=lax`; };
 
 type Step = { title: string; inside: string; bots?: boolean; button?: string; links?: [string, () => void][]; send?: (get: Get, pass: string) => Promise<string | void> | string | void };
 
@@ -70,11 +71,23 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   };
   const orWays = `<div class="account-ways" hidden><p class="account-or">or</p></div>`;
 
-  const signUp = async () => (await api("/sign-ups")).data.open === false ? show({
+  const signUp = async () => /(^|; )invite=./.test(document.cookie) || (await api("/sign-ups")).data.open !== false ? askAge() : show({
     title: "Sign-Ups Aren't Open Yet",
-    inside: "",
-    links: [["I Was Invited", askAge], ["I Already Have an Account", signIn]],
-  }) : askAge();
+    inside: field("Invite Code", 'name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="50"'),
+    button: "Next",
+    links: [["I Already Have an Account", signIn]],
+    async send(get) {
+      const { data, error } = await api("/sign-ups", { code: get("code") });
+      if (error) return error;
+      saveInvite(data.code);
+      askAge();
+    },
+  });
+  const badInvite = async (error: string) => {
+    saveInvite("");
+    await signUp();
+    tell(error);
+  };
 
   const askAge = () => document.cookie.includes("no-account=1") ? tooYoung() : show({
     title: "Sign Up",
@@ -106,7 +119,8 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     links: [["I Already Have an Account", signIn]],
     async send(get, pass) {
       const to = get("email");
-      const error = await checked("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here }, pass);
+      const { error, code } = await checked("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here }, pass);
+      if (code === "closed") return badInvite(error);
       if (error) return error;
       checkEmail(to);
     },
@@ -159,7 +173,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     button: "Send a Link",
     links: [["Back to Sign In", signIn]],
     async send(get, pass) {
-      const error = await checked("/auth/request-password-reset", { email: get("email"), redirectTo: here + "/reset" }, pass);
+      const { error } = await checked("/auth/request-password-reset", { email: get("email"), redirectTo: here + "/reset" }, pass);
       if (error) return error;
       show({ title: "Check Your Email", inside: "<p>If that email has an account, we sent it a link.</p>", links: [["Back to Sign In", signIn]] });
     },
@@ -211,10 +225,10 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   // what Google and GitHub sign-ins come back with when something's wrong
   const error = query.get("error") ?? "";
   if (error) history.replaceState(null, "", location.pathname);
-  if (error === "signup_disabled") { askAge(); tell("You don't have an account yet.", "caution"); }
+  if (error === "signup_disabled") void signUp().then(() => tell("You don't have an account yet.", "caution"));
   else if (error === "account_not_linked") { signIn(); tell("That email already has an account. Sign in with it, then connect it in Settings.", "caution"); }
   else if (error === "unconfirmed") { signIn(); tell("Confirm your email there first.", "caution"); }
-  else if (error === "closed") void signUp();
+  else if (error === "closed") void badInvite("That invite code doesn't work.");
   else if (error === "access_denied") signIn();
   else if (/state|oauth|code|provider|user_info|email/.test(error)) { signIn(); tell("That didn't work. Try again."); }
   else if (query.has("error")) oldLink();

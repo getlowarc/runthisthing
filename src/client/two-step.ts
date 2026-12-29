@@ -4,7 +4,7 @@ import { api } from "./account/account.ts";
 import { $, esc } from "./page.ts";
 import { ask, buttons, popup } from "./popup.ts";
 import { button, make } from "./program/parts.ts";
-import { tell } from "./tell.ts";
+import { copy } from "./tell.ts";
 
 /** What went wrong, in our words */
 export const codeError = (error: string, code: string) => ({
@@ -17,7 +17,7 @@ const showCodes = (codes: string[]) => popup(box => {
   box.innerHTML = `<form method="dialog"><h2>Backup Codes</h2><p>Save these. Each one works once.</p>
     <ul class="backup-codes">${codes.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
     <button type="button" class="btn btn-second"><span>Copy</span></button><button class="btn btn-main" value="yes"><span>Done</span></button></form>`;
-  box.querySelector<HTMLElement>(".btn-second")!.onclick = () => navigator.clipboard.writeText(codes.join("\n")).then(() => tell("Copied.", "good"), () => tell("Your browser didn't let us copy them."));
+  box.querySelector<HTMLElement>(".btn-second")!.onclick = () => void copy(codes.join("\n"));
 });
 
 /** hasPassword is for people who only use Google or GitHub, who don't have one to type */

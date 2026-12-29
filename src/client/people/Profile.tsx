@@ -1,7 +1,7 @@
 // Someone's profile: who they are, their programs, posts and comments, and the people they know
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lessonAt } from "../../address.ts";
-import { effects } from "../../effects.ts";
+import { effects, isBeta } from "../../effects.ts";
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
@@ -244,10 +244,10 @@ function Comments({ by, sort }: { by: string; sort: string }) {
   </>;
 }
 
-const edit = (who: Person, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
+const edit = (who: Person & { joined: Date }, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
   const images = pickImages(programs, who), nick = `<label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>`;
   return ask(`<h2>Edit Your Profile</h2>${images.html}
-    ${paid ? `<div class="ask-row nick-row">${nick}<label>Effect <select name="effect"><button><selectedcontent></selectedcontent></button>${["", ...effects].map(e => `<option value="${e}" ${e === (who.effect ?? "") ? "selected" : ""}>${nickname(e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</option>`).join("")}</select></label></div>` : nick}
+    ${paid ? `<div class="ask-row nick-row">${nick}<label>Effect <select name="effect"><button><selectedcontent></selectedcontent></button>${["", ...effects.filter(e => e !== "beta" || isBeta(who.joined))].map(e => `<option value="${e}" ${e === (who.effect ?? "") ? "selected" : ""}>${nickname(e === "beta" ? "Beta Tester" : e ? e[0]!.toUpperCase() + e.slice(1) : "None", e)}</option>`).join("")}</select></label></div>` : nick}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
     <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
     wide: true, fill: images.fill,

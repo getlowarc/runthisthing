@@ -6,6 +6,7 @@ import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
+import { cleanInvite, invites } from "./invites.ts";
 import { checkRest, usePictures, useScanner } from "./pictures.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
@@ -34,11 +35,11 @@ const send = async (to: string, email: Email) => {
 };
 
 // closed unless SIGN_UPS says open, so forgetting to set it can't let everyone in
-const signUps = () => env.SIGN_UPS?.trim() || (local ? "open" : "");
+const open = () => (env.SIGN_UPS?.trim() || (local ? "open" : "")) === "open";
 
 let made: ReturnType<typeof makeAuth> | undefined;
 const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, botSecret: env.TURNSTILE_SECRET || (local ? "1x0000000000000000000000000000000AA" : ""),
-  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, signUps: signUps(), send, later: waitUntil });
+  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, open: open(), invites: invites(env.DB), send, later: waitUntil });
 const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
 const userId = (req: Request) => {
   const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);
@@ -62,7 +63,7 @@ app.get("/api/health/files", async (_req, res) => {
 });
 
 app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
-app.get("/api/sign-ups", (_req, res) => { res.json({ open: signUps() === "open", ways: Object.keys(auth().options.socialProviders ?? {}) }); });
+app.get("/api/sign-ups", (_req, res) => { res.json({ open: open(), ways: Object.keys(auth().options.socialProviders ?? {}) }); });
 // for people who only sign in with Google or GitHub. Being signed in is enough, like it is for the rest of Settings
 app.post("/api/password", express.json(), async (req, res) => {
   const newPassword = req.body?.password;
@@ -86,6 +87,11 @@ app.use("/api/upgrade", express.json(), payments(env.DB, userId, money())); // b
 app.use("/api", suspended(env.DB, userId));
 app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests than the rest
 app.use(express.json());
+app.post("/api/sign-ups", async (req, res) => {
+  const code = cleanInvite(req.body?.code);
+  if (await invites(env.DB).works(code)) return void res.json({ code });
+  res.status(404).json({ error: "That invite code doesn't work." });
+});
 app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
 let lessons: Promise<string[]> | undefined; // vite.config.ts makes the list
