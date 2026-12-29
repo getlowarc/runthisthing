@@ -1,0 +1,11 @@
+var pet = "Biscuit";
+var age = 3;
+
+background(255, 240, 210);
+
+fill(90, 60, 40);
+textSize(50);
+text(pet, 40, 180);
+
+textSize(24);
+text(pet + " is " + age + " years old.", 40, 230);

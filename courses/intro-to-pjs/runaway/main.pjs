@@ -1,0 +1,16 @@
+var x = 200;
+var speed = 4;
+
+draw = function() {
+    background(20, 50, 75);
+    noStroke();
+    fill(255, 120, 60);
+    ellipse(x, 200, 50, 50);
+
+    x = x + speed;
+
+    // the right side
+    if (x > 375) {
+        speed = -speed;
+    }
+};

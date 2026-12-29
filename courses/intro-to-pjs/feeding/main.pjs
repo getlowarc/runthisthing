@@ -1,0 +1,23 @@
+var food = 5;
+
+draw = function() {
+    background(255, 230, 190);
+    noStroke();
+
+    // the pet
+    fill(170, 120, 80);
+    ellipse(200, 200, 200, 170);
+    fill(0, 0, 0);
+    ellipse(165, 180, 20, 20);
+    ellipse(235, 180, 20, 20);
+
+    // how it feels
+
+    // how much food it has
+
+};
+
+mouseClicked = function() {
+    // feed it here
+
+};

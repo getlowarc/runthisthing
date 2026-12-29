@@ -1,0 +1,9 @@
+var guests = ["Maya", "Theo", "Priya", "Sam"];
+
+background(60, 40, 90);
+fill(255, 255, 255);
+textSize(32);
+
+for (var i = 1; i <= guests.length; i++) {
+    text("- " + guests[i], 60, 80 + i * 50);
+}

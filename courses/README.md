@@ -82,6 +82,7 @@ export default [
 - Check what it does before you check `code`. There's usually more than one way to write something.
 - Try a function with a few different numbers, or someone can give back the one answer.
 - `again({ size: 100 })` runs the whole program another time with that variable changed. `drew` has what it drew.
+- `again({}, 60, "mouseX = i; score")` plays it for 60 frames. The code runs before each one, and can use anything in the program. `i` is which frame it is. `got` is every answer, and `drewFrames` is what each frame drew.
 - The goal's own code runs once, right after the program starts. If it changes something, put it back.
 
 Code in an article can have tasks too. For `ball/`, put them in `ball.ts`. They're only there to say when you've got it, so the lesson doesn't wait for them.

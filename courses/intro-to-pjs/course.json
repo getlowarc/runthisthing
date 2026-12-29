@@ -1,0 +1,80 @@
+{
+  "name": "Intro to PJS",
+  "order": 2,
+  "version": "1.0",
+  "updated": "2026-12-29",
+  "units": [
+    {
+      "name": "Drawing",
+      "lessons": [
+        { "id": "shapes", "name": "Your First Shape" },
+        { "id": "places", "name": "Where Things Go" },
+        { "id": "color", "name": "Color" },
+        { "id": "layers", "name": "Outlines and Layers" },
+        { "id": "face", "name": "Draw a Face", "project": true },
+        { "id": "drawing-quiz", "name": "Drawing Quiz", "quiz": true }
+      ]
+    },
+    {
+      "name": "Variables",
+      "lessons": [
+        { "id": "naming", "name": "Naming a Number" },
+        { "id": "math", "name": "Math with Variables" },
+        { "id": "words", "name": "Words on the Screen" },
+        { "id": "resizing", "name": "A Face That Resizes", "project": true },
+        { "id": "variables-quiz", "name": "Variables Quiz", "quiz": true }
+      ]
+    },
+    {
+      "name": "Movement",
+      "lessons": [
+        { "id": "looping", "name": "The Draw Loop" },
+        { "id": "speed", "name": "Speed" },
+        { "id": "following", "name": "Follow the Mouse" },
+        { "id": "scenery", "name": "A Moving Scene", "project": true },
+        { "id": "movement-quiz", "name": "Movement Quiz", "quiz": true }
+      ]
+    },
+    {
+      "name": "Choices",
+      "lessons": [
+        { "id": "ifs", "name": "Asking Questions" },
+        { "id": "otherwise", "name": "Otherwise" },
+        { "id": "clicks", "name": "Clicks" },
+        { "id": "feeding", "name": "Feed Your Pet", "project": true },
+        { "id": "choices-quiz", "name": "Choices Quiz", "quiz": true }
+      ]
+    },
+    {
+      "name": "Functions",
+      "lessons": [
+        { "id": "making", "name": "Make Your Own Function" },
+        { "id": "parameters", "name": "Telling It More" },
+        { "id": "answers", "name": "Getting an Answer Back" },
+        { "id": "town", "name": "Build a Town", "project": true },
+        { "id": "functions-quiz", "name": "Functions Quiz", "quiz": true }
+      ]
+    },
+    {
+      "name": "Lists and Loops",
+      "lessons": [
+        { "id": "loops", "name": "Loops" },
+        { "id": "lists", "name": "Lists" },
+        { "id": "objects", "name": "Things With Parts" },
+        { "id": "snowfall", "name": "Make It Snow", "project": true },
+        { "id": "lists-quiz", "name": "Lists and Loops Quiz", "quiz": true }
+      ]
+    },
+    {
+      "name": "Your First Game",
+      "lessons": [
+        { "id": "player", "name": "The Player" },
+        { "id": "catching", "name": "Catching Things" },
+        { "id": "winning", "name": "Winning and Losing" },
+        { "id": "game", "name": "Make Your Own Game", "project": true },
+        { "id": "game-quiz", "name": "Your First Game Quiz", "quiz": true },
+        { "id": "final-test", "name": "Final Test", "test": true }
+      ]
+    }
+  ]
+}

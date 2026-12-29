@@ -1,0 +1,12 @@
+background(120, 200, 255);
+noStroke();
+
+// the head
+fill(255, 200, 0);
+ellipse(200, 200, 240, 240);
+
+// the eyes
+
+// the mouth
+
+// everything else

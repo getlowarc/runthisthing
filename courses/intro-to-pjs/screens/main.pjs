@@ -1,0 +1,28 @@
+var scene = "start";
+
+draw = function() {
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(40);
+
+    if (scene === "start") {
+        background(20, 50, 75);
+        text("Click to Start", 200, 200);
+    } else if (scene === "play") {
+        background(40, 120, 80);
+        text("This Is the Game", 200, 200);
+    } else {
+        background(130, 40, 40);
+        text("Game Over", 200, 200);
+    }
+};
+
+mouseClicked = function() {
+    if (scene === "start") {
+        scene = "play";
+    } else if (scene === "play") {
+        scene = "over";
+    } else {
+        scene = "start";
+    }
+};

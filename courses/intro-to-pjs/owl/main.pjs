@@ -1,0 +1,18 @@
+background(30, 30, 70);
+noStroke();
+
+// the eyes
+fill(255, 220, 0);
+ellipse(155, 170, 70, 70);
+ellipse(245, 170, 70, 70);
+fill(0, 0, 0);
+ellipse(155, 170, 30, 30);
+ellipse(245, 170, 30, 30);
+
+// the head
+fill(140, 90, 50);
+ellipse(200, 200, 240, 260);
+
+// the beak
+fill(255, 150, 0);
+triangle(185, 210, 215, 210, 200, 245);

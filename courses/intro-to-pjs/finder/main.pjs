@@ -1,0 +1,16 @@
+draw = function() {
+    background(20, 50, 75);
+
+    stroke(70, 110, 140);
+    line(mouseX, 0, mouseX, 400);
+    line(0, mouseY, 400, mouseY);
+
+    noStroke();
+    fill(255, 200, 0);
+    ellipse(mouseX, mouseY, 16, 16);
+
+    fill(255, 255, 255);
+    textSize(28);
+    textAlign(CENTER, CENTER);
+    text("x " + round(mouseX) + "   y " + round(mouseY), 200, 200);
+};

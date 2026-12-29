@@ -1,0 +1,18 @@
+var x = 100;
+var y = 220;
+
+background(120, 200, 255);
+noStroke();
+
+// the roof
+fill(170, 220, 240);
+rect(x + 40, y - 45, 100, 50, 10);
+
+// the body
+fill(230, 60, 60);
+rect(x, y, 180, 50, 10);
+
+// the wheels
+fill(40, 40, 40);
+ellipse(x + 40, y + 50, 45, 45);
+ellipse(x + 140, y + 50, 45, 45);

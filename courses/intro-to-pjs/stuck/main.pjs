@@ -1,0 +1,21 @@
+var speed = 2;
+
+draw = function() {
+    var x = 60;
+
+    background(120, 200, 255);
+    noStroke();
+
+    // the road
+    fill(90, 90, 90);
+    rect(0, 260, 400, 140);
+
+    // the car
+    fill(230, 60, 60);
+    rect(x, 210, 120, 50, 10);
+    fill(40, 40, 40);
+    ellipse(x + 30, 260, 36, 36);
+    ellipse(x + 90, 260, 36, 36);
+
+    x = x + speed;
+};

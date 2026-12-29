@@ -1,0 +1,19 @@
+var score = 0;
+var starX = 200;
+var starY = 200;
+
+draw = function() {
+    background(20, 20, 60);
+    noStroke();
+
+    fill(255, 220, 0);
+    ellipse(starX, starY, 50, 50);
+
+    if (dist(mouseX, mouseY, starX, starY) < 25) {
+        score = score + 1;
+    }
+
+    fill(255, 255, 255);
+    textSize(28);
+    text("Score: " + score, 20, 40);
+};

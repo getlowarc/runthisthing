@@ -1,0 +1,18 @@
+var x = 0;
+
+draw = function() {
+    background(30, 120, 180);
+    noStroke();
+
+    fill(255, 150, 50);
+    ellipse(x, 200, 120, 70);
+    triangle(x - 50, 200, x - 80, 165, x - 80, 235);
+    fill(0, 0, 0);
+    ellipse(x + 35, 190, 10, 10);
+
+    x = x + 4;
+
+    if (x > 480) {
+        x = -80;
+    }
+};

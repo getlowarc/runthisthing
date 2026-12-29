@@ -1,0 +1,11 @@
+var x = 40;
+
+background(20, 50, 75);
+
+draw = function() {
+    noStroke();
+    fill(255, 200, 0);
+    ellipse(x, 200, 60, 60);
+
+    x = x + 2;
+};

@@ -20,6 +20,8 @@ export type Ran = {
   got?: unknown;
   drew: Shape[];
   drewWords: string[];
+  /** The same shapes, by frame, when again ran more than one */
+  drewFrames: Shape[][];
 };
 /** What to do, how to tell, and maybe some code to try inside the program, like "add(2, 3)" or "score" */
 export type Goal = [words: string, done: (ran: Ran) => boolean, code?: string, optional?: boolean];
@@ -40,10 +42,12 @@ export const watch = (files: Files, goals: Goal[]): Files => {
     + `const $watch=(name,f)=>function(...a){const call=[name,...a.map(v=>typeof v==="number"||typeof v==="string"?v:null)];if($trying){$trying.push(call);return}`
     + `if(!$in){if($frame!==frameCount)$all.push(["frame",$frame=frameCount]);$all.push(call);$new=1;if($all.length>4000)$all.splice(0,2000)}$in++;try{return f.apply(this,a)}finally{$in--}};`
     + watched.map(name => `typeof ${name}==="function"&&(${name}=$watch("${name}",${name}));`).join("")
-    // runs the whole program another time with some variables changed, like again({ size: 100 }). Nothing it does shows up
-    + `const again=changes=>{let code=${JSON.stringify(files.get(main))};for(const name in changes)code=code.replace(new RegExp("(\\\\b(?:var|let|const)\\\\b[^;]*?\\\\b"+name+"\\\\s*=)[^;,\\\\n]+"),(all,start)=>start+" "+JSON.stringify(changes[name]));`
+    // runs the whole program another time with some variables changed, like again({ size: 100 }). Nothing it does shows up.
+    // It can also play it: again({}, 60, "mouseX = i; score") runs that code before each of 60 frames, and gives back every answer
+    + `const again=(changes={},frames=1,each="")=>{const keep=[mouseX,mouseY,pmouseX,pmouseY,mouseIsPressed,keyIsPressed,keyCode,frameCount];let code=${JSON.stringify(files.get(main))};for(const name in changes)code=code.replace(new RegExp("(\\\\b(?:var|let|const)\\\\b[^;]*?\\\\b"+name+"\\\\s*=)[^;,\\\\n]+"),(all,start)=>start+" "+JSON.stringify(changes[name]));`
     + `code=joinFiles(new Map([["again.pjs",code]]),"again.pjs",jsParser).code;const quiet=()=>{};`
-    + `eval("(function(print,println,debug,console,${events.join()}){"+code+"\\nif(draw)draw()})")(quiet,quiet,quiet,{log:quiet,info:quiet,warn:quiet,error:quiet})};`
+    + `try{return eval("(function(print,println,debug,console,$each,$step,${events.join()}){"+code+"\\n{const $got=[];for(let i=0;i<"+frames+";i++){$step(i);$got.push(eval($each));if(draw)draw()}return $got}})")(quiet,quiet,quiet,{log:quiet,info:quiet,warn:quiet,error:quiet},each,i=>{frameCount=i+1;$trying.push(["frame",i])})}`
+    + `finally{[mouseX,mouseY,pmouseX,pmouseY,mouseIsPressed,keyIsPressed,keyCode,frameCount]=keep}};`
     + `const $try=code=>{$trying=[];let got;pushMatrix();pushStyle();try{got=$plain(eval(code))}catch{}finally{popStyle();popMatrix()}const drew=$trying;$trying=undefined;return{got,drew}};`
     + `setTimeout(function $tell(){if($new||!$tried){$new=0;$tried??=${JSON.stringify(goals.map(g => g[2] ?? ""))}.map($try);globalThis.parent.postMessage({type:"did",calls:$all,tried:$tried},"*")}setTimeout($tell,500)},100)}` + files.get(main));
 };
@@ -51,12 +55,15 @@ export const watch = (files: Files, goals: Goal[]): Files => {
 /** Which goals are done */
 export const check = (goals: Goal[], files: Files, said: string[], { calls, tried }: Report = { calls: [], tried: [] }) => {
   const code = [...files].filter(([path]) => path !== mainKey && !/\.md$/i.test(path)).map(([, text]) => text.replace(/\/\*[^]*?\*\/|\/\/.*/g, "")).join("\n");
-  const frames: Call[][] = [[]];
-  for (const call of calls) if (call[0] === "frame") frames.push([]); else frames.at(-1)!.push(call);
-  const ran = { said, code, calls, shapes: shapesOf(calls), words: wordsOf(calls), frames: frames.map(shapesOf).filter(f => f.length) };
-  return goals.map(([, done], i) => { const drew = tried[i]?.drew ?? []; try { return done({ ...ran, got: tried[i]?.got, drew: shapesOf(drew), drewWords: wordsOf(drew) }); } catch { return false; } });
+  const ran = { said, code, calls, shapes: shapesOf(calls), words: wordsOf(calls), frames: framesOf(calls) };
+  return goals.map(([, done], i) => { const drew = tried[i]?.drew ?? []; try { return done({ ...ran, got: tried[i]?.got, drew: shapesOf(drew), drewWords: wordsOf(drew), drewFrames: framesOf(drew) }); } catch { return false; } });
 };
 
+const framesOf = (calls: Call[]) => {
+  const frames: Call[][] = [[]];
+  for (const call of calls) if (call[0] === "frame") frames.push([]); else frames.at(-1)!.push(call);
+  return frames.map(shapesOf).filter(f => f.length);
+};
 const wordsOf = (calls: Call[]) => calls.filter(c => c[0] === "text").map(c => String(c[1]));
 /** Every shape in the order it was drawn. x and y are its middle */
 export const shapesOf = (calls: Call[]) => {

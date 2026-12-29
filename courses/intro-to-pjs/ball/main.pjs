@@ -1,0 +1,7 @@
+var ballSize = 150;
+
+background(20, 50, 75);
+noStroke();
+
+fill(255, 120, 60);
+ellipse(200, 200, ballsize, ballsize);

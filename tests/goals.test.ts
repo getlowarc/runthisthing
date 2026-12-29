@@ -29,6 +29,8 @@ test("each goal gets what it asked for, and one that breaks isn't done", () => {
   const goals: Goal[] = [["a", ({ got }) => like(got, 5), "add(2, 3)"], ["b", ({ drew }) => drew.length === 1, "tree()"], ["c", moves], ["d", () => { throw 1; }], ["e", ({ code }) => /for/.test(code)]];
   const files = new Map([["main.pjs", "// for\nadd();"], ["README.md", "for"]]), ball = (x: number) => ["ellipse", x, 5, 5, 5] as const;
   assert.deepEqual([[true, false], [true, true], [false, true]].map(met => allDone([goals[0]!, optional("more", moves)], met)), [true, true, false]);
+  const played: Goal[] = [["f", ({ drewFrames }) => drewFrames.length === 2 && moves({ frames: drewFrames } as Ran), "again({}, 2)"]];
+  assert.deepEqual(check(played, files, [], { calls: [], tried: [{ got: [], drew: [["frame", 0], [...ball(5)], ["frame", 1], [...ball(9)]] }] }), [true]);
   assert.deepEqual(check(goals, files, []), [false, false, false, false, false]);
   assert.deepEqual(check(goals, files, [], { calls: [["frame", 1], [...ball(5)], ["frame", 2], [...ball(9)]], tried: [{ got: 5, drew: [] }, { got: null, drew: [["line", 0, 0, 5, 5]] }] }), [true, true, true, false, false]);
 });

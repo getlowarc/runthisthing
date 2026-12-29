@@ -1,0 +1,16 @@
+var flakes = [];
+
+for (var i = 0; i < 5; i++) {
+    flakes.push({ x: random(0, 400), y: random(0, 400) });
+}
+
+draw = function() {
+    background(30, 40, 80);
+    noStroke();
+    fill(255, 255, 255);
+
+    for (var i = 0; i < flakes.length; i++) {
+        var flake = flakes[i];
+        ellipse(flake.x, flake.y, 8, 8);
+    }
+};

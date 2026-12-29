@@ -1,0 +1,7 @@
+var coins = 25;
+
+background(20, 50, 75);
+
+fill(255, 200, 0);
+textSize(40);
+text("Coins: " + "coins", 40, 200);

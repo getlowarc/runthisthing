@@ -1,0 +1,17 @@
+var x = 280;
+
+background(30, 30, 70);
+noStroke();
+
+// the head
+fill(120, 220, 120);
+ellipse(x, 200, 180, 180);
+
+// the eyes
+fill(255, 255, 255);
+ellipse(165, 180, 45, 45);
+ellipse(235, 180, 45, 45);
+
+// the mouth
+fill(20, 60, 40);
+ellipse(x, 245, 70, 25);

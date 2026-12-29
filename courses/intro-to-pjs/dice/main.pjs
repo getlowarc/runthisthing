@@ -1,0 +1,24 @@
+var roll = function(sides) {
+    return floor(random(1, sides + 1));
+};
+
+var first = roll(6);
+var second = roll(6);
+
+draw = function() {
+    background(30, 90, 60);
+    fill(255, 255, 255);
+    rect(60, 130, 120, 120, 20);
+    rect(220, 130, 120, 120, 20);
+
+    fill(0, 0, 0);
+    textAlign(CENTER, CENTER);
+    textSize(60);
+    text(first, 120, 190);
+    text(second, 280, 190);
+};
+
+mouseClicked = function() {
+    first = roll(6);
+    second = roll(6);
+};

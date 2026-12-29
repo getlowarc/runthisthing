@@ -1,0 +1,12 @@
+background(30, 120, 180);
+noStroke();
+
+var drawFish = function(x, y) {
+    fill(255, 150, 50);
+    ellipse(x, y, 80, 50);
+    triangle(x - 30, y, x - 60, y - 25, x - 60, y + 25);
+    fill(0, 0, 0);
+    ellipse(x + 20, y - 6, 8, 8);
+};
+
+// put the fish here
