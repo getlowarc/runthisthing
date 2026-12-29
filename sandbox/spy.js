@@ -45,16 +45,25 @@ const spy = () => {
       const from = t.getAttribute("src") ?? t.getAttribute("href");
       if (from ? !blocked.has(t.src || t.href) : !blocked.size) say("error", "Couldn't load " + (from ?? "an import"));
     }), true);
-  addEventListener("unhandledrejection", e => say("error", e.reason));
+  addEventListener("unhandledrejection", ({ reason }) => { /* p5.js runs setup and draw this way. The first of your own files in the stack is where it went wrong */
+    const here = new URL(".", location).href, [, file, line] = [...String(reason?.stack).matchAll(/(https?:[^\s()@]+\.\w+):(\d+):\d+/g)].find(([, file]) => file.startsWith(here)) ?? [];
+    sendRest();
+    send({ type: "error", text: text(reason).slice(0, 5000), file, line });
+  });
 
   let canvas;
   const size = () => {
     const { width, height } = canvas?.getBoundingClientRect() ?? {};
     send({ type: "size", w: Math.ceil(width), h: Math.ceil(height) });
   };
-  const watch = new ResizeObserver(size);
+  const watch = new ResizeObserver(size), added = new MutationObserver(() => look());
   const look = () => {
-    const all = [...document.body.childNodes].filter(n => n.nodeType === 1 ? !n.matches("script, style, link, meta, title, template") : n.nodeType === 3 && n.data.trim());
+    const seen = box => [...box.childNodes].filter(n => n.nodeType === 1 ? !n.matches("script, style, link, meta, title, template") : n.nodeType === 3 && n.data.trim());
+    let all = seen(document.body);
+    if (window.p5 && all.length === 1 && all[0].nodeName === "MAIN") { /* p5.js puts its canvas in one. This all ends up on one line, so no // comments */
+      added.observe(all[0], { childList: true });
+      all = seen(all[0]);
+    }
     const only = all.length === 1 && all[0].nodeName === "CANVAS" ? all[0] : null;
     if (only === canvas) return;
     watch.disconnect();
@@ -119,7 +128,7 @@ const spy = () => {
 
   addEventListener("DOMContentLoaded", () => {
     look();
-    new MutationObserver(look).observe(document.body, { childList: true });
+    added.observe(document.body, { childList: true });
   });
 };
 

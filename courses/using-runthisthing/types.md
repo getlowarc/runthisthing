@@ -2,7 +2,7 @@ To start your own program, press **New Program** at the top of any page. On a ph
 
 First you pick a type. That's the language your program is written in.
 
-![The eleven types you can pick from](types.png)
+![The twelve types you can pick from](types.png)
 
 ## Which One?
 
@@ -10,6 +10,7 @@ First you pick a type. That's the language your program is written in.
 | --- | --- |
 | Code without typing | Blocks |
 | Draw things, animate them, or make a small game | PJS |
+| Do that in p5.js, which a lot of people use outside of here | p5.js |
 | Make a page with buttons, words and links | Webpage |
 | Learn a language people use everywhere | Python |
 | Write something small and simple | Lua or Ruby |

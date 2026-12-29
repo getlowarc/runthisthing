@@ -44,6 +44,7 @@ export { default as func } from "@tabler/icons/outline/function.svg?raw";
 export { default as quote } from "@tabler/icons/outline/quote.svg?raw";
 export { default as list } from "@tabler/icons/outline/list-numbers.svg?raw";
 export { default as math } from "@tabler/icons/outline/calculator.svg?raw";
+export { default as asterisk } from "@tabler/icons/outline/asterisk.svg?raw";
 export { default as palette } from "@tabler/icons/outline/palette.svg?raw";
 export { default as play } from "@tabler/icons/outline/player-play.svg?raw";
 export { default as program } from "@tabler/icons/outline/layout-sidebar-right.svg?raw";

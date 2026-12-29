@@ -16,3 +16,8 @@ test("every name and program gets a working address", () => {
   for (const good of ["ab", "a_b-c", "orbitkid"]) assert.ok(nameRule.test(good) && new URL(addressOf("日本 2", good)));
   for (const bad of ["a", "ab-", "ab_", "-ab", "xn--a", "www", "a.b", "a".repeat(31)]) assert.ok(!nameRule.test(bad), bad);
 });
+
+test("spy still works on one line", () => {
+  const spy = /const spy = (\(\) => \{[^]+?\r?\n\});/.exec(readFileSync("sandbox/spy.js", "utf8"))![1]!;
+  assert.doesNotThrow(() => new Function(`(${spy.replace(/\r?\n\s*/g, " ")})`)); // a // comment would hide the rest
+});

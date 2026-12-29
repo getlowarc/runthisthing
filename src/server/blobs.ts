@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
-import { isBlocks, isC, isCpp, isCs, isGlsl, isLua, isPjs, isPy, isRb, isSql } from "../client/editor/files.ts";
+import { isBlocks, isC, isCpp, isCs, isGlsl, isLua, isPjs, isPy, isRb, isSql, usesP5 } from "../client/editor/files.ts";
 
 /** A whole piece of code that others can be stored as changes to */
 type Root = { id: number; text: string };
@@ -45,10 +45,10 @@ export function apply(from: string, parts: ReturnType<typeof changes>) {
 
 // quotes inside files have a \ before them, so this only finds the real one. Reading all of it as JSON is slow on big ones
 const typeOf = (code: string) => {
-  const main = /"\.main":("(?:[^"\\]|\\.)*")/.exec(code)?.[1];
-  if (!main || !code.includes(main + ":")) return;
+  const asked = /"\.main":("(?:[^"\\]|\\.)*")/.exec(code)?.[1], main = asked ?? '"index.html"', at = code.indexOf(main + ":");
+  if (at < 0) return;
   const path = JSON.parse(main);
-  return isPjs(path) ? "pjs" : isPy(path) ? "python" : isSql(path) ? "sql" : isLua(path) ? "lua" : isRb(path) ? "ruby" : isC(path) ? "c" : isCpp(path) ? "cpp" : isCs(path) ? "csharp" : isGlsl(path) ? "shader" : isBlocks(path) ? "blocks" : undefined;
+  return isPjs(path) ? "pjs" : isPy(path) ? "python" : isSql(path) ? "sql" : isLua(path) ? "lua" : isRb(path) ? "ruby" : isC(path) ? "c" : isCpp(path) ? "cpp" : isCs(path) ? "csharp" : isGlsl(path) ? "shader" : isBlocks(path) ? "blocks" : usesP5(/^"(?:[^"\\]|\\.)*/.exec(code.slice(at + main.length + 1, at + 20_000))?.[0] ?? "") ? "p5" : undefined;
 };
 
 export function codeBlob(text: string, root?: Root): Blob {
