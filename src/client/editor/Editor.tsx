@@ -11,6 +11,7 @@ import { classHighlighter } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Settings } from "../../programSettings.ts";
+import { commentFolds } from "./folds.ts";
 import { indentLines } from "./indent.ts";
 import { tools } from "./tools.ts";
 
@@ -74,6 +75,7 @@ export function Editor(props: Props) {
         Prec.highest(options.of([])),
         basicSetup,
         indentLines,
+        commentFolds,
         tools,
         keymap.of([indentWithTab]),
         syntaxHighlighting(classHighlighter),

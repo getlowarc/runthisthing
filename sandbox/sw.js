@@ -2,7 +2,7 @@
 importScripts("/spy.js");
 
 // same as in _headers. They have to be added here, where a program can't change them
-const rules = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://ga.jspm.io https://code.jquery.com https://ajax.googleapis.com https://raw.githubusercontent.com https://cdn.kastatic.org https://www.kasandbox.org https://fonts.googleapis.com https://fonts.gstatic.com; webrtc 'block'; upgrade-insecure-requests; frame-ancestors 'self' https://runthisthing.com http://localhost:5173 http://localhost:8787";
+const rules = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://ga.jspm.io https://code.jquery.com https://ajax.googleapis.com https://raw.githubusercontent.com https://cdn.kastatic.org https://www.kasandbox.org https://fonts.googleapis.com https://fonts.gstatic.com; upgrade-insecure-requests; frame-ancestors 'self' https://runthisthing.com http://localhost:5173 http://localhost:8787";
 
 const answer = async ({ pathname }) => {
   const found = await (await caches.open("files")).match(pathname.replace(/\/$/, "/index.html"));

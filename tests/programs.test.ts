@@ -892,6 +892,9 @@ test("search", async () => {
   for (const name of ["Rock Dodge", "rocket", "100% fun", "100 fun", "Pong"]) await call("POST", "/", "a", { name, files });
   const programs = async (q: string, sort = "recent") => (await call("GET", `/?sort=${sort}&q=${encodeURIComponent(q)}`)).data.programs.map((p: any) => p.name);
   assert.deepEqual([await programs("ROCK"), await programs("100%"), await programs("_"), (await programs("  ")).length], [["rocket", "Rock Dodge"], ["100% fun"], [], 5]);
+  const long = "The Very Long Adventure of a Square Who Wanted to Be a Circle"; // D1 can't use LIKE for this many
+  await call("POST", "/", "a", { name: long, files });
+  assert.deepEqual([await programs(long.toUpperCase()), await programs("x".repeat(300))], [[long], []]);
   const people = async (q: string) => (await call("GET", `/people?q=${encodeURIComponent(q)}`)).data.map((p: any) => p.name);
   assert.deepEqual([await people("o"), await people("MOSSY"), await people(""), await people("%")], [["mossy", "orbitkid", "newperson"], ["mossy"], [], []]);
   // blocked people don't see each other when inviting

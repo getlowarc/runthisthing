@@ -106,6 +106,10 @@
 .editor .cm-editor.cm-focused { outline: none; }
 .editor .cm-scroller { font-family: ui-monospace, Consolas, monospace; line-height: 1.5; }
 .editor .cm-gutters { border: 0; background: var(--gutter, light-dark(#e8e8e8, #111)); color: var(--quiet); }
+.editor .cm-foldGutter span { display: block; width: 18px; height: 1.5em; cursor: pointer; font-size: inherit; text-indent: -99px; overflow: hidden; background: currentColor; mask: var(--down) center / 18px no-repeat; }
+.editor .cm-foldGutter span[title="Unfold line"] { rotate: -90deg; }
+.editor .cm-foldGutter span:hover { color: var(--text); }
+.editor .cm-foldPlaceholder { padding: 0 4px; border: 1px solid var(--border); background: var(--card); color: var(--quiet); }
 .editor .cm-indent { background: repeating-linear-gradient(to right, var(--press) 0 1px, transparent 1px var(--unit)) 6px 0 / var(--indent) 100% no-repeat; }
 .editor :is(.cm-activeLine, .cm-activeLineGutter) { background-color: color-mix(in srgb, var(--hover), transparent 50%); }
 .editor .cm-cursor.cm-cursor { border-left-color: var(--text); }
@@ -174,7 +178,15 @@
 .example-top .tabs { flex: 1; flex-wrap: nowrap; margin: 0; }
 .example .code-screen { height: 440px; }
 .example [data-view="Editor"] > :is(.runner, .split), .example [data-view="Run"] > :is(.work, .split) { display: none; }
-.example [data-view="Run"] > .runner { width: 100%; }
+.example [data-view="Run"] > .runner, .example [data-view="Docs"] > .preview { width: 100%; }
+.example [data-view="Docs"] > :is(.work, .split, .runner) { display: none; }
+.goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 6px 16px; margin: 0 0 12px; padding: 0; list-style: none; }
+.goals li { display: flex; align-items: center; gap: 8px; }
+.goals svg { flex: none; width: 22px; height: 22px; color: var(--quiet); }
+.goals .is-done svg { color: var(--good); }
+.goals-end { margin: -4px 0 12px; }
+.goals-end:empty { display: none; }
+.goals-end a { color: inherit; }
 @container (max-width: 420px) {
   .example-top .word { display: none; }
   .example-top .btn-second { width: 36px; padding: 0; }

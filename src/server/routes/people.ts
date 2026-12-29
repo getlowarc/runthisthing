@@ -6,7 +6,7 @@ import type { Email } from "../email.ts";
 import { canTurnOff } from "../../noteKinds.ts";
 import { effectOf, report, talksAt, things } from "../things.ts";
 import { unread } from "./notifications.ts";
-import { by, canSee, card, hidden, img, likeFrom, type } from "./programs.ts";
+import { by, canSee, card, has, hidden, img, searchFrom, type } from "./programs.ts";
 import { yourTeams } from "./teams.ts";
 import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
@@ -151,11 +151,11 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   // exact username first, then the shortest
   // with ?invite it leaves out anyone you blocked, and anyone who blocked you
   router.get("/people", async (req, res) => {
-    const like = likeFrom(req.query.q);
-    if (!like) return void res.json([]);
+    const q = searchFrom(req.query.q);
+    if (!q) return void res.json([]);
     const { results } = await db.prepare(`
       SELECT name, nick, bio, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img FROM people
-      WHERE (name LIKE ?1 ESCAPE '\\' OR nick LIKE ?1 ESCAPE '\\') AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) ORDER BY name = ?2 DESC, nick = ?2 COLLATE NOCASE DESC, length(name), name LIMIT 20`).bind(like, String(req.query.q).trim(), req.query.invite === undefined ? "" : await userId(req) ?? "").all();
+      WHERE (${has("name", "?1")} OR ${has("nick", "?1")}) AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?2, people.id) AND blocked IN (?2, people.id)) ORDER BY name = ?1 DESC, nick = ?1 COLLATE NOCASE DESC, length(name), name LIMIT 20`).bind(q, req.query.invite === undefined ? "" : await userId(req) ?? "").all();
     res.json(results);
   });
 

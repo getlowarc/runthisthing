@@ -1,0 +1,7 @@
+var score = 0;
+
+// make double, drawCoin and mouseClicked
+
+draw = function() {
+    background(255, 255, 255);
+};

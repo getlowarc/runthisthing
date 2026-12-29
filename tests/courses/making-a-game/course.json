@@ -18,6 +18,8 @@
       "lessons": [
         { "id": "jumping", "name": "Jump", "video": "aqz-KE-bpKQ" },
         { "id": "score", "name": "Keep Score" },
+        { "id": "points", "name": "Count Points", "project": true },
+        { "id": "greet", "name": "Say Hello", "project": true },
         { "id": "final", "name": "Final Test", "test": true }
       ]
     }

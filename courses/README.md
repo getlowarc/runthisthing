@@ -17,6 +17,7 @@ Each folder here is a course on the Learn page. The folder's name is its address
       "lessons": [
         { "id": "setup", "name": "Set Up Your Files" },
         { "id": "moving", "name": "Move the Player", "video": "aqz-KE-bpKQ" },
+        { "id": "player", "name": "Draw the Player", "project": true },
         { "id": "moving-quiz", "name": "Moving Around", "quiz": true },
         { "id": "final", "name": "Final Test", "test": true }
       ]
@@ -30,7 +31,7 @@ Each folder here is a course on the Learn page. The folder's name is its address
 - Units and lessons show up in the order they're listed. You can rename them, or move a lesson to another unit, but never change an `id`. It's how we know which lessons someone finished, and which comments go under it. Two lessons in a course can't have the same one.
 - A lesson's text goes in `setup.md`, named after its `id`. Videos can have one too, for notes.
 - `video` is the end of the YouTube link, after `v=`.
-- Every article and video gets a discussion under it. Quizzes and tests don't.
+- Every article, video and project gets a discussion under it. Quizzes and tests don't.
 - Articles can use pictures from the same folder, like `![The player](player.png)`, and link to other lessons, like `[moving](moving.md)`.
 
 ## Code in an Article
@@ -44,6 +45,46 @@ Put the files in a folder in the course, like `making-a-game/ball/`, and add thi
 - It starts on `editor`, `split` or `run`. Phones don't have room for `split`, so they start on the code.
 - It runs `index.html`, or the file called `main`, like `main.pjs`. More than one file gets tabs.
 - The name in the brackets is what a fork gets called.
+
+## Projects
+
+A project is a program with goals, and it's finished once they're all done. Add `"project": true` to the lesson, then make these, named after its `id`:
+
+- `face/` has the files it starts with. The instructions go in `face/README.md`, which shows up under Docs, and comes along when you fork it.
+- `face.ts` has the tasks.
+- `face.md` is optional, and goes under the project. Never show a finished one, since that gives away the answer.
+
+Each goal is what to do, how to tell, and maybe some code to try inside the program. That code can be a variable or a function they made, and nothing it draws shows up:
+
+```ts
+import { like, optional, pairsOf, says, type Goal } from "../../src/goals.ts";
+
+export default [
+  ["Draw two eyes", ({ shapes }) => pairsOf(shapes).length > 0],
+  ["Print your score", ran => says(ran, "score")],
+  ["Make a variable called lives, and start it at 3", ({ got }) => like(got, 3), "lives"],
+  ["Make double give back twice as much", ({ got }) => like(got, [8, 0, -6]), "[double(4), double(0), double(-3)]"],
+  ["Make drawTree draw something", ({ drew }) => drew.length > 0, "drawTree(100, 200)"],
+  optional("Draw at least 20 shapes", ({ shapes }) => shapes.length >= 20),
+] satisfies Goal[];
+```
+
+| It gets | What it is | Types |
+| --- | --- | --- |
+| `said` | Each thing it printed | All |
+| `code` | Its code, without comments | All |
+| `shapes`, `words`, `calls` | What it drew | PJS |
+| `frames` | What it drew in each frame, for things that move | PJS |
+| `got`, `drew`, `drewWords` | What the goal's own code gave back and drew | PJS |
+
+- `optional` is for anyone who wants to do more. The project is finished without it. Put those last.
+- **Close enough counts.** Anything a person would say yes to should pass, so use `like`, `says`, `isOn`, `pairsOf` and `moves` instead of exact numbers and words.
+- Check what it does before you check `code`. There's usually more than one way to write something.
+- Try a function with a few different numbers, or someone can give back the one answer.
+- `again({ size: 100 })` runs the whole program another time with that variable changed. `drew` has what it drew.
+- The goal's own code runs once, right after the program starts. If it changes something, put it back.
+
+Code in an article can have tasks too. For `ball/`, put them in `ball.ts`. They're only there to say when you've got it, so the lesson doesn't wait for them.
 
 There's a made-up course in `tests/courses`. It only shows up with `npm run dev`. `npm test` checks that nothing is missing.
 

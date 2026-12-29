@@ -197,7 +197,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 }
 
 /** What an .md file looks like, next to the editor */
-function Doc({ files, path, onOpen }: { files: Files; path: string; onOpen: (path: string) => void }) {
+export function Doc({ files, path, onOpen }: { files: Files; path: string; onOpen?: (path: string) => void }) {
   const [docs, setDocs] = useState<typeof import("../docs.ts")>();
   useEffect(() => void import("../docs.ts").then(setDocs), []);
   const text = useDeferredValue(files.get(path) ?? "");
@@ -208,7 +208,7 @@ function Doc({ files, path, onOpen }: { files: Files; path: string; onOpen: (pat
     e.preventDefault();
     const part = document.getElementById(to.slice(1));
     if (part) part.scrollIntoView();
-    else onOpen(decodeURIComponent(to.slice(1)));
+    else onOpen?.(decodeURIComponent(to.slice(1)));
   };
   return <article className="doc preview" tabIndex={0} aria-label={nameOf(path)} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }

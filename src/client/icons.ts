@@ -2,6 +2,8 @@
 export { default as bell } from "@tabler/icons/outline/bell.svg?raw";
 export { default as check } from "@tabler/icons/outline/check.svg?raw";
 export { default as chevron } from "@tabler/icons/outline/chevron-right.svg?raw";
+export { default as circle } from "@tabler/icons/outline/circle.svg?raw";
+export { default as circleCheck } from "@tabler/icons/outline/circle-check.svg?raw";
 export { default as circleX } from "@tabler/icons/outline/circle-x.svg?raw";
 export { default as collapse } from "@tabler/icons/outline/copy-minus.svg?raw";
 export { default as comment } from "@tabler/icons/outline/message-circle.svg?raw";

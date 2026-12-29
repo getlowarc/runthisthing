@@ -1,7 +1,7 @@
 // One course. /course/name lists its units and what's in them, and /course/name/lesson is one of them
 import { api, call } from "./account/account.ts";
 import type { Swap } from "./app.ts";
-import { courses, filesOf, getProgress, kindOf, picture, textOf, type Course } from "./courses.ts";
+import { courses, filesOf, getProgress, goalsOf, kindOf, picture, textOf, type Course } from "./courses.ts";
 import { renderLesson } from "./docs.ts";
 import { $, esc, getMe, icon, show, type Me } from "./page.ts";
 import { bestText, showQuiz } from "./quiz.ts";
@@ -27,15 +27,25 @@ export default async (swap: Swap) => {
   const unit = course.units.findIndex(u => u.lessons.includes(lesson));
   const img = picture(course), go = (l: typeof lesson | undefined, way: string, kind: string) => l ? `<a class="btn ${kind}" href="/course/${id}/${l.id}" aria-label="${way}: ${esc(l.name)}" title="${esc(l.name)}"><span>${way}</span></a>` : "";
   box.innerHTML = `
-    <div class="program-top"><div class="program-name"><h1>${esc(lesson.name)}</h1><p class="quiet">Unit ${unit + 1} of <a href="/course/${id}">${esc(course.name)}</a><span id="best">${asks ? bestText(best(course, lesson)) : ""}</span></p></div></div>
+    <div class="program-top"><div class="program-name"><h1>${esc(lesson.name)}</h1><p class="quiet">Unit ${unit + 1} of <a href="/course/${id}">${esc(course.name)}</a><span id="best">${asks ? bestText(best(course, lesson)) : lesson.project && done.has(lesson.id) ? " · Finished" : ""}</span></p></div></div>
     ${lesson.video ? `<div class="video"><div class="cover">${img ? `<img src="${img}" alt="">` : ""}<button class="btn btn-main" id="play" aria-label="Play">${icon("player-play")}</button></div></div>` : ""}
+    ${lesson.project ? `<section class="example" id="project" aria-label="${esc(lesson.name)}"></section>` : ""}
     ${text ? `<article class="doc">${renderLesson(text, course.id, file => picture(course, file))}</article>` : ""}
     ${asks ? `<div class="quiz" id="quiz"></div>` : ""}
-    <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}${asks ? "" : `<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>`}${go(course.lessons[at + 1], "Next", "btn-main")}</nav>
+    <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}${asks || lesson.project ? "" : `<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>`}${go(course.lessons[at + 1], "Next", "btn-main")}</nav>
     ${asks ? "" : `<section class="lesson-talk"><h2>Discussion<span class="quiet" id="count"></span></h2><div id="talk"></div></section>`}`;
   if (asked) return void (tell(asked.error) || showQuiz($("quiz"), course, lesson, asked.data));
   void examples(box, course, lesson.id, !!me.name);
   void talk(`/lessons/${id}.${part}/comments`, me);
+  if (lesson.project) {
+    const { openExample } = await here(import("./editor/Example.tsx")), [start, goals] = await here(Promise.all([filesOf(course, lesson.id + "/"), goalsOf(course, lesson.id)]));
+    return openExample($("project"), { id: `${id}/${part}`, name: lesson.name, start, signedIn: !!me.name, goals, onDone: async () => {
+      if (done.has(lesson.id) || !me.name) return;
+      done.add(lesson.id);
+      if (tell((await call(`/progress/${id}/${part}`, {}, "PUT")).error)) done.delete(lesson.id);
+      else $("best").textContent = " · Finished";
+    } });
+  }
   const finish = $("finish"), setFinished = (on: boolean) => finish.ariaPressed = String(on);
   setFinished(done.has(lesson.id));
   let waiting = false;
@@ -64,12 +74,12 @@ async function examples(box: HTMLElement, course: Course, lesson: string, signed
   if (!spots.length) return;
   const { openExample } = await here(import("./editor/Example.tsx"));
   for (const spot of spots) {
-    const folder = spot.dataset.example!, name = spot.textContent!, start = await here(filesOf(course, folder));
+    const folder = spot.dataset.example!, name = spot.textContent!, [start, goals] = await here(Promise.all([filesOf(course, folder), goalsOf(course, folder.slice(0, -1))]));
     const at = document.createElement("section");
     at.className = "example";
     at.ariaLabel = name;
     spot.parentElement!.replaceWith(at);
-    openExample(at, { id: `${course.id}/${lesson}/${folder}`, name, start, first: spot.dataset.view, signedIn });
+    openExample(at, { id: `${course.id}/${lesson}/${folder}`, name, start, first: spot.dataset.view, signedIn, goals });
   }
 }
 

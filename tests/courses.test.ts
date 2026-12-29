@@ -13,12 +13,14 @@ for (const folder of ["courses", "tests/courses"]) for (const { name } of readdi
   for (const id of [name, ...ids]) assert.match(id, /^[a-z0-9-]+$/);
   assert.equal(new Set(ids).size, ids.length, "two lessons have the same id");
   if (course.picture) assert.ok(existsSync(at + course.picture), course.picture + " is missing");
-  for (const { id, name, video, quiz, test } of lessons) {
+  for (const { id, name, video, quiz, test, project } of lessons) {
     assert.ok(name, id + " needs a name");
     if (video) assert.match(video, /^[\w-]{11}$/, id + " needs just the end of the YouTube link");
     const text = existsSync(`${at}${id}.md`) ? readFileSync(`${at}${id}.md`, "utf8") : "";
-    assert.ok([video, quiz, test].filter(Boolean).length < 2, id + " can only be one kind");
-    assert.ok(video || quiz || test || text.trim(), id + ".md is missing");
+    assert.ok([video, quiz, test, project].filter(Boolean).length < 2, id + " can only be one kind");
+    assert.ok(video || quiz || test || project || text.trim(), id + ".md is missing");
+    if (project) for (const file of [id + ".ts", id + "/README.md"]) assert.ok(existsSync(at + file), file + " is missing");
+    if (project) assert.ok(readdirSync(at + id).some(f => f === "index.html" || isPage(f) && f.startsWith("main.")), id + " needs an index.html or a main file");
     if (folder === "courses") assert.ok(!existsSync(`${at}${id}.json`), id + ".json has the answers in it, so it can't go here");
     else if (quiz || test) assert.equal(wrongWith(JSON.parse(readFileSync(`${at}${id}.json`, "utf8"))), undefined);
     for (const [, code, view] of text.matchAll(/^!\[[^\]]+\]\(([^)\s]+\/)(?: "([^"]*)")?\)$/gm)) {
