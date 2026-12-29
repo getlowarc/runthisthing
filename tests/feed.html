@@ -49,7 +49,7 @@
       post("4", "orbitkid", 8, "Space Dodge has a boss now, ||it's a really big rock||", 9, { program: dodge, comments: [
         { id: "n5", by: "mossy", at: at(7.5), text: "I can't beat it", up: 3, down: 0 },
       ] }),
-      post("a9", "mossy", 7.5, "I can't beat it", 0, { did: "commented on", toYou: true, where: { name: "your post", url: "#comment-n5" } }),
+      post("a9", "mossy", 7.5, "I can't beat it", 0, { did: "commented on", where: { name: "your post", url: "#comment-n5" } }),
       post("5", "newperson", 6, "hi i just joined, this is my first program", 44, { program: program("my first program", "newperson", "") }),
       post("w", "pixelfern", 2.5, "It's really wide", 5, { program: program("Wide one", "pixelfern", shape(1200, 400)) }),
       post("t", "mossy", 2.6, "It's really tall", 5, { program: program("Tall one", "mossy", shape(400, 1200)) }),
@@ -58,12 +58,12 @@
       post("8", "grumpy", 3, "this site is bad", 0, { down: 12 }),
       post("a1", "mossy", 1, "", 0, { did: "forked", program: hills }),
       post("a2", "pixelfern", 5, "", 0, { did: "made", program: program("Cloud maker with a really long name", "pixelfern", square(200)) }),
-      post("a10", "mossy", 0.2, "", 0, { did: "invited you to", toYou: true, program: program("Cat Dodge", "mossy", square(120)), answer: async () => "" }),
-      post("a3", "mossy", 3, "", 0, { did: "followed you", toYou: true }),
-      post("a5", "newperson", 1.5, "@orbitkid whoa, I never got that far", 0, { did: "replied to you on", toYou: true, where: { name: "Rock Dodge", url: "/discussion#comment-c1" } }),
-      post("a6", "pixelfern", 0.5, "It's just a circle lol", 0, { did: "replied to you on", toYou: true, where: { name: "pixelfern's post", url: "#comment-n4" } }),
+      post("a10", "mossy", 0.2, "", 0, { did: "invited you to", program: program("Cat Dodge", "mossy", square(120)), answer: async () => "" }),
+      post("a3", "mossy", 3, "", 0, { did: "followed you" }),
+      post("a5", "newperson", 1.5, "@orbitkid whoa, I never got that far", 0, { did: "replied to you on", where: { name: "Rock Dodge", url: "/discussion#comment-c1" } }),
+      post("a6", "pixelfern", 0.5, "It's just a circle lol", 0, { did: "replied to you on", where: { name: "pixelfern's post", url: "#comment-n4" } }),
       post("a7", "mossy", 7, "finally", 0, { did: "commented on", where: { name: "RunThisThing's post", url: "#comment-n1" } }), // shouldn't show
-      post("a8", "pixelfern", 4.5, "Oh nice find, fixed it", 0, { did: "replied in your thread on", toYou: true, where: { name: "Rock Dodge", url: "/discussion#comment-b1" } }),
+      post("a8", "pixelfern", 4.5, "Oh nice find, fixed it", 0, { did: "replied in your thread on", where: { name: "Rock Dodge", url: "/discussion#comment-b1" } }),
       post("a4", "grumpy", 1, "", 0, { did: "forked", program: dodge }),
       ...Array.from({ length: 14 }, (_, i) => post("m" + i, i % 2 ? "mossy" : "newperson", 50 + i * 9, `Day ${14 - i} of making a game every day`, 14 - i)),
     ];

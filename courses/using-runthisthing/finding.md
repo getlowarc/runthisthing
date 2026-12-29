@@ -1,4 +1,4 @@
-There are two places to look around. [Community](/community) has programs, and [News](/) has posts.
+There are two places to look around. [Community](/community) has everyone's programs, and [News](/) has posts from people you follow.
 
 ## Community
 
@@ -31,7 +31,7 @@ Yours has an **Edit** button for your nickname, bio and pictures. Don't put your
 
 Press **Follow** on someone's profile when you like what they make. They get told about it, and you can undo it whenever you want.
 
-On News, **Recent** is everybody's posts. **Trending** puts the people you follow first.
+[News](/) is posts from the people you follow and your teams. **Recent** puts the newest first, and **Trending** puts what people like first.
 
 If they follow you back, you're friends. Friends can be **Best Friends** too, from the **...** on their profile. It only counts if you both pick it, and it moves their new posts up to the top of Trending.
 

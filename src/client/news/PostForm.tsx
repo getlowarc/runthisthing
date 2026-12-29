@@ -11,6 +11,9 @@ import { tell } from "../tell.ts";
 
 type Props = { user: string; nick?: string; programs: CardInfo[]; teams?: string[]; as?: string; start?: string; onSend: (text: string, program?: CardInfo, team?: string) => Promise<string> };
 
+/** Official posts are from this. No person or team can have the name */
+export const site = "RunThisThing";
+
 /** The teams you can post as */
 export const postTeams = async (): Promise<string[]> => ((await api("/teams")).data?.teams ?? []).filter((t: any) => t.role !== "member").map((t: any) => t.name);
 

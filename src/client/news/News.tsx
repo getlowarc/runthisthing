@@ -1,4 +1,4 @@
-// The News page: posts and activity, mostly from people you follow
+// The News page: posts and activity from people you follow
 import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../account/account.ts";
@@ -13,7 +13,8 @@ import { openMenu, type Item as MenuItem } from "../menu.ts";
 import { copyLink } from "../tell.ts";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
-import { askPost, PickProgram } from "./PostForm.tsx";
+import { siteAvatar } from "../page.ts";
+import { askPost, PickProgram, site } from "./PostForm.tsx";
 import { askReport, sure } from "../popup.ts";
 import { mount } from "../mount.ts";
 import { send } from "../send.ts";
@@ -46,7 +47,7 @@ export async function loadPosts({ team = "", by = "", sort = "" } = {}): Promise
   const [, kind, id] = /^#(post|comment)-(\d+)$/.exec(location.hash) ?? [];
   const { data, error } = await api(`/posts?${new URLSearchParams({ team, by, sort })}${kind ? `&${kind}=${id}` : ""}`);
   return { error, posts: error ? [] : data.map((p: any) => ({
-    id: String(p.id), by: p.by, byNick: p.byNick, byEffect: p.byEffect, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined, toYou: !!p.yourTeam,
+    id: String(p.id), by: p.by, byNick: p.byNick, byEffect: p.byEffect, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
     program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, type: p.programType, url: "/program/" + p.program } : undefined,
   })) };
@@ -58,8 +59,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   const [sort, setSort] = useState<typeof sorts[number]>("Recent");
   const sorted = (posts: Post[], by: typeof sort) => {
     if (by === "Recent") return posts.toSorted((a, b) => +b.at - +a.at);
-    const following = Object.keys(bonds).filter(n => bonds[n]!.you);
-    return feed(posts, following, user, following.filter(n => best(bonds[n]!)));
+    return feed(posts, Object.keys(bonds).filter(n => best(bonds[n]!)));
   };
   // only sorted when you pick one, so posts don't jump around when you follow someone
   const [all, setAll] = useState(() => plain ? start : sorted(start, sort));
@@ -94,9 +94,11 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     return error;
   };
   const send = async (text: string, program?: CardInfo, team?: string) => {
-    const { data, error } = await save("", { text, program: program?.id, team }, "POST");
+    const from = team === site ? "site" : undefined;
+    if (from) team = undefined;
+    const { data, error } = await save("", { text, program: program?.id, team, official: !!from }, "POST");
     if (error) return error;
-    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, program, team, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, program, team, from, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     return "";
   };
   const remove = async (p: Post) => {
@@ -124,8 +126,8 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
         {picker}
         {user && <button className="btn btn-main" aria-haspopup="dialog" onClick={() => askPost({ user, nick, programs, teams, onSend: send })}><span><Icon svg={icons.plus} />New Post</span></button>}
       </div>, document.querySelector(".page-top")!)}
-      {!plain && !user && <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account/sign-up">sign up</a> to post.</p></div>}
-      {!all.length && <p className="none">No posts yet.</p>}
+      {!plain && !user && <Welcome />}
+      {plain && !all.length && <p className="none">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
         ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
@@ -136,10 +138,34 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
             if (error) { setBonds(all => ({ ...all, [p.by]: before })); tell(error); }
           }} ask={what => ask(what, p)} />)}
       {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
-
+      {!plain && user && all.length <= max && <Welcome user={user} />}
     </div>
   );
 }
+
+const SiteAvatar = () => <span className="icon-box" dangerouslySetInnerHTML={{ __html: siteAvatar }} />;
+
+/** On top when you're signed out, and the oldest post in everyone's News */
+const Welcome = ({ user }: { user?: string }) => (
+  <article className="comment post" aria-label="Welcome to RunThisThing">
+    <SiteAvatar />
+    <div className="comment-body">
+      <div className="comment-top"><b className="cut">{site}</b><span className="badge">official</span></div>
+      <div className="post-pic post-logo"><svg viewBox="14 4 770 186" aria-hidden="true"><use href="/logo.svg#logo" /></svg></div>
+      <div>
+        <h2>Welcome to RunThisThing!</h2>
+        <p>Make games, art, webpages and more, right in your browser. Share them, remix what other people made, and build things together.</p>
+        <p>{user ? "Follow people you like, and their posts show up here." : "Sign up to follow people and see their posts here."}</p>
+      </div>
+      <div className="program-do">
+        {user ? <a className="btn btn-second" href="/community"><span>Go to Community</span></a> : <>
+          <a className="btn btn-main" href="/account/sign-up"><span>Sign Up</span></a>
+          <a className="btn btn-second" href="/account"><span>Sign In</span></a>
+        </>}
+      </div>
+    </div>
+  </article>
+);
 
 const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || hash !== "" && p.linked === hash || !!p.comments?.some(c => hash === "#comment-" + c.id);
 
@@ -249,9 +275,10 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
   const known = p.from || mine || !user ? "" : status(bond);
   return (
     <article ref={box} id={"post-" + p.id} className={"comment post" + (target ? " is-target" : "")} aria-label={"Post by " + shown}>
-      <Avatar name={shown} img={p.img} who={p.by} />
+      {p.from ? <SiteAvatar /> : <Avatar name={shown} img={p.img} who={p.by} />}
       <div className="comment-body">
         <div className="comment-top">
+          {p.from && <><b className="cut">{site}</b><span className="quiet">by</span></>}
           {p.team && <><a className="cut" href={"/team/" + encodeURIComponent(p.team)}>{p.team}</a><span className="quiet">by</span></>}
           <PersonLink name={p.by} nick={p.byNick} effect={p.byEffect} className="cut" />
           <span className="quiet">
