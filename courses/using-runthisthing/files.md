@@ -32,7 +32,7 @@ If you rename a file, change its name in your code too. The code will still be l
 
 The file with the little house is the main file. That's the one that runs. To pick a different one, open its menu and press **Set as Main File**.
 
-The others only do something if the main file uses them. On a webpage, that's what `<link>` and `<script>` are for. PJS uses `import`, like on line 1 here:
+The others only do something if the main file uses them. On a webpage or in p5.js, that's what `<link>` and `<script>` are for. PJS uses `import`, like on line 1 here:
 
 ![Faces](faces/ "split")
 

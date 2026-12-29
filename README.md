@@ -10,8 +10,8 @@ aren't open yet while we finish testing it.
 
 ## What's There
 
-- **Eleven kinds of programs.** Blocks, webpages (HTML, CSS, JavaScript and TypeScript), PJS for drawing
-  and animation, Python, Lua, Ruby, C, C++, C#, shaders and SQL. Python comes with pygame and turtle, Lua runs
+- **Twelve kinds of programs.** Blocks, webpages (HTML, CSS, JavaScript and TypeScript), PJS and p5.js for
+  drawing and animation, Python, Lua, Ruby, C, C++, C#, shaders and SQL. Python comes with pygame and turtle, Lua runs
   LÖVE games, and C and C++ come with raylib for drawing and games. Nothing to install.
 - **An editor** with files, folders and your program running next to the code. Click a color or a
   number in your code to change it with a color picker or a slider.

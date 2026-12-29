@@ -21,6 +21,8 @@ export const isCs = (path: string) => /\.cs$/i.test(path);
 export const isGlsl = (path: string) => /\.glsl$/i.test(path);
 export const isBlocks = (path: string) => /\.blocks$/i.test(path);
 export const isPage = (path: string) => /\.html$/i.test(path) || isPjs(path) || isPy(path) || isSql(path) || isLua(path) || isRb(path) || isC(path) || isCpp(path) || isCs(path) || isGlsl(path) || isBlocks(path);
+/** Whether a page loads p5.js. p5 programs are webpages that do */
+export const usesP5 = (html: string) => /<script[^>]*[\/"'=]p5(\.min)?\.js/i.test(html);
 export const mainOf = (files: Files) => [files.get(mainKey), "index.html"].find(path => path && isPage(path) && files.has(path));
 export function setMain(files: Files, path = "") {
   const after = new Map(files);

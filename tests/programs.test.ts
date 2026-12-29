@@ -1672,6 +1672,12 @@ test("lists say what kind of program each one is", async () => {
   assert.equal(await type((await make({ ".main": "a.cs", "a.cs": "return;" })).id), "csharp");
   assert.equal(await type((await make({ ".main": "a.glsl", "a.glsl": "void main() {}" })).id), "shader");
   assert.equal(await type((await make({ ".main": "a.blocks", "a.blocks": "{}" })).id), "blocks");
+  const p5 = (html: string, more = {}) => make({ "README.md": "p5.js", "index.html": html, "sketch.js": "", ...more }).then(p => type(p.id));
+  assert.equal(await p5('<head>\n<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>'), "p5");
+  assert.equal(await p5("<script defer src='p5.js'></script>"), "p5");
+  for (const html of ["", "<p>I like p5.js</p>", '<script src="p5.sound.min.js"></script>', '<script src="notp5.js"></script>']) assert.equal(await p5(html), null, html);
+  assert.equal(await p5("", { "zz.html": '<script src="p5.js"></script>' }), null);
+  assert.equal(await p5("", { ".main": "zz.html", "zz.html": '<script src="p5.js"></script>' }), "p5");
   for (const files of [tricky, { ".main": "gone.pjs", "index.html": "" }]) {
     const { data } = await save(files, (await call("GET", "/" + page.id)).data.updated);
     assert.ok(data.updated);
