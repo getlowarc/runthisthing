@@ -217,6 +217,12 @@ export function createRunner(root: HTMLElement, { pane = false, hover = false, o
     to.contentWindow!.postMessage({ type: "go", files: filesOf() }, new URL(base).origin);
   };
 
+  const answered = () => {
+    clearTimeout(stuck);
+    waiting = undefined;
+    ranBefore = true;
+  };
+
   const run = (focus = true, waited = false) => {
     clearTimeout(soon);
     clear();
@@ -254,7 +260,10 @@ export function createRunner(root: HTMLElement, { pane = false, hover = false, o
       stuck = setTimeout(() => { stop(); run(focus, true); }, 10500);
     }, ranBefore ? 4000 : 8000); // the first one has more to download
     if (had?.is === "held") go(now);
-    else if (had?.is && had.is !== "asked") give(now, had.is === "plain");
+    else if (had?.is && had.is !== "asked") {
+      answered(); // it said it was ready before you pressed Run, and it only says it once
+      give(now, had.is === "plain");
+    }
     stopButton.disabled = restartButton.disabled = false;
     // C# takes the longest to restart, and it loads in a worker, so getting the next one ready doesn't slow this one down.
     // Phones don't have the memory for two
@@ -297,16 +306,12 @@ export function createRunner(root: HTMLElement, { pane = false, hover = false, o
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
     if (type === "held") return go(next ?? frame!);
     if (type === "went") {
-      clearTimeout(stuck);
-      waiting = undefined;
-      ranBefore = true;
+      answered();
       return earlySize && resize(...earlySize);
     }
     if (type === "ready") {
       if (e.source !== next?.contentWindow) return;
-      clearTimeout(stuck);
-      waiting = undefined;
-      ranBefore = true;
+      answered();
       return give(next, plain);
     }
     if (type === "size") return resize(w, h);

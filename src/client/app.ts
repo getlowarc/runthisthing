@@ -54,8 +54,13 @@ const load = (path: string) => {
   return html;
 };
 
-async function open(to: URL, reload: boolean) {
+/** How far down you were on each page. Browsers don't agree on when to put you back, so this does it */
+const places = new Map<string, number>();
+let opening = false;
+
+async function open(to: URL, reload: boolean, place?: number) {
   nextTurn();
+  opening = true;
   fixOld();
   const next = new DOMParser().parseFromString(await here(load(to.pathname)), "text/html");
   const main = next.querySelector("main")!, y = scrollY;
@@ -72,12 +77,15 @@ async function open(to: URL, reload: boolean) {
     part?.scrollIntoView();
   });
   if (reload) scrollTo(0, y);
+  else if (place !== undefined) scrollTo(0, place);
   else if (!main.isConnected && !to.hash) scrollTo(0, 0); // the program screen swapped its tab by itself
+  opening = false;
   $("said").textContent = document.title;
 }
 
 window.navigation?.addEventListener("navigate", e => {
   const to = new URL(e.destination.url), reload = e.info === "again", back = e.navigationType === "traverse";
+  if (!opening) places.set(navigation.currentEntry!.key, scrollY); // not if that page never got to show up
   if (!e.canIntercept || e.navigationType === "reload" || e.downloadRequest !== null || e.formData || !isPage(to.pathname)) return;
   if (/^\/(account|course)\b/.test(to.pathname) && document.querySelector("meta[http-equiv]")) return; // runner.ts blocks other sites' frames until a new page, and these have some
   if (!reload && (e.hashChange || !back && e.destination.sameDocument)) return;
@@ -86,9 +94,9 @@ window.navigation?.addEventListener("navigate", e => {
   if ($("side").matches(":modal")) $("side").close();
   const [, page, id] = to.pathname.split("/"), tab = !!id && location.pathname.split("/", 3).join() === `,${page},${id}`;
   e.intercept({
-    scroll: back ? "after-transition" : "manual",
+    scroll: "manual",
     focusReset: reload || tab ? "manual" : "after-transition",
-    handler: () => open(to, reload).catch(error => { console.error(error); location.reload(); }),
+    handler: () => open(to, reload, back ? places.get(e.destination.key) : undefined).catch(error => { console.error(error); location.reload(); }),
   });
 });
 
