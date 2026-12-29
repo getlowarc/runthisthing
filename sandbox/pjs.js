@@ -102,6 +102,8 @@ const runPjs = (main, list, blocks) => {
   sketch.options.globalKeyEvents = true;
   const p = new Processing(document.querySelector("canvas"), sketch);
   p.angleMode = "degrees";
+  // Firefox doesn't do this by itself, and then focused is never true
+  addEventListener("pointerdown", () => p.externals.canvas.focus({ preventScroll: true }), true);
   if (all.is3D) p.size(400, 400, p.P3D); // a canvas can't go from 2D to 3D later
   else p.size(400, 400);
   p.background(255);
