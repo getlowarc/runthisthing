@@ -407,6 +407,9 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 /* every popup. See popup.ts */
 .ask { box-sizing: border-box; width: min(400px, calc(100vw - 16px)); max-width: none; --pad: 20px; padding: var(--pad); border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; overflow-wrap: anywhere; }
 .ask.is-wide { width: min(480px, calc(100vw - 16px)); }
+.ask:has(.ask-diffs) { width: min(800px, calc(100vw - 16px)); }
+.ask-diffs { max-height: calc(100dvh - 230px); overflow-y: auto; }
+.ask-diffs > :first-child { margin-top: 0; }
 .ask::backdrop { background: rgb(0 0 0 / .6); }
 .ask h2 { margin: 0; font-size: 20px; }
 .ask > form { display: flex; flex-wrap: wrap; justify-content: end; gap: 16px 8px; }
@@ -444,6 +447,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
   .ask-top b { flex: 1; min-width: 0; font-size: 20px; }
   .ask .ask-title { display: none; }
   .ask .pick-list { height: calc(var(--room) - 170px); }
+  .ask-diffs { max-height: calc(var(--room) - 190px); }
   html:has(.ask:modal) { overflow: hidden; } /* so the page behind doesn't scroll */
 }
 @media (prefers-reduced-motion: reduce) { dialog.ask.ask { transition: none; } }

@@ -7,7 +7,7 @@ import express from "express";
 import { build } from "../src/client/editor/build.ts";
 import { filesError, list, mainOf, move, nameError, remove, sameFiles, setMain } from "../src/client/editor/files.ts";
 import { splitEmoji } from "../src/effects.ts";
-import { merge } from "../src/client/program/merge.ts";
+import { edits, merge } from "../src/client/program/merge.ts";
 import { nameRule, privateId, privateName } from "../src/address.ts";
 import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
 import { comments } from "../src/server/routes/comments.ts";
@@ -406,6 +406,37 @@ test("merge", () => {
   assert.deepEqual(go({ a: "1" }, { a: "2" }, {}), [{}, ["a"]]);
   assert.deepEqual(go({}, { a: "same" }, { a: "same" }), [{ a: "same" }, []]);
   assert.deepEqual(go({ "a.blocks": "1\n2\n3" }, { "a.blocks": "x\n2\n3" }, { "a.blocks": "1\n2\nz" }), [{ "a.blocks": "1\n2\nz" }, ["a.blocks"]]);
+});
+
+test("two people's saves combine by what's around a line, not its number", () => {
+  const code = Array.from({ length: 40 }, (_, i) => "line " + i), text = (l: string[]) => l.join("\n");
+  const go = (now: string[], mine: string[], base = code) => {
+    const { files, clashes } = merge(new Map([["a", text(base)]]), new Map([["a", text(now)]]), new Map([["a", text(mine)]]), "theirs");
+    return [files.get("a"), clashes.length];
+  };
+  const top = Array.from({ length: 50 }, (_, i) => "new " + i);
+  assert.deepEqual(go([...top, ...code], code.with(35, "mine")), [text([...top, ...code.with(35, "mine")]), 0]);
+  assert.deepEqual(go(code.slice(20), code.with(35, "mine")), [text(code.with(35, "mine").slice(20)), 0]);
+  assert.deepEqual(go(code.with(5, "same"), code.with(5, "same").with(30, "mine")), [text(code.with(5, "same").with(30, "mine")), 0]);
+  assert.equal(go(code.with(5, "theirs"), code.with(5, "mine"))[1], 1);
+  assert.equal(go(code.toSpliced(5, 1), code.with(5, "mine"))[1], 1);
+  // the same code twice, and each of you changes a different one
+  const twice = ["{", "  x", "}", "", "{", "  x", "}"];
+  assert.deepEqual(go(twice.with(1, "  a"), twice.with(5, "  b"), twice), [text(twice.with(1, "  a").with(5, "  b")), 0]);
+  assert.deepEqual(merge(new Map([["a", "1\r\n2\r\n3"]]), new Map([["a", "x\r\n2\r\n3"]]), new Map([["a", "1\n2\ny"]]), "now").clashes, []);
+});
+
+test("edits only change the lines that are different", () => {
+  const apply = (from: string, to: string) => edits(from, to).reduceRight((t, e) => t.slice(0, e.from) + e.insert + t.slice(e.to), from);
+  let seed = 1;
+  const roll = (n: number) => (seed = seed * 48271 % 2147483647) % n, make = () => Array.from({ length: roll(7) }, () => ["", "a", "b", "cc"][roll(4)]).join("\n");
+  for (let i = 0; i < 5000; i++) {
+    const from = make(), to = make();
+    assert.equal(apply(from, to), to, JSON.stringify([from, to]));
+    const all = edits(from, to);
+    assert.ok(all.every((e, i) => e.from >= (all[i - 1]?.to ?? 0) && e.to <= from.length), JSON.stringify([from, to]));
+  }
+  assert.deepEqual(edits("a\nb\nc\nd", "x\nb\nc\ny"), [{ from: 0, to: 2, insert: "x\n" }, { from: 6, to: 7, insert: "y" }]);
 });
 
 test("files from strangers get checked", () => {
