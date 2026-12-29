@@ -7,6 +7,7 @@ import { oldEnough } from "../age.ts";
 import { terms } from "../terms.ts";
 import type { Email } from "./email.ts";
 import { cleanInvite, type invites } from "./invites.ts";
+import type { networks } from "./networks.ts";
 
 export type Way = "google" | "github";
 
@@ -18,6 +19,7 @@ type Setup = {
   ways?: Partial<Record<Way, { clientId?: string; clientSecret?: string }>>; // Google and GitHub. Each only shows up once both halves are set
   open: boolean; // or it takes an invite code
   invites: ReturnType<typeof invites>;
+  networks: ReturnType<typeof networks>;
   send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
 };
@@ -33,11 +35,17 @@ const twoSteps = { ...twoStep, hooks: { after: [asks, { matcher: cameBack, handl
   }),
 }] } };
 
-export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, open, invites, send, later }: Setup) => {
+export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, open, invites, networks, send, later }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
   // it's in a cookie, so it's still there after going to Google or GitHub and back
-  const inviteFrom = (ctx?: { headers?: Headers; request?: Request } | null) => cleanInvite(/(?:^|; ?)invite=([^;]*)/.exec((ctx?.headers ?? ctx?.request?.headers)?.get("cookie") ?? "")?.[1]);
+  const headersOf = (ctx?: { headers?: Headers; request?: Request } | null) => ctx?.headers ?? ctx?.request?.headers;
+  const inviteFrom = (ctx: Parameters<typeof headersOf>[0]) => cleanInvite(/(?:^|; ?)invite=([^;]*)/.exec(headersOf(ctx)?.get("cookie") ?? "")?.[1]);
   const closed = (code: string) => new APIError("FORBIDDEN", { message: code ? "That invite code doesn't work." : "Sign-ups aren't open yet.", code: "closed" });
+  const hasRoom = async (ctx: Parameters<typeof headersOf>[0], make: boolean) => {
+    const problem = await networks.signUp(headersOf(ctx)?.get("cf-connecting-ip"), make), many = problem === "many";
+    // FORBIDDEN would tell them to check their email
+    if (problem) throw new APIError(many ? "TOO_MANY_REQUESTS" : "BAD_REQUEST", { message: many ? "Too many new accounts from your internet connection. Try again tomorrow." : "You can't make an account right now.", code: problem });
+  };
   const no = (message: string) => new APIError("FORBIDDEN", { message });
   // only the email and the account's number. Not their name, picture or the keys to their account
   const just = { disableImplicitSignUp: true, mapProfileToUser: () => ({ name: "", image: undefined }) }, asks = { google: { disableDefaultScope: true, scope: ["openid", "email"] }, github: {} };
@@ -99,6 +107,8 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, op
           // every way of signing up ends up here, so this is where closed sign-ups and the Terms get checked for Google and GitHub
           before: async (user, ctx) => {
             const invite = open ? "" : inviteFrom(ctx);
+            if (!open && !await invites.works(invite)) throw closed(invite);
+            await hasRoom(ctx, true);
             if (!open && !await invites.use(invite)) throw closed(invite);
             return { data: { ...user, invite: invite || null, name: "", image: null, terms: ctx?.path?.startsWith("/callback/") ? terms : user.terms } };
           },
@@ -129,6 +139,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, op
         if (ctx.path === "/sign-up/email" && !open && !await invites.works(inviteFrom(ctx))) throw closed(inviteFrom(ctx));
         if (up && !oldEnough(ctx.body?.born)) throw no("You can't make an account right now.");
         if (up && ctx.body?.terms !== terms) throw new APIError("BAD_REQUEST", { message: "Agree to the Terms to make an account." });
+        if (up) await hasRoom(ctx, false); // here too, so it's the same for emails that already have an account
       }),
     },
   });

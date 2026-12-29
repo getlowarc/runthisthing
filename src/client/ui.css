@@ -965,7 +965,7 @@ dialog.ask.ask :is(.profile-top, .post-pic) { margin: 0 calc(-1 * var(--pad)); b
 .doc h3 { font-size: 20px; }
 .doc :is(h4, h5, h6) { font-size: 16px; }
 .doc a[href] { color: var(--select); }
-.doc code { padding: 2px 4px; border-radius: 4px; background: var(--card); font: .9em ui-monospace, Consolas, monospace; }
+:is(.doc, .note, .said) code { padding: 2px 4px; border-radius: 4px; background: var(--card); font: .9em ui-monospace, Consolas, monospace; }
 .doc pre { overflow-x: auto; padding: 12px; border-radius: 4px; background: var(--card); line-height: 1.5; overflow-wrap: normal; }
 .doc pre code { padding: 0; background: none; }
 .doc blockquote { margin-inline: 0; padding-left: 12px; border-left: 3px solid var(--press); color: var(--quiet); }

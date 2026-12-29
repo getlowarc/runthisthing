@@ -7,6 +7,7 @@ import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
 import { cleanInvite, invites } from "./invites.ts";
+import { networks } from "./networks.ts";
 import { checkRest, usePictures, useScanner } from "./pictures.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
@@ -39,7 +40,7 @@ const open = () => (env.SIGN_UPS?.trim() || (local ? "open" : "")) === "open";
 
 let made: ReturnType<typeof makeAuth> | undefined;
 const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, botSecret: env.TURNSTILE_SECRET || (local ? "1x0000000000000000000000000000000AA" : ""),
-  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, open: open(), invites: invites(env.DB), send, later: waitUntil });
+  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, open: open(), invites: invites(env.DB), networks: networks(env.DB), send, later: waitUntil });
 const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
 const userId = (req: Request) => {
   const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);

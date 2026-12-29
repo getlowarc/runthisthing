@@ -229,6 +229,8 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   else if (error === "account_not_linked") { signIn(); tell("That email already has an account. Sign in with it, then connect it in Settings.", "caution"); }
   else if (error === "unconfirmed") { signIn(); tell("Confirm your email there first.", "caution"); }
   else if (error === "closed") void badInvite("That invite code doesn't work.");
+  else if (error === "many") { signIn(); tell("Too many new accounts from your internet connection. Try again tomorrow."); }
+  else if (error === "blocked") { signIn(); tell("You can't make an account right now."); }
   else if (error === "access_denied") signIn();
   else if (/state|oauth|code|provider|user_info|email/.test(error)) { signIn(); tell("That didn't work. Try again."); }
   else if (query.has("error")) oldLink();

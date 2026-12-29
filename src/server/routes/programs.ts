@@ -5,7 +5,7 @@ import { json, Router, type NextFunction, type Request, type Response } from "ex
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { scan, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
-import { report } from "../things.ts";
+import { counts, report } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
 import { badName, clean, isBad } from "../words.ts";
@@ -33,7 +33,7 @@ export const onlyVisible = (db: D1Database, userId: (req: Request) => Promise<st
 export const hidden = "p.private + p.held AS private";
 /** What p's card shows */
 export const card = `p.id, p.name, p.updated, ${hidden}, ${img}, ${type}, ${by},
-  1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
+  1 + (SELECT count(*) FROM likes WHERE program = p.id AND ${counts("likes.person")}) AS likes,
   (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks,
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
 
@@ -42,7 +42,7 @@ export const searchFrom = (q: unknown) => typeof q === "string" ? q.trim() : "";
 /** Whether a column has the text in it. LIKE breaks in D1 when it's over 50 characters */
 export const has = (column: string, text: string) => `instr(lower(${column}), lower(${text}))`;
 // TODO: Trending and Top look at every program. Save the totals once that's slow
-const trending = "(SELECT count(*) FROM likes WHERE program = p.id AND created > ?1) DESC,";
+const trending = `(SELECT count(*) FROM likes WHERE program = p.id AND created > ?1 AND ${counts("likes.person")}) DESC,`;
 const sorts = new Map<unknown, string>([["recent", ""], ["top", "likes DESC,"]]);
 
 // a bad picture just gets skipped, it's not worth losing a save over
@@ -160,7 +160,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
         (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
-        1 + (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
+        1 + (SELECT count(*) FROM likes WHERE program = p.id AND (person = ?2 OR ${counts("likes.person")})) AS likes,
         (SELECT count(*) FROM comments WHERE program = p.id AND deleted = 0) AS comments,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers, (o.paid > ?3 OR EXISTS (SELECT 1 FROM versions WHERE program = p.id)) AS history
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from AND (f.private = 0 OR EXISTS (SELECT 1 FROM developers WHERE program = f.id AND person = ?2)) LEFT JOIN people fo ON fo.id = f.owner

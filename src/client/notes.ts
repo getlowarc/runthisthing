@@ -7,7 +7,7 @@ import { $, ago, esc, setUnread, type Me } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 import { tell } from "./tell.ts";
 
-type Note = { kind: string; at: number; new?: number; name?: string; nick?: string; program?: string; programName?: string; post?: number; lesson?: string; comment?: number; team?: string; text?: string; reason?: string; removedKind?: string };
+type Note = { kind: string; at: number; new?: number; name?: string; nick?: string; program?: string; programName?: string; post?: number; lesson?: string; comment?: number; team?: string; text?: string; html?: string; reason?: string; removedKind?: string };
 
 /** What happened, and where to see it. link makes the names, since the whole line is one link in the bell's list */
 const about = (n: Note, link: (words: string, to: string) => string): [string, string] => {
@@ -29,15 +29,20 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
   };
   return kinds[n.kind]?.() ?? ["", "/"];
 };
-const said = (n: Note) => n.removedKind === "suspended" ? "" : n.text ?? "";
+const said = (n: Note) => n.removedKind === "suspended" ? "" : n.html || esc(n.text ?? "");
+/** Formats the ones from comments and posts. It's a big file, so it only loads when there are some */
+export async function formatNotes(list: Note[]) {
+  const some = list.filter(n => n.text && ["comment", "reply", "post"].includes(n.removedKind ?? n.kind));
+  if (some.length) try { const { brief } = await import("./comments/format.ts"); for (const n of some) n.html = brief(n.text!); } catch {} // then it's plain
+}
 
 export const noteRow = (n: Note) => {
   const [did, to] = about(n, words => `<b>${esc(words)}</b>`);
-  return `<a class="note${n.new ? " new" : ""}" href="${to}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${said(n) && `<span class="quiet cut">${esc(said(n))}</span>`}</a>`;
+  return `<a class="note${n.new ? " new" : ""}" href="${to}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${said(n) && `<span class="quiet cut">${said(n)}</span>`}</a>`;
 };
 const noteToast = (n: Note) => {
   const [did, to] = about(n, (words, to) => `<a href="${to}">${esc(words)}</a>`), text = said(n);
-  return (n.kind === "removed" ? `<a href="${to}">${did}</a>` : did) + (text && `<a class="said" href="${to}">${esc(text)}</a>`);
+  return (n.kind === "removed" ? `<a href="${to}">${did}</a>` : did) + (text && `<a class="said" href="${to}">${text}</a>`);
 };
 
 const minute = 60000, most = 3;
@@ -70,6 +75,7 @@ async function check(me?: Me) {
   if (first) return;
   const off = popsOff(me);
   const came = unread.filter(n => n.at > from && !off(n.kind)).reverse(), more = came.length - most;
+  await formatNotes(came.slice(0, most));
   waiting.push(...came.slice(0, most).map(n => () => void tell(noteToast(n), "note")));
   if (more > 0) waiting.push(() => void tell(`${more} more notification${more > 1 ? "s" : ""}`, "note", { word: "See All", go: () => $("notes")?.click() }));
   if (!timer) next();

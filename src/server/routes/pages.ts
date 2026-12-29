@@ -1,6 +1,7 @@
 // What search engines and link previews read: the title and description of each program, profile and team, and a list of every program
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type Response as Reply } from "express";
+import { counts } from "../things.ts";
 import { readCode } from "../blobs.ts";
 import { img, type } from "./programs.ts";
 
@@ -44,7 +45,7 @@ export function pages(db: D1Database, site: string, asset: (path: string) => Pro
   router.get(["/program/:id{/*rest}", "/full/:id"], async (req: Request, res) => {
     const { id } = req.params, full = req.path.startsWith("/full/");
     const [p, code] = await Promise.all([
-      db.prepare(`SELECT p.id, p.name, p.created, p.updated, ${img}, ${type}, o.name AS by, o.nick, 1 + (SELECT count(*) FROM likes WHERE program = p.id) AS votes, (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks
+      db.prepare(`SELECT p.id, p.name, p.created, p.updated, ${img}, ${type}, o.name AS by, o.nick, 1 + (SELECT count(*) FROM likes WHERE program = p.id AND ${counts("likes.person")}) AS votes, (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks
         FROM programs p JOIN people o ON o.id = p.owner WHERE p.id = ? AND p.private = 0`)
         .bind(id).first<{ id: string; name: string; created: number; updated: number; img: string; type: string | null; by: string; nick: string; votes: number; forks: number }>(),
       full ? undefined : readCode(db, "SELECT code FROM programs WHERE id = ? AND private = 0", id).catch(() => undefined),

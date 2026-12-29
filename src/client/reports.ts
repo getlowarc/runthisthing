@@ -87,7 +87,7 @@ export default async (swap: Swap) => {
       const row = document.createElement("article");
       row.className = "comment";
       row.innerHTML = `<div class="comment-body">
-        <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}</span></div>
+        <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}${s.blocked ? " · Connection blocked until " + date(s.blocked) : ""}</span></div>
         <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until lifted", s.forever) : ""}</div>
       </div>`;
       row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
@@ -155,14 +155,17 @@ export default async (swap: Swap) => {
         const word = only ? "Suspend" : remove === "account" ? r.votes.length ? "Delete Account" : "Vote" : remove === "name" ? "Reset Username" : removeWord[r.kind]!;
         const gone = remove === "account" && r.votes.length > 0; // so there's nobody to suspend
         await ask(`<p>${esc(question)}</p>
-          ${gone ? "" : `<label>Suspend them <select name="suspend" ${only ? "required" : ""}><option value="">${only ? "" : "No"}</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>`}
+          ${gone ? "" : `<label>Suspend them <select name="suspend" ${only ? "required" : ""}><option value="">${only ? "" : "No"}</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>
+          <label><input type="checkbox" name="block"> Block new accounts from their connection</label>`}
           ${r.gone || r.deleted ? "" : `<label><input type="checkbox" name="copy"> Save a locked copy</label>`}${buttons(word, "btn-danger")}`, { save: async get => {
-          const { data, error } = await answer({ copy: !!get("copy"), ...get("suspend") && { suspend: +get("suspend") } });
+          if (get("block") && !get("suspend")) return "Pick how long to suspend them.";
+          const { data, error } = await answer({ copy: !!get("copy"), ...get("suspend") && { suspend: +get("suspend"), block: !!get("block") } });
           if (!error) did = data;
           return error;
         } });
       }
       if (!did) return;
+      if (did.blocked === false) tell("There's no connection to block. They aren't signed in anywhere.", "caution");
       if (did.waiting) return again();
       row.remove();
       suspended();

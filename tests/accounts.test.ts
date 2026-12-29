@@ -11,6 +11,7 @@ import { terms } from "../src/terms.ts";
 import { asHtml, asText } from "../src/server/email.ts";
 import { makeAuth } from "../src/server/auth.ts";
 import { cleanInvite, invites, newInvite } from "../src/server/invites.ts";
+import { mostSignUps, networkOf, networks } from "../src/server/networks.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
 const site = "http://localhost:5173";
@@ -36,7 +37,7 @@ function start(signUps = "open", at = site, botSecret: string | undefined = "shh
   for (const file of readdirSync(folder).sort()) database.exec(readFileSync(new URL(file, folder), "utf8"));
   const mail: { to: string; subject: string; link: string }[] = [];
   const auth = makeAuth({
-    database, site: at, botSecret, open: signUps === "open", invites: invites(asD1(database)), ways: { github: { clientId: "id", clientSecret: "shh" } }, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
+    database, site: at, botSecret, open: signUps === "open", invites: invites(asD1(database)), networks: networks(asD1(database)), ways: { github: { clientId: "id", clientSecret: "shh" } }, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
     send: async (to, email) => { mail.push({ to, subject: email.subject, link: /http\S+/.exec(asText(email))![0] }); },
   });
   const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : at + "/api/auth" + path, {
@@ -163,7 +164,7 @@ test("two-step sign-in", async () => {
   };
   // signed up with GitHub, and added a password
   const here = jar(await github({ requestSignUp: true, born: "2000-01", terms })), elsewhere = jar(await github());
-  const { auth } = { auth: makeAuth({ database, site, open: true, invites: invites(asD1(database)), secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {}, send: async () => {} }) };
+  const { auth } = { auth: makeAuth({ database, site, open: true, invites: invites(asD1(database)), networks: networks(asD1(database)), secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {}, send: async () => {} }) };
   await auth.api.setPassword({ body: { newPassword: someone.password }, headers: new Headers({ cookie: here }) });
 
   assert.equal((await as("/two-factor/enable", {}, here)).status, 400); // it takes the password
@@ -321,4 +322,26 @@ test("emails can't be used to sneak in HTML", () => {
   const html = asHtml({ subject: "Hi", before: `to "<img src=x>"@evil.example`, button: "Go", url: "https://a.example/?a=1&b=2", after: "" }, "https://runthisthing.com");
   assert.ok(!html.includes("<img src=x"));
   assert.equal(html.split('href="https://a.example/?a=1&#38;b=2"').length, 3); // the button and the spare link
+});
+
+test("one connection can't make a ton of accounts", async () => {
+  for (const [ip, is] of [["203.0.113.9", "203.0.113.9"], ["::ffff:203.0.113.9", "203.0.113.9"], ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::"], ["2001:0DB8:1:2::9", "2001:db8:1:2::"], ["2001:db8::1", "2001:db8:0:0::"]]) assert.equal(networkOf(ip!), is);
+  const { call, database } = start();
+  let n = 0;
+  const up = async (ip: string) => { database.exec('DELETE FROM "rateLimit"'); return (await call("/sign-up/email", { ...someone, email: `kid${n++}@example.com` }, { "cf-connecting-ip": ip })).status; };
+  for (let i = 0; i < mostSignUps; i++) assert.equal(await up("2001:db8:1:2::" + i), 200);
+  assert.deepEqual([await up("2001:db8:1:2::ffff"), await up("2001:db8:1:3::1")], [429, 200]);
+  database.exec("UPDATE sign_ups SET created = created - 86400000");
+  assert.equal(await up("2001:db8:1:2::1"), 200);
+  // and a moderator can block one for a while
+  database.prepare("INSERT INTO blocked_networks VALUES ('203.0.113.9', 'x', ?)").run(Date.now() + 60000);
+  assert.deepEqual([await up("203.0.113.9"), await up("203.0.113.8")], [400, 200]);
+  assert.equal((await call("/sign-up/email", { ...someone, email: "kid0@example.com" }, { "cf-connecting-ip": "203.0.113.9" })).status, 400); // doesn't say if an email has an account
+  // GitHub and Google too, and they send you back with the reason
+  const started = await call("/sign-in/social", { provider: "github", callbackURL: "/in", errorCallbackURL: "/account", requestSignUp: true, born: "2000-01", terms }), state = new URL((await started.json()).url).searchParams.get("state")!;
+  Object.assign(github, { id: 99, email: "new@example.com", verified: true });
+  const back = await call(`/callback/github?code=c&state=${state}`, undefined, { "cf-connecting-ip": "203.0.113.9", cookie: started.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") });
+  assert.match(back.headers.get("location")!, /error=blocked/);
+  database.exec("UPDATE blocked_networks SET until = 1");
+  assert.equal(await up("203.0.113.9"), 200);
 });
