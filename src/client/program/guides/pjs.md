@@ -371,7 +371,7 @@ draw = function() {
 | `redraw()` | Runs `draw` once |
 | `exit()` | Stops the program |
 | `smooth()`, `noSmooth()` | Smooth or sharp edges |
-| `focused` | `true` if your program gets the keys |
+| `focused` | `true` once someone clicks on your program, and `false` when they click somewhere else. Keys only work while it's `true`, so you can use it to pause a game |
 | `millis()` | How long it's been running. 1000 is a second |
 | `year()`, `month()`, `day()`, `hour()`, `minute()`, `second()` | The time right now |
 | `println(words)`, `print(words)`, `debug(a, b)` | Shows things in the console |
