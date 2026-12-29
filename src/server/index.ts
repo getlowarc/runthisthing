@@ -64,6 +64,11 @@ app.get("/api/health/files", async (_req, res) => {
 });
 
 app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+app.use((req, _res, next) => { // call() in account.ts says why
+  const [, method, rest] = req.method === "POST" && /^\/api\/(put|patch|delete)(\/.*)/.exec(req.url) || [];
+  if (method) [req.method, req.url] = [method.toUpperCase(), "/api" + rest];
+  next();
+});
 app.get("/api/sign-ups", (_req, res) => { res.json({ open: open(), ways: Object.keys(auth().options.socialProviders ?? {}) }); });
 // for people who only sign in with Google or GitHub. Being signed in is enough, like it is for the rest of Settings
 app.post("/api/password", express.json(), async (req, res) => {

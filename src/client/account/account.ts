@@ -4,8 +4,9 @@ import { change, here as forThisPage } from "../visit.ts";
 /** Finishes even if you go to another page first */
 export async function call(path: string, body?: object, method = body ? "POST" : "GET", headers = {}) {
   if (method !== "GET") change();
+  const plain = method === "GET" || method === "POST"; // some schools and work computers block the rest, so they go as /api/delete/... and index.ts turns them back
   try {
-    const res = await fetch("/api" + path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json", ...headers } });
+    const res = await fetch("/api" + (plain ? "" : "/" + method.toLowerCase()) + path, { method: plain ? method : "POST", body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json", ...headers } });
     const data = await res.json().catch(() => ({}));
     if (res.ok) return { data, code: "", error: "" };
     const error = res.status === 429 && !data.error ? "Too many tries. Wait a minute, then try again." : data.error ?? data.message ?? "Something broke on our end. Try again.";

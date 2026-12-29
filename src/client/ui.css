@@ -512,6 +512,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
   #header:empty { height: 55px; } /* so the page doesn't jump once it's there */
   #header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
   html { scroll-padding-top: 64px; }
+  html:has(#header :focus) { scroll-padding-top: 0; } /* or the page moves up every time you type in the search bar */
   .sidebar:not(:modal) { top: 55px; height: calc(100vh - 55px); } /* under the header */
 }
 
