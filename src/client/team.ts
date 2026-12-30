@@ -124,7 +124,7 @@ export default async (swap: Swap) => {
   };
 
   $("program-list").innerHTML = t.programs.map((p: any) => card({ ...toCard(p), dots: rank === 3 || p.by === me.name ? p.id : "" })).join("") || `<p class="none">No programs yet.</p>`;
-  $("program-list").onclick = (e: MouseEvent) => cardMenu(e, (id, b) => [["Take Off the Team", () => go(b, `/programs/${id}`, {}, "DELETE")]]);
+  $("program-list").onclick = (e: MouseEvent) => { cardMenu(e, (id, b) => [["Take Off the Team", () => go(b, `/programs/${id}`, {}, "DELETE")]]); }; // handing back false would stop the links
 
   const programs = (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id }));
   $("write").onclick = async () => {
