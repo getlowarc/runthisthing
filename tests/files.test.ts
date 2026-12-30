@@ -3,7 +3,7 @@ import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { EditorState, type Extension } from "@codemirror/state";
-import { slide, spotAt, swap } from "../src/client/editor/spots.ts";
+import { slide, spotAt, starterAt, swap } from "../src/client/editor/spots.ts";
 import { LanguageSupport, StreamLanguage } from "@codemirror/language";
 import { lua as luaMode } from "@codemirror/legacy-modes/mode/lua";
 import { indentOf } from "../src/client/editor/indent.ts";
@@ -148,4 +148,16 @@ test("shaders: files, loops and mistakes", () => {
   assert.deepEqual(glslErrors("ERROR: 1:3: 'oops' : undeclared identifier\nERROR: 0:4: '' : syntax error\n\0", list), [{ file: "b.glsl", line: 3, message: "oops: undeclared identifier" }, { file: "main.glsl", line: 4, message: "syntax error" }]);
   assert.deepEqual(glslErrors("ERROR: -1:-1: '' : Missing main()\nERROR: Function f() is undefined", list), [{ message: "Missing main()" }, { message: "Function f() is undefined" }]);
   assert.deepEqual(glslErrors("Too many things\0", list), [{ message: "Too many things" }]);
+});
+
+test("typing the ( of a color fills one in", () => {
+  const starter = (code: string, language: Extension) => starterAt(EditorState.create({ doc: code.replace("|", ""), selection: { anchor: code.indexOf("|") }, extensions: language }))?.join(")");
+  const js = (code: string) => starter(code, javascript());
+  for (const code of ["fill|", "function draw() {\n  background|\n}", "let sky = color|", "if (a) stroke|", "each(x => {\n  tint|\n});"]) assert.equal(js(code), "255, 0, 0);", code);
+  for (const code of ["fill(color|);", "mix(\n  color|\n);", "let all = [color|", "fill| // red"]) assert.equal(js(code), "255, 0, 0)", code);
+  for (const code of ["list.fill|", "noFill|", "function fill|", "class A {\n  fill|\n}", "// fill|", '"fill|"', "rect|"]) assert.equal(js(code), undefined, code);
+  const lua = StreamLanguage.define(luaMode);
+  assert.deepEqual([starter("love.graphics.setColor|", lua), starter("-- setColor|", lua), starter("fill|", lua)], ["1, 0, 0)", undefined, undefined]);
+  assert.deepEqual([starter("import pygame\nscreen.fill|", python()), starter("grid.fill|", python())], ["(255, 0, 0))", undefined]);
+  assert.deepEqual([starter("a {\n  color: rgb|\n}", css()), starter("a {\n  background: linear-gradient(hsl|\n}", css()), starter("a {\n  fill|\n}", css())], ["255, 0, 0);", "0, 100%, 50%)", undefined]);
 });
