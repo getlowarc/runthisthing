@@ -616,11 +616,10 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 /* program page */
 .program { padding: 16px; }
-/* room beside the cards. A card and its gap take 166px at least, so half of that on each side is one less in a row, and they stay the same size */
-@media (min-width: 1200px) { [data-page="community"] { padding-inline: 99px; } }
-@media (min-width: 2200px) { [data-page="community"] { padding-inline: 182px; } }
 .page-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .page-top .tabs { margin: 0; }
+.page-top > select { width: 150px; margin-left: auto; }
+.cards > .none { grid-column: 1 / -1; }
 .page-top h2 { margin: 0; font-size: 20px; }
 .show-more { display: grid; margin: 16px auto; }
 .program h1 { margin: 0; font-size: 24px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -679,6 +678,9 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   :is(.profile-do, .person-list) .btn:has(.word) { width: 36px; padding: 0; }
   :is(.profile-do, .person-list) .can-load:has(.word)::after { content: "..."; }
   .teams-top > #sort { order: 1; width: 100%; }
+  /* a profile's five tabs in one row */
+  .page-top:not(.team-bar) > nav.tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .page-top:not(.team-bar) > nav.tabs .btn { flex: none; padding: 0 6px; }
 }
 
 /* lists of people, teams and comments */
@@ -1226,6 +1228,7 @@ section:has(> .lessons) { margin-top: 24px; }
 .nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); --glow: light-dark(#f0c040, #d99a00); }
 .nick-neon { --look: light-dark(#8a1fb8, #f0c2ff), light-dark(#8a1fb8, #f0c2ff); --glow: light-dark(#e08aff, #c026ff); }
 .nick-beta { --look: light-dark(#0b7a3e, #4cc985), light-dark(#0b7a3e, #4cc985); --glow: light-dark(#6fe0a0, #12b45c); }
+.nick-mod { --look: light-dark(#b3202c, #ff8a93), light-dark(#b3202c, #ff8a93); --glow: light-dark(#ff8f98, #e0303f); }
 .nick-glow { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 6px var(--glow)); }
 .cut:has(> .nick-glow) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
 .nick-shimmer { background: linear-gradient(90deg, transparent 40%, var(--shine) 50%, transparent 60%) 100% 0 / 300% 100% text, linear-gradient(90deg, var(--look)) text; animation: shimmer 1.5s .5s 2; }

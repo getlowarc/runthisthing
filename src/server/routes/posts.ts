@@ -1,7 +1,7 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { counts, devProblem, effectOf, report, talksAt, tooNew } from "../things.ts";
+import { counts, devProblem, effectOf, mention, report, talksAt, tooNew } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
@@ -9,12 +9,12 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
   const router = Router();
 
   // post and comment are for links to one that's too old to be in here
-  // the newest 300 from you, people you follow, your teams and the site. With ?team it's that team's newest 30, and ?by is one person's, newest or ?sort=top first
+  // the newest 300 from you, people and teams you follow, your teams and the site. With ?team it's that team's newest 30, and ?by is one person's, newest or ?sort=top first
   router.get("/", async (req, res) => {
     const which = req.query.by ? "SELECT id FROM posts WHERE author = (SELECT id FROM people WHERE name = ?5)"
       : req.query.team ? "SELECT id FROM posts WHERE team = (SELECT id FROM teams WHERE name = ?4)"
       : `SELECT id FROM (SELECT id, created FROM posts WHERE from_site = 1 OR author IN (SELECT ?1 UNION ALL SELECT follows FROM follows WHERE person = ?1)
-        OR team IN (SELECT team FROM team_members WHERE person = ?1) ORDER BY created DESC LIMIT 300)`;
+        OR team IN (SELECT team FROM team_members WHERE person = ?1 UNION ALL SELECT team FROM team_follows WHERE person = ?1) ORDER BY created DESC LIMIT 300)`;
     const { results } = await db.prepare(`
       SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, ${effectOf("o")} AS byEffect, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
@@ -36,6 +36,26 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     res.json(results);
   });
 
+  // what people and teams you follow did in the last 30 days, without what you turned off
+  router.get("/activity", async (req, res) => {
+    const near = "(SELECT follows FROM follows WHERE person = ?1)";
+    const { results } = await db.prepare(`
+      SELECT a.kind, a.at, o.name AS by, o.nick AS byNick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS byImg, p.id, p.name, ${img}, ${type}, w.name AS person, w.nick AS personNick, t.name AS team
+      FROM (
+        SELECT iif(is_fork, 'fork', 'program') AS kind, created AS at, owner AS who, id AS program, NULL AS person, NULL AS team FROM programs WHERE private = 0 AND owner IN ${near}
+        UNION ALL
+        SELECT 'follow', created, person, NULL, follows, NULL FROM follows WHERE person IN ${near} AND follows <> ?1 AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?1, follows) AND blocked IN (?1, follows))
+        UNION ALL
+        SELECT 'team', joined, person, NULL, NULL, team FROM team_members WHERE person IN ${near}
+        UNION ALL
+        SELECT 'team-program', x.added, y.owner, y.id, NULL, x.team FROM team_programs x JOIN programs y ON y.id = x.program AND y.private = 0 AND y.owner <> ?1
+          WHERE x.team IN (SELECT team FROM team_follows WHERE person = ?1 UNION SELECT team FROM team_members WHERE person = ?1)
+      ) a JOIN people o ON o.id = a.who LEFT JOIN programs p ON p.id = a.program LEFT JOIN people w ON w.id = a.person LEFT JOIN teams t ON t.id = a.team
+      WHERE a.at > ?2 AND a.kind NOT IN (SELECT value FROM json_each((SELECT news_off FROM people WHERE id = ?1))) AND a.who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
+      ORDER BY a.at DESC LIMIT 100`).bind(await userId(req) ?? "", Date.now() - 30 * 86400000).all();
+    res.json(results);
+  });
+
   router.post("/", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to post." });
@@ -54,6 +74,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team, from_site) SELECT ?1, ?2, ?3, ?4, ?5, ?6
       WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) AND ?2 IN (SELECT id FROM programs WHERE private = 0) RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null, +official).first();
     if (!made) return void res.status(403).json({ error: "You can only add public programs you're a developer on." });
+    await mention(db, "post", made.id, text);
     res.status(201).json({ ...made, text });
   });
 
@@ -83,6 +104,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     } else return void res.status(400).json({ error: "That request doesn't look right." });
 
     if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
+    if (text !== undefined) await mention(db, "post", req.params.id, textFrom(text));
     res.json(text === undefined ? {} : { text: textFrom(text) });
   });
 

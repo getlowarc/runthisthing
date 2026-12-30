@@ -1,12 +1,15 @@
 // Everything people can report, and what reporting and moderating need to know about each
+import { namesIn } from "../client/comments/format.ts";
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Response } from "express";
 import { hides, saved } from "../reasons.ts";
 import { readCode, readPicture } from "./blobs.ts";
 import { hide } from "./pictures.ts";
 
-/** SQL for someone's nickname effect, while their upgrade lasts */
-export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000, ${o}.effect, '')`;
+/** SQL for who can use what moderators get, which takes two-step sign-in */
+export const moderators = `(SELECT person FROM moderators JOIN "user" ON "user".id = person WHERE twoFactorEnabled = 1)`;
+/** SQL for someone's nickname effect, while their upgrade lasts. The moderator color goes away once they aren't one */
+export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000 AND (${o}.effect NOT LIKE 'mod%' OR ${o}.id IN ${moderators}), ${o}.effect, '')`;
 
 const number = "x.id = CAST(?1 AS INTEGER)", text = "substr(x.text, 1, 140)";
 
@@ -32,6 +35,15 @@ export const talksAt = (now: string) => `iif(people.approved = 1 OR people.joine
 /** SQL for whether someone's votes count yet. New people can vote, but nobody else sees it */
 export const counts = (who: string) => `EXISTS (SELECT 1 FROM people WHERE people.id = ${who} AND ${talksAt("unixepoch() * 1000")} IS NULL)`;
 export const tooNew = "New accounts can't comment or post yet.";
+
+/** Tells the first 10 people a comment or post names. After an edit, only the new ones */
+export async function mention(db: D1Database, on: "comment" | "post", id: unknown, text: string) {
+  const names = JSON.stringify(namesIn(text).slice(0, 10)), who = "(SELECT id FROM people WHERE name IN (SELECT value FROM json_each(?2)))";
+  await db.batch([
+    db.prepare(`DELETE FROM mentions WHERE ${on} = ?1 AND person NOT IN ${who}`).bind(id, names),
+    db.prepare(`INSERT INTO mentions (person, ${on}, created) SELECT id, ?1, ?3 FROM people WHERE id IN ${who} ON CONFLICT DO NOTHING`).bind(id, names, Date.now()),
+  ]);
+}
 
 /** Saves a locked copy, if it's still there and has an open report. Skips ones that are already saved */
 export async function keepCopy(db: D1Database, kind: string, target: string, reason: string | null = null) {
@@ -93,3 +105,12 @@ export async function devProblem(db: D1Database, person = "") {
   const dev = await db.prepare(`SELECT (SELECT twoFactorEnabled FROM "user" WHERE id = person) AS safe FROM devs WHERE person = ?`).bind(person).first();
   return !dev ? "none" : dev.safe ? "" : "Turn on two-step sign-in first.";
 }
+
+/** Says they have the site open, once a minute at most. Does nothing if they turned it off */
+export const isHere = (db: D1Database, id: string, now = Date.now()) => db.prepare("UPDATE people SET online = ?2 WHERE id = ?1 AND online < ?2 - 50000").bind(id, now).run();
+/** If me can see that o has the site open. Only for people o said yes to: friends, private teams, and the programs they make together. Anyone can join an open team, so those don't count */
+export const onlineTo = (o: string, me: string) => `(coalesce(${o}.online, 0) > unixepoch() * 1000 - 180000 AND ${o}.id <> ${me}
+  AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (${o}.id, ${me}) AND blocked IN (${o}.id, ${me}))
+  AND (EXISTS (SELECT 1 FROM follows a JOIN follows b ON b.person = a.follows AND b.follows = a.person WHERE a.person = ${me} AND a.follows = ${o}.id)
+    OR EXISTS (SELECT 1 FROM team_members a JOIN team_members b ON b.team = a.team JOIN teams t ON t.id = a.team AND t.open = 0 WHERE a.person = ${me} AND b.person = ${o}.id)
+    OR EXISTS (SELECT 1 FROM developers a JOIN developers b ON b.program = a.program WHERE a.person = ${me} AND b.person = ${o}.id)))`;

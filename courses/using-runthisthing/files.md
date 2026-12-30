@@ -21,6 +21,7 @@ In your own programs, all of the files are in a list on the left. On a phone, th
 ![The file list, with a file's menu open](tree.png)
 
 - The two buttons with a plus make a new file or a new folder.
+- **Add Files** brings in files from your computer. You can also drag files or whole folders into the list.
 - Right click a file for **Rename** and **Delete**. On a phone, press the **...** next to it.
 - Drag a file onto a folder to put it in there.
 
@@ -40,6 +41,6 @@ The others only do something if the main file uses them. On a webpage or in p5.j
 
 ## Pictures
 
-You can't add photos or sounds. You can add `.svg` files, which are pictures made out of code, or draw what you need in the program.
+You can only add code and text, so no photos or sounds. You can add `.svg` files, which are pictures made out of code, or draw what you need in the program.
 
 Now that you have some files, you should probably [save them](saving.md).

@@ -7,7 +7,7 @@ const icons = { Run: "player-play", Code: "code", Docs: "book", Discussion: "mes
 export type Tab = keyof typeof icons;
 type About = {
   by: string; byNick?: string; from?: { name: string; to: string }; tabs: Tab[]; to: (tab: Tab) => string; counts: Partial<Record<Tab, number>>; likes: number; liked: number;
-  canSave: boolean; isOwner?: boolean; isPrivate?: boolean; held?: boolean; canSuggest?: boolean; onLike: (on: boolean) => Promise<unknown>; onPost: () => unknown;
+  canSave: boolean; isOwner?: boolean; isPrivate?: boolean; held?: boolean; canSuggest?: boolean; behind?: boolean; onLike: (on: boolean) => Promise<unknown>; onPost: () => unknown;
 };
 
 export const tabList = (tabs: Tab[], to: (tab: Tab) => string, counts: Partial<Record<Tab, number>> = {}) => `<nav class="tabs program-tabs" aria-label="Program">
@@ -15,7 +15,7 @@ export const tabList = (tabs: Tab[], to: (tab: Tab) => string, counts: Partial<R
   </nav>`;
 
 export function programTop(selected: Tab | undefined, name: string, about: About) {
-  const { by, byNick, from, counts, canSave, isOwner, isPrivate, held, canSuggest } = about, canReport = isPrivate ? !isOwner : !canSave;
+  const { by, byNick, from, counts, canSave, isOwner, isPrivate, held, canSuggest, behind } = about, canReport = isPrivate ? !isOwner : !canSave;
   const copy = (word: string, more = "") => `<button class="btn copy ${more}"><span>${icon("share")}${word}</span></button>`;
   const post = (more = "") => `<button class="btn post-it ${more}"><span>${icon("news")}Post</span></button>`;
   // you can only post programs you're a developer on, and not private ones, so for the rest Share just copies the link
@@ -38,6 +38,8 @@ export function programTop(selected: Tab | undefined, name: string, about: About
           ${isPrivate ? "" : `<button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>`}
           ${canSuggest ? `<button class="btn when-small suggest">${send}</button>` : ""}
           ${canSave && !isPrivate ? copy("Copy Link", "when-small") + post("when-small") : copy("Share", "when-small")}
+          ${behind && canSave ? `<button class="btn" id="update"><span>${icon("git-fork")}Get New Changes</span></button>` : ""}
+          <button class="btn" id="download-files"><span>${icon("download")}Download</span></button>
           ${canSave ? `<button class="btn" id="program-settings"><span>${icon("settings")}Settings</span></button>` : ""}
           ${isOwner ? `<button class="btn" id="rename"><span>${icon("pencil")}Rename</span></button>${held ? "" : `<button class="btn" id="hide"><span>${icon(isPrivate ? "world" : "lock")}Make ${isPrivate ? "Public" : "Private"}</span></button>`}<button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : !canReport ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}`)}
     </div>

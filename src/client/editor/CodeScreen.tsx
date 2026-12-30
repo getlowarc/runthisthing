@@ -37,6 +37,8 @@ function useShown(what: string) {
 export function CodeScreen({ name, start, saved }: { name: string; start: Files; saved?: Saved }) {
   const [draft] = useState(() => saved && readDraft(saved.id ?? saved.kind));
   const [files, setFiles] = useState<Files>(() => draft ? new Map(Object.entries(draft.files)) : start);
+  const latest = useRef(files);
+  latest.current = files;
   const still = useRef(saved?.thumb ?? "");
   const saving = useSaving(files, saved, draft, () => runner.current?.picture() ?? Promise.resolve(still.current), (...both) => onCombine(...both));
   const [tabs, setTabs] = useState(() => {
@@ -144,6 +146,8 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
     keepTabs(tabs.filter(t => both.has(t)));
   };
 
+  const onFiles = (added: Files) => void import("../program/merge.ts").then(({ edits }) => onCombine(new Map([...latest.current, ...added]), edits));
+
   const menuFor = (path: string): Item[] => [
     ["Close", () => closeTab(path)],
     ...(tabs.length > 1 ? [["Close Others", () => { setTabs([path]); setActive(path); }]] satisfies Item[] : []),
@@ -171,7 +175,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   return (
     <div className="code-screen" data-pane={pane} data-files={filesShown} style={{ "--files": sizes.files + "px", "--program": sizes.program + "px" }}>
-      <FileTree files={files} active={active} onOpen={openFile} onAdd={onAdd} onMove={onMove} onDelete={onDelete} onMain={path => setFiles(old => setMain(old, path))} />
+      <FileTree files={files} active={active} onOpen={openFile} onAdd={onAdd} onFiles={onFiles} onMove={onMove} onDelete={onDelete} onMain={path => setFiles(old => setMain(old, path))} />
       <Split label="Resize files" size={sizes.files} onSize={files => setSizes(s => ({ ...s, files }))} />
 
       <div className="work">

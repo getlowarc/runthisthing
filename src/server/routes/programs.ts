@@ -3,9 +3,10 @@ import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type NextFunction, type Request, type Response } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
+import { merge } from "../../client/program/merge.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { scan, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
-import { counts, report } from "../things.ts";
+import { counts, onlineTo, report } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
 import { badName, clean, isBad } from "../words.ts";
@@ -143,9 +144,15 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/", async (req, res) => {
     const sort = sorts.get(req.query.sort) ?? trending;
     const page = Math.min(Math.max(Math.trunc(Number(req.query.page)) || 0, 0), 1000);
-    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.private = 0 AND (?4 = '' OR ${has("p.name", "?4")}) ORDER BY ${sort} p.created DESC, p.id LIMIT ?2 OFFSET ?3`)
-      .bind(Date.now() - week, perPage + 1, page * perPage, searchFrom(req.query.q)).all();
+    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.private = 0 AND (?4 = '' OR ${has("p.name", "?4")}) AND (?5 = '' OR coalesce(${type.replace(" AS type", "")}, 'webpage') = ?5) ORDER BY ${sort} p.created DESC, p.id LIMIT ?2 OFFSET ?3`)
+      .bind(Date.now() - week, perPage + 1, page * perPage, searchFrom(req.query.q), searchFrom(req.query.type)).all();
     res.json({ programs: results.slice(0, perPage), more: results.length > perPage });
+  });
+
+  // the ones you gave a thumbs-up, for only you
+  router.get("/liked", async (req, res) => {
+    const { results } = await db.prepare(`SELECT ${card} FROM likes l JOIN programs p ON p.id = l.program WHERE l.person = ?1 AND ${canSee("?1")} ORDER BY l.created DESC LIMIT 1000`).bind(await userId(req) ?? "").all();
+    res.json(results);
   });
 
   router.get("/invites", async (req, res) => {
@@ -158,7 +165,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const { id } = req.params;
     const person = userId(req), mine = async (sql: string) => db.prepare(sql).bind(id, await person ?? "").first();
     const [program, code, developer, liked, reported] = await Promise.all([db.prepare(`
-      SELECT p.id, p.name, p.created, p.updated, p.owner, p.settings, ${hidden}, p.is_fork AS isFork, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
+      SELECT p.id, p.name, p.created, p.updated, p.owner, p.settings, ${hidden}, p.is_fork AS isFork, f.code <> p.forked_code AS behind, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
         (SELECT count(*) FROM programs WHERE forked_from = p.id AND private = 0) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy, fo.nick AS fromNick,
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
@@ -215,6 +222,16 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id/forks", async (req, res) => {
     const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.forked_from = ?1 AND ${canSee("?2")} ORDER BY p.updated DESC LIMIT 500`).bind(req.params.id, await userId(req) ?? "").all();
     res.json(results);
+  });
+
+  // what the fork started from and what the original is now, for putting its changes in
+  router.get("/:id/original", async (req, res) => {
+    const { id } = req.params, person = await userId(req);
+    if (!await canSave(id, person)) return void res.status(403).json({ error: "Only the fork's developers can do that." });
+    const from = await db.prepare(`SELECT p.id, p.updated FROM programs p WHERE p.id = (SELECT forked_from FROM programs WHERE id = ?1) AND ${canSee("?2")}`).bind(id, person!).first<{ id: string; updated: number }>();
+    if (!from) return void res.status(404).json({ error: "The original isn't here anymore." });
+    const [base, files] = await Promise.all([readCode(db, "SELECT forked_code FROM programs WHERE id = ?", id), readCode(db, "SELECT code FROM programs WHERE id = ?", from.id)]);
+    res.json({ updated: from.updated, base: JSON.parse(base?.text ?? "{}"), files: JSON.parse(files?.text ?? "{}") });
   });
 
   // files are only sent if you changed something before forking. base is what you changed, since the original might be newer by now
@@ -348,7 +365,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id/developers", async (req, res) => {
     const me = await userId(req) ?? "";
     const [people, invited, you] = await Promise.all([
-      db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img, o.id = p.owner AS isOwner, d.updated, ?2 IN (p.owner, o.id) AND EXISTS (SELECT 1 FROM invites WHERE program = p.id AND person = o.id) AS offered FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ?1 ORDER BY d.updated DESC, o.name`).bind(req.params.id, me).all(),
+      db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img, ${onlineTo("o", "?2")} AS online, o.id = p.owner AS isOwner, d.updated, ?2 IN (p.owner, o.id) AND EXISTS (SELECT 1 FROM invites WHERE program = p.id AND person = o.id) AS offered FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ?1 ORDER BY d.updated DESC, o.name`).bind(req.params.id, me).all(),
       db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ?1 AND p.owner = ?2 AND o.id NOT IN (SELECT person FROM developers WHERE program = ?1) ORDER BY i.created`).bind(req.params.id, me).all(),
       db.prepare("SELECT 1 FROM invites WHERE program = ? AND person = ?").bind(req.params.id, me).first(),
     ]);
@@ -433,10 +450,11 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   // base is the save you started from. If it's not the newest one, another developer or another tab saved since.
-  // accepting a suggestion sends its id, and seen is which version of it you looked at
+  // accepting a suggestion sends its id, and seen is which version of it you looked at.
+  // original is which version of the original got put into a fork
   router.put("/:id/files", async (req, res) => {
     const { id } = req.params, base = req.body?.base;
-    const suggestion = Number(req.body?.suggestion) || null, seen = Number(req.body?.seen) || 0;
+    const suggestion = Number(req.body?.suggestion) || null, seen = Number(req.body?.seen) || 0, original = Number(req.body?.original) || null;
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
     const newest = () => db.prepare("SELECT p.updated, p.owner FROM programs p JOIN developers d ON d.program = p.id WHERE p.id = ? AND d.person = ?").bind(id, person).first<{ updated: number; owner: string }>();
@@ -454,24 +472,39 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const start = keep ? await readCode(db, "SELECT code FROM programs WHERE id = ?", id) : forked;
     const code = codeBlob(files!, start?.root), thumb = thumbFrom(req.body);
     // nothing to save, so nobody else with it open gets told there's a newer one
-    if (!suggestion && !thumb && await db.prepare(`SELECT 1 FROM programs WHERE id = ?1 AND code = ${blobId("?2")}`).bind(id, code.hash).first()) return void res.json({ updated: base });
+    if (!suggestion && !original && !thumb && await db.prepare(`SELECT 1 FROM programs WHERE id = ?1 AND code = ${blobId("?2")}`).bind(id, code.hash).first()) return void res.json({ updated: base });
     if (soon) return void res.status(429).json(slowDown);
 
-    await upload(db, code, thumb);
+    // a suggestion that's already sent gets the original's changes too, or it would undo them. Only those, not what the fork hasn't sent
+    const sent = original && await db.prepare("SELECT id, updated FROM suggestions WHERE fork = ? AND closed IS NULL").bind(id).first<{ id: number; updated: number }>();
+    let newer: ReturnType<typeof codeBlob> | undefined;
+    if (sent) {
+      const [was, theirs] = await Promise.all([readCode(db, "SELECT code FROM suggestions WHERE id = ?", sent.id), readCode(db, "SELECT code FROM programs WHERE id = (SELECT forked_from FROM programs WHERE id = ?)", id)]);
+      const [from, now, to] = [forked, was, theirs].map(c => new Map<string, string>(Object.entries(JSON.parse(c?.text ?? "{}"))));
+      newer = codeBlob(JSON.stringify(Object.fromEntries(merge(from!, now!, to!, "now").files)), forked?.root);
+    }
+
+    await upload(db, code, thumb, newer);
     // checked again in here, in case two people save at once
     const at = Math.max(Date.now(), base + 1);
     const unchanged = `EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND updated = ?2)
-      AND (?5 IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id = ?5 AND program = ?1 AND updated = ?6 AND closed IS NULL))`;
-    const all = [id, base, at, person, suggestion, seen];
+      AND (?5 IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id = ?5 AND program = ?1 AND updated = ?6 AND closed IS NULL))
+      AND (?7 IS NULL OR EXISTS (SELECT 1 FROM programs p JOIN programs f ON f.forked_from = p.id WHERE f.id = ?1 AND p.updated = ?7 AND ${canSee("?4")}))`;
+    const all = [id, base, at, person, suggestion, seen, original];
     const done = await db.batch([
-      ...[code, thumb].filter(b => !!b).map(b => addBlob(db, b, unchanged, ...all)),
+      ...[code, thumb, newer].filter(b => !!b).map(b => addBlob(db, b, unchanged, ...all)),
       // the trigger gets rid of the one before it
-      ...keep ? [db.prepare(`INSERT INTO versions (program, code, person, created, checkpoint) SELECT id, code, (SELECT person FROM developers WHERE program = ?1 AND updated = ?2 LIMIT 1), ?2, 0 FROM programs WHERE id = ?1 AND code <> ${blobId("?7")} AND ${unchanged}`).bind(...all, code.hash)] : [],
+      ...keep ? [db.prepare(`INSERT INTO versions (program, code, person, created, checkpoint) SELECT id, code, (SELECT person FROM developers WHERE program = ?1 AND updated = ?2 LIMIT 1), ?2, 0 FROM programs WHERE id = ?1 AND code <> ${blobId("?8")} AND ${unchanged}`).bind(...all, code.hash)] : [],
       db.prepare(`UPDATE developers SET updated = ?3 WHERE program = ?1 AND person = ?4 AND ${unchanged}`).bind(...all),
       // the fork's next suggestion starts from here
       db.prepare(`UPDATE programs SET forked_code = (SELECT code FROM suggestions WHERE id = ?5) WHERE id = (SELECT fork FROM suggestions WHERE id = ?5) AND ${unchanged}`).bind(...all),
-      db.prepare(`UPDATE programs SET updated = ?3, code = ${blobId("?8")}, unchecked = ?9,
-        thumb = iif(?7 IS NULL OR ?9 AND NOT private, thumb, ?3), picture = iif(?9 AND NOT private, picture, coalesce(${blobId("?7")}, picture)), next_picture = iif(?9 AND NOT private, coalesce(${blobId("?7")}, next_picture), NULL) WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb?.hash ?? null, code.hash, unchecked(at)),
+      ...sent && newer ? [db.prepare(`UPDATE suggestions SET code = ${blobId("?8")}, updated = max(?3, updated + 1) WHERE id = ?9 AND updated = ?10 AND closed IS NULL AND ${unchanged}`).bind(...all, newer.hash, sent.id, sent.updated)] : [],
+      // same for a fork that got the original's changes
+      ...original ? [
+        db.prepare(`UPDATE programs SET forked_code = (SELECT code FROM programs WHERE id = (SELECT forked_from FROM programs WHERE id = ?1)) WHERE id = ?1 AND ${unchanged}`).bind(...all),
+      ] : [],
+      db.prepare(`UPDATE programs SET updated = ?3, code = ${blobId("?9")}, unchecked = ?10,
+        thumb = iif(?8 IS NULL OR ?10 AND NOT private, thumb, ?3), picture = iif(?10 AND NOT private, picture, coalesce(${blobId("?8")}, picture)), next_picture = iif(?10 AND NOT private, coalesce(${blobId("?8")}, next_picture), NULL) WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb?.hash ?? null, code.hash, unchecked(at)),
       db.prepare("UPDATE suggestions SET closed = ?1, accepted = 1, code = NULL WHERE id = ?2 AND changes() = 1").bind(at, suggestion), // only if the line above worked
     ]);
     if (!done.at(-2)!.meta.changes) return clash((await newest())?.updated ?? 0);

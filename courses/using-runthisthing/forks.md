@@ -17,11 +17,17 @@ It's called `Fork of` and the old name. To change that, press **...** at the top
 
 ## It's Its Own Program
 
-- If they change theirs, yours stays the same.
+- If they change theirs, yours stays the same until you say so.
 - If they delete theirs, you still have yours.
 - It starts out with 1 vote and no comments, like any new program.
 
 You can fork your own programs too. That's handy when you want to try something big without messing up the one that works.
+
+## Get Their New Changes
+
+When the original has changed since you forked it, the **...** at the top of your fork has **Get New Changes**. It shows you what's different, and **Update** puts it in your fork.
+
+If you both changed the same part, pick **Keep Mine** or **Keep Theirs** first.
 
 ## Is That Okay?
 

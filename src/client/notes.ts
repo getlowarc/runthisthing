@@ -1,6 +1,5 @@
 // Notifications, in the bell's list and as they come in
 import { lessonAt } from "../address.ts";
-import { canTurnOff } from "../noteKinds.ts";
 import { call } from "./account/account.ts";
 import { isMenuOpen } from "./menu.ts";
 import { $, ago, esc, setUnread, type Me } from "./page.ts";
@@ -21,10 +20,12 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
     invite: () => [`${who} invited you to ${on("/")}`, "/"], // you say yes on News
     owner: () => [`${who} wants you to be the owner of ${on(program + "/developers")}`, program + "/developers"],
     team: () => [`${who} invited you to the team ${link(n.team ?? "", team)}`, team],
+    "team-lead": () => [`${who} wants you to lead ${link(n.team ?? "", team)}`, team],
     "team-ask": () => [`${who} wants to join ${link(n.team ?? "", team + "#members")}`, team + "#members"],
     "team-in": () => [`${who} let you join ${link(n.team ?? "", team)}`, team],
     comment: () => [`${who} commented on ${n.program ? on() : "your post"}`, at],
     reply: () => [`${who} replied on ${n.program ? on() : n.lesson ? "a lesson" : "a post"}`, at],
+    mention: () => n.comment ? [`${who} mentioned you on ${n.program ? on() : n.lesson ? "a lesson" : "a post"}`, at] : [`${who} mentioned you in a post`, "/#post-" + n.post],
     removed: () => n.removedKind?.endsWith("-name") ? [{ "got-name": "You got the username you asked for", "no-name": "You can't have the username you asked for", "lost-name": "You weren't using your username, so someone else has it now" }[n.removedKind as "no-name"], n.removedKind === "no-name" ? "/settings" : "/profile"] : [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your username" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "nickname, picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind as "post"]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "/legal#guidelines"],
   };
   return kinds[n.kind]?.() ?? ["", "/"];
@@ -32,7 +33,7 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
 const said = (n: Note) => n.removedKind === "suspended" ? "" : n.html || esc(n.text ?? "");
 /** Formats the ones from comments and posts. It's a big file, so it only loads when there are some */
 export async function formatNotes(list: Note[]) {
-  const some = list.filter(n => n.text && ["comment", "reply", "post"].includes(n.removedKind ?? n.kind));
+  const some = list.filter(n => n.text && ["comment", "reply", "mention", "post"].includes(n.removedKind ?? n.kind));
   if (some.length) try { const { brief } = await import("./comments/format.ts"); for (const n of some) n.html = brief(n.text!); } catch {} // then it's plain
 }
 
@@ -58,10 +59,11 @@ const next = () => {
   timer = waiting.length ? window.setTimeout(next, 500) : 0;
 };
 
+// it's also how the site knows you're online, so it runs with every pop-up off too
 // ponytail: loads the whole list each minute. Needs its own small request once lots of people are on
 const popsOff = (me: Me) => { const off: string[] = JSON.parse(me.notesOff ?? "[]"); return (kind: string) => off.includes(kind) || off.includes("pop-" + kind); };
 async function check(me?: Me) {
-  if (!me?.name || canTurnOff.filter(k => k.startsWith("pop-")).every(k => popsOff(me)(k.slice(4))) || document.hidden || isMenuOpen() || performance.now() - asked < 15000) return;
+  if (!me?.name || document.hidden || isMenuOpen() || performance.now() - asked < 15000) return;
   asked = performance.now();
   const { data, error } = await call("/notifications");
   if (error || isMenuOpen()) return;

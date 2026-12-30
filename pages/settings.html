@@ -57,12 +57,43 @@
       </form>
     </section>
 
+    <section class="settings-group" aria-labelledby="privacy" id="privacy-group" hidden>
+      <h2 id="privacy">Privacy</h2>
+      <div class="setting">
+        <div class="setting-top">
+          <h3>Show When I'm Online</h3>
+          <div class="tabs" id="online"></div>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting-top">
+          <h3>Blocked People</h3>
+          <button type="button" class="btn btn-second" id="block" aria-label="Block People" aria-haspopup="dialog"><span>Block</span></button>
+        </div>
+        <ul class="person-list" id="blocked"></ul>
+      </div>
+      <div class="setting" id="hidden-box" hidden>
+        <h3>Hidden Posts</h3>
+        <ul class="person-list" id="hidden-posts"></ul>
+      </div>
+    </section>
+
     <section class="settings-group" aria-labelledby="notifications" id="notes-group" hidden>
       <h2 id="notifications">Notifications</h2>
       <div class="setting">
         <div class="setting-top">
           <h3>Bell and Pop-Ups</h3>
           <button type="button" class="btn btn-second" id="notes-open" aria-label="Change Notifications" aria-haspopup="dialog"><span>Change</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="settings-group" aria-labelledby="news" id="news-group" hidden>
+      <h2 id="news">News</h2>
+      <div class="setting">
+        <div class="setting-top">
+          <h3>Activity</h3>
+          <button type="button" class="btn btn-second" id="news-open" aria-label="Change News Activity" aria-haspopup="dialog"><span>Change</span></button>
         </div>
       </div>
     </section>

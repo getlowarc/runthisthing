@@ -32,7 +32,7 @@ export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab, dots
 </article>`;
 
 // load(sort, page) gives back { cards, more }, or nothing if it didn't work
-export const cardGrid = <C extends Card>(row: HTMLElement, box: HTMLElement, sorts: string[], load: (sort: string, page: number) => Got<C> | undefined | Promise<Got<C> | undefined>) => {
+export const cardGrid = <C extends Card>(row: HTMLElement, box: HTMLElement, sorts: string[], load: (sort: string, page: number) => Got<C> | undefined | Promise<Got<C> | undefined>, none = "") => {
   box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more can-load" hidden><span>Show More</span></button>`;
   const [grid, more] = box.children as unknown as [HTMLElement, HTMLButtonElement];
   let sort: string, page = 0, seen = new Set<string>(), latest: object;
@@ -46,6 +46,7 @@ export const cardGrid = <C extends Card>(row: HTMLElement, box: HTMLElement, sor
     // the list can move while you read it, so skip ones you already have
     const fresh = got.cards.filter(c => !seen.has(c.url));
     for (const c of fresh) seen.add(c.url);
+    if (!page && !fresh.length && none) grid.innerHTML = none;
     const from = grid.children.length;
     grid.insertAdjacentHTML("beforeend", fresh.map(c => card(c)).join(""));
     if (page++) grid.children[from]?.querySelector("a")!.focus({ preventScroll: true }); // keyboards carry on from the new ones
@@ -62,14 +63,15 @@ export const toCard = (p: any): Card & { likes: number } => ({
   counts: count("thumb-up", p.likes, "likes") + count("git-fork", p.forks, "forks") + count("users", p.developers, "developers"),
 });
 
-export const findPrograms = (sort: string, page = 0, q = "") => api(`/programs?sort=${sort.toLowerCase()}&page=${page}&q=${encodeURIComponent(q)}`);
-/** The grid on Community and Search. first is its first page, already loaded */
-export const programGrid = (sorts: string[], first: Awaited<ReturnType<typeof findPrograms>>, q = "") => {
+export const findPrograms = (sort: string, page = 0, q = "", type = "") => api(`/programs?sort=${sort.toLowerCase()}&page=${page}&q=${encodeURIComponent(q)}&type=${type}`);
+/** The grid on Community and Search. first is its first page, already loaded. types is a dropdown that picks what kind */
+export const programGrid = (sorts: string[], first: Awaited<ReturnType<typeof findPrograms>>, q = "", types?: HTMLSelectElement) => {
   let ready: typeof first | undefined = first;
+  if (types) types.onchange = () => $("sort").querySelector("[aria-pressed=true]").click();
   return cardGrid($("sort"), $("page"), sorts, async (sort, page) => {
-    const { data, error } = ready ?? await findPrograms(sort, page, q);
+    const { data, error } = ready ?? await findPrograms(sort, page, q, types?.value);
     ready = undefined;
     tell(error);
     return error ? undefined : { cards: data.programs.map(toCard), more: data.more };
-  });
+  }, types && `<p class="none">No programs yet.</p>`);
 };

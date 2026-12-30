@@ -12,6 +12,7 @@ import { changed, here } from "./visit.ts";
 
 document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><svg style="display: none">
   <symbol id="world" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" /></symbol>
   <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></symbol>
   <symbol id="diamond" viewBox="0 0 24 24"><path d="M6 5h12l3 5l-8.5 9.5a.7 .7 0 0 1 -1 0l-8.5 -9.5l3 -5"/><path d="M10 12l-2 -2.2l.6 -1"/></symbol>
   <symbol id="c" viewBox="0 0 24 24"><path d="M19.875 6.27a2.225 2.225 0 0 1 1.125 1.948v7.284c0 .809 -.443 1.555 -1.158 1.948l-6.75 4.27a2.269 2.269 0 0 1 -2.184 0l-6.75 -4.27a2.225 2.225 0 0 1 -1.158 -1.948v-7.285c0 -.809 .443 -1.554 1.158 -1.947l6.75 -3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98h-.033"/><path d="M14 10a2 2 0 1 0 -4 0v4a2 2 0 1 0 4 0"/></symbol>
@@ -76,6 +77,8 @@ export const $ = (id: string): any => document.getElementById(id);
 export const icon = (name: string) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 
 /** What to show for a program without a thumbnail */
+/** What each kind of program is called. The server calls them the same thing */
+export const typeNames = { blocks: "Blocks", webpage: "Webpage", sql: "SQL", pjs: "PJS", p5: "p5.js", python: "Python", lua: "Lua", ruby: "Ruby", c: "C", cpp: "C++", csharp: "C#", shader: "Shader" };
 export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : type === "python" ? "python" : type === "sql" ? "database" : type === "lua" ? "moon" : type === "ruby" ? "diamond" : type === "c" || type === "cpp" || type === "csharp" ? type : type === "shader" ? "flame" : type === "blocks" ? "blocks" : type === "p5" ? "asterisk" : "world";
 
 /** Someone's avatar. Usually their nickname's first letter. With who, their username, pointing at it shows more about them */
@@ -91,7 +94,7 @@ export const handle = (name: string, nick?: string) => nick && nick !== name ? `
 export const nickname = (text: string, effect?: string) => effect ? `<span class="${nickClass(effect)}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
+export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>

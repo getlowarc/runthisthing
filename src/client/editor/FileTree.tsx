@@ -5,6 +5,7 @@ import { openMenu, type Item } from "../menu.ts";
 import { isFolder, isIn, isPage, list, mainOf, movePath, nameError, nameOf, outermost, parentOf, type Files } from "./files.ts";
 import { FileIcon, Icon } from "./Icon.tsx";
 import { sure } from "../popup.ts";
+import { dropped, readText } from "./addFiles.ts";
 import { tell } from "../tell.ts";
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   active?: string;
   onOpen: (path: string) => void;
   onAdd: (path: string) => void;
+  onFiles: (added: Files) => void;
   onMove: (from: string, to: string) => void;
   onDelete: (paths: string[]) => void;
   onMain: (path: string) => void;
@@ -19,7 +21,7 @@ type Props = {
 type Edit = { kind: "file" | "folder" | "rename"; folder: string; path?: string };
 type Row = { path: string; depth: number } | { edit: Edit; depth: number };
 
-export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMain }: Props) {
+export function FileTree({ files, active, onOpen, onAdd, onFiles, onMove, onDelete, onMain }: Props) {
   const main = mainOf(files);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // picked is where the keyboard is, and from is where a Shift selection starts
@@ -31,6 +33,9 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
   const [drop, setDrop] = useState<string>();
   const dragged = useRef<string[]>([]);
   const tree = useRef<HTMLDivElement>(null);
+  const upload = useRef<HTMLInputElement>(null);
+  const latest = useRef(files);
+  latest.current = files;
 
   const expand = (...folders: string[]) => setOpen(old => new Set([...old, ...folders]));
   const close = (folder: string) => setOpen(old => new Set([...old].filter(f => f !== folder)));
@@ -91,6 +96,22 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
     setOpen(old => new Set([...old].map(f => moves.reduce((f, [from, to]) => movePath(f, from, to), f))));
     const last = moves.at(-1)![1];
     setSelection({ picked: last, from: last, all: moves.map(m => m[1]) });
+  };
+
+  /** Puts files from your computer in a folder */
+  const addTo = async (folder: string, found: Parameters<typeof readText>[0]) => {
+    const { files: read, bad, error } = await readText(found), now = latest.current;
+    if (error) return tell(error);
+    const added = new Map([...read].map(([path, text]) => [folder + path, text])), old = [...added.keys()].filter(p => now.has(p));
+    const wrong = [...added.keys()].filter(p => !now.has(p)).map(p => nameError(now, "", p)).find(e => e);
+    if (wrong) return tell(wrong);
+    if (old.length && !await sure(`Replace ${old.length > 1 ? `these ${old.length} files` : nameOf(old[0]!)}? You can't undo this.`, "Replace")) return;
+    if (added.size) {
+      onFiles(added);
+      if (folder) expand(folder);
+      setSelection({ picked: [...added.keys()][0], from: [...added.keys()][0], all: [...added.keys()] });
+    }
+    if (bad.length) tell(`${bad.length > 1 ? `${bad.length} files aren't` : `${bad[0]} isn't`} code or text.`);
   };
 
   const finish = (name?: string) => {
@@ -166,16 +187,19 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
     const moving = dragged.current.filter(f => parentOf(f) !== to), names = new Set(moving.map(f => nameOf(f).toLowerCase()));
     return !!moving.length && names.size === moving.length && moving.every(f => !isIn(to, f) && !nameError(files, to, nameOf(f)));
   };
+  const fromOutside = (e: DragEvent) => !dragged.current.length && e.dataTransfer.types.includes("Files");
   const dropOn = (to: string) => ({
     onDragOver: (e: DragEvent) => {
       e.stopPropagation();
-      if (canDrop(to)) e.preventDefault();
-      setDrop(canDrop(to) ? to : undefined);
+      const can = canDrop(to) || fromOutside(e);
+      if (can) e.preventDefault();
+      setDrop(can ? to : undefined);
     },
     onDrop: (e: DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
       setDrop(undefined);
+      if (fromOutside(e)) return void dropped(e.dataTransfer).then(found => addTo(to, found), () => tell("Those files wouldn't open."));
       if (!canDrop(to)) return;
       if (to) expand(to);
       move(dragged.current.filter(f => parentOf(f) !== to).map(f => [f, to + nameOf(f) + (isFolder(f) ? "/" : "")]));
@@ -215,6 +239,11 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete, onMai
         <span>Files</span>
         <button className="btn btn-icon" title="New File" aria-label="New File" onClick={() => create("file")}><Icon svg={icons.newFile} /></button>
         <button className="btn btn-icon" title="New Folder" aria-label="New Folder" onClick={() => create("folder")}><Icon svg={icons.newFolder} /></button>
+        <button className="btn btn-icon" title="Add Files" aria-label="Add Files" onClick={() => upload.current!.click()}><Icon svg={icons.addFiles} /></button>
+        <input
+          ref={upload} type="file" multiple hidden aria-label="Files to Add"
+          onChange={e => { const found = [...e.target.files!].map(f => [f.name, f] satisfies [string, File]); e.target.value = ""; void addTo(folderFor(picked && paths.includes(picked) ? picked : ""), found); }}
+        />
         <button className="btn btn-icon" title="Close All Folders" aria-label="Close All Folders" onClick={() => setOpen(new Set())}><Icon svg={icons.collapse} /></button>
       </div>
 

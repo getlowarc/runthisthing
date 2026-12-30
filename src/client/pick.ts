@@ -6,14 +6,14 @@ import { ask } from "./popup.ts";
 import { tell } from "./tell.ts";
 
 /** find gives back the html for each one, by id. draw gets whether it's picked. save gives back what went wrong. With one you only pick one, and now is the one it starts on */
-export const pickSome = <T>({ title, search, word, kind, none, one: single, now, find, draw, save }: {
-  title: string; search: string; word: string; kind: string; none: string; one?: boolean; now?: string;
+export const pickSome = <T>({ title, search, word, icon: symbol, kind, none, one: single, now, find, draw, save }: {
+  title: string; search: string; word: string; icon?: string; kind: string; none: string; one?: boolean; now?: string;
   find: (q: string) => Map<string, T> | Promise<Map<string, T>>; draw: (one: T, picked: boolean) => string; save: (ids: string[]) => Promise<string | void>;
 }) => {
   const picked = new Set(now ? [now] : []);
   return ask(`<div class="pick-top"><h2>${title}</h2><button type="button" class="btn btn-icon" aria-label="Close" onclick="this.closest('dialog').close()">${icon("x")}</button></div>
     <div class="pick-bar"><div class="search">${icon("search")}<input type="search" placeholder="${search}" aria-label="${search}" autocomplete="off"></div>
-      <button class="btn btn-main can-load" value="yes" ${now ? "" : "disabled"}><span>${icon(now ? "pencil" : kind === "cards" ? "plus" : "user-plus")}<span class="pick-word">${word}</span></span></button></div>
+      <button class="btn btn-main can-load" value="yes" ${now ? "" : "disabled"}><span>${icon(symbol ?? (now ? "pencil" : kind === "cards" ? "plus" : "user-plus"))}<span class="pick-word">${word}</span></span></button></div>
     <div class="pick-list ${kind}" role="group" aria-label="${title}"></div>`, {
     save: () => save([...picked]),
     fill: box => {
@@ -95,8 +95,8 @@ export const pickImages = (all: Program[], who: { name: string; nick?: string; i
 };
 
 type Person = { name: string; nick: string; img?: string };
-/** Picks people to invite. It starts with people you know, friends first, and leaves out anyone taken. save gets their usernames */
-export const pickPeople = ({ me, taken, save }: { me: string; taken: Person[]; save: (names: string[]) => Promise<string | void> }) => {
+/** Picks people, usually to invite. It starts with people you know, friends first, and leaves out anyone taken. save gets their usernames */
+export const pickPeople = ({ me, taken, title = "Invite People", word = "Invite", icon, save }: { me: string; title?: string; word?: string; icon?: string; taken: Person[]; save: (names: string[]) => Promise<string | void> }) => {
   const out = new Set(taken.map(p => p.name));
   let known: Promise<Person[]> | undefined;
   const friends = async () => {
@@ -105,7 +105,7 @@ export const pickPeople = ({ me, taken, save }: { me: string; taken: Person[]; s
     return ((data?.people ?? []) as Person[]).sort((a, b) => +near.has(b.name) - +near.has(a.name));
   };
   return pickSome<Person>({
-    title: "Invite People", search: "Username or nickname", word: "Invite", kind: "people", none: "Nobody found.", save,
+    title, search: "Username or nickname", word, icon, kind: "people", none: "Nobody found.", save,
     find: async q => {
       const found: Person[] = q ? (await api("/people?invite&q=" + encodeURIComponent(q))).data ?? [] : await (known ??= friends());
       return new Map(found.filter(p => !out.has(p.name)).slice(0, 30).map(p => [p.name, p]));

@@ -12,7 +12,7 @@ Press **Format** under the box to see everything you can do, like **bold**, code
 
 If you're signed in, try it in the box at the bottom of this page. Write something, then press **Preview** to see what it'll look like. Nobody else can see it unless you press **Comment**.
 
-Typing `@` and a username makes a link to their profile. It doesn't tell them, so use **Reply** when you want an answer.
+Typing `@` and a username makes a link to their profile and tells them about it. It works in posts too, for up to 10 people at a time. If you'd rather not hear about it when someone does it to you, turn off **Mentions** in [Settings](/settings).
 
 ## Good Feedback
 

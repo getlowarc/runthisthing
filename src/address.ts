@@ -13,3 +13,4 @@ export const nameRule = /^(?!xn--|www$)[A-Za-z0-9][A-Za-z0-9_-]{0,28}[A-Za-z0-9]
 
 /** Where a lesson is, from what its comments call it */
 export const lessonAt = (lesson: string) => "/course/" + lesson.replace(".", "/");
+export const profileOf = (name: string) => "/profile/" + encodeURIComponent(name);

@@ -1,10 +1,8 @@
 // The Save button. Anything you haven't saved stays in your browser, even if you close the tab
-import type { EditorView } from "@codemirror/view";
 import { useEffect, useRef, useState } from "react";
 import { api, call } from "../account/account.ts";
 import { askName, fork } from "../program/manage.ts";
-import { picks } from "../page.ts";
-import { ask, buttons, sure } from "../popup.ts";
+import { sure } from "../popup.ts";
 import { tell } from "../tell.ts";
 import { again } from "../visit.ts";
 import { keyFor, readDraft, type Draft } from "./draft.ts";
@@ -56,40 +54,13 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
 
   /** Puts your changes into the newest version. Only asks when you both changed the same thing, and gives back nothing if you cancel */
   const combine = async () => {
-    const [{ data, error }, { merge, edits }] = await Promise.all([api("/programs/" + start!.id), import("../program/merge.ts")]);
+    const [{ data, error }, { merge, edits }, { askMerge }] = await Promise.all([api("/programs/" + start!.id), import("../program/merge.ts"), import("../program/combine.ts")]);
     if (gone.current) return;
     if (error) return void tell(error);
     const newest: Files = new Map(Object.entries<string>(data.files));
     const both = (keep: "now" | "theirs") => merge(now.current.saved!, newest, now.current.files, keep);
-    const { clashes } = both("theirs");
-    let keep: "now" | "theirs" = "theirs";
-    if (clashes.length) {
-      const { readyDiffs, showDiffs } = await import("../program/suggestion.ts");
-      const toCode = await readyDiffs(clashes), views: EditorView[] = [];
-      if (gone.current) return;
-      const only = (files: Files): Files => new Map([...files].filter(([path]) => clashes.includes(path)));
-      const box = await ask(`<h2>Files You Both Changed</h2><div></div><div class="ask-diffs"></div>${buttons("Save")}`, {
-        fill: box => {
-          const [row, diffs] = box.querySelectorAll("div"), done = box.querySelector<HTMLButtonElement>("[value=yes]")!;
-          const compare = () => {
-            for (const v of views.splice(0)) v.destroy();
-            const all = both(keep).files;
-            showDiffs(diffs!, only(newest), only(all), views, (text, path, some) => toCode(text, path, new Map([...all, ...some])), "This is the same as theirs."); // blocks can import the other files
-          };
-          done.disabled = true;
-          box.querySelector<HTMLElement>("form > .btn-second")!.autofocus = true; // on a pick it looks picked already
-          picks(row!, "Files You Both Changed", ["Keep Theirs", "Keep Mine"], undefined, word => {
-            keep = word === "Keep Mine" ? "theirs" : "now";
-            done.disabled = false;
-            compare();
-          });
-          compare();
-        },
-      });
-      for (const v of views) v.destroy();
-      if (!box) return;
-    }
-    const { files } = both(keep);
+    const files = await askMerge(both, newest, { title: "Files You Both Changed", word: "Save", choices: { "Keep Theirs": "now", "Keep Mine": "theirs" }, same: "This is the same as theirs." });
+    if (!files || gone.current) return;
     now.current.show(files, edits);
     setSaved(newest);
     setBase(data.updated);

@@ -180,7 +180,7 @@ const Activity = ({ by, byNick, img, did, program, where, text, at, answer, owni
   <div className="comment activity">
     <Avatar name={byNick || by} img={img} who={by} />
     <div className="comment-body">
-      <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} type={program.type} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
+      <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{where && program && " "}{program && <a href={program.url}><Picture img={program.img} type={program.type} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
       {answer && <Answer answer={answer} owning={owning} gone={gone} />}
     </div>
