@@ -18,7 +18,7 @@ You can post from **Share**, or press **New Post** on News.
 
 ![Writing a post with a program on it](post.png)
 
-The program's picture goes on top of the post, and clicking it opens the program. Press **Change** to pick a different one, or **Remove** to post without one. You can only add programs you're a developer on.
+The program's picture goes on top of the post, and clicking it opens the program. Press **Change** to pick a different one, or **Remove** to post without one. You can only add programs you're a collaborator on.
 
 A good post says a little about what you made:
 

@@ -40,7 +40,7 @@ export const tooNew = "New accounts can't comment or post yet.";
 export async function mention(db: D1Database, on: "comment" | "post", id: unknown, text: string) {
   const names = JSON.stringify(namesIn(text).slice(0, 10)), who = "(SELECT id FROM people WHERE name IN (SELECT value FROM json_each(?2)))";
   await db.batch([
-    db.prepare(`DELETE FROM mentions WHERE ${on} = ?1 AND person NOT IN ${who}`).bind(id, names),
+    db.prepare(`UPDATE mentions SET gone = person NOT IN ${who} WHERE ${on} = ?1`).bind(id, names),
     db.prepare(`INSERT INTO mentions (person, ${on}, created) SELECT id, ?1, ?3 FROM people WHERE id IN ${who} ON CONFLICT DO NOTHING`).bind(id, names, Date.now()),
   ]);
 }
@@ -93,7 +93,7 @@ export async function report(db: D1Database, res: Response, kind: string, target
   const { meta } = await db.prepare(`
     INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, ?3, CAST(x.id AS TEXT), ?4, ?5
     FROM ${table} x JOIN people o ON o.id = ?2 WHERE ${where} AND NOT ${yours ?? `(${who} IS ?2)`}
-    ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(target, me ?? "", kind, reason, details).run();
+    ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details, created = iif(reason = excluded.reason, created, excluded.created)`).bind(target, me ?? "", kind, reason, details).run();
   if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or it might be gone already." });
   if (saved.includes(reason)) await keepCopy(db, kind, target, reason);
   if (kind === "program") await hold(db, target, me!, reason);

@@ -39,7 +39,7 @@ type Props = {
   people: Person[];
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>;
-  save?: (to: Person) => Promise<string>;
+  save?: (to: Person) => Promise<{ data: Partial<Person>; error: string }>;
   pin?: (id: string, on: boolean) => Promise<string>;
   follow?: (name: string, b: Bond) => Promise<string>;
   blocked?: boolean;
@@ -84,14 +84,14 @@ export function Profile({ user, nick, img, paid, moderator, who: start, programs
   }, []);
 
   const setBond = (name: string, b: Bond) => setBonds(all => ({ ...all, [name]: b }));
-  const busy = useRef(false);
+  const busy = useRef(new Set<string>());
   const setFollow = async (name: string, b: Bond) => {
-    if (busy.current) return "";
-    busy.current = true;
+    if (busy.current.has(name)) return "";
+    busy.current.add(name);
     const before = bonds[name] ?? strangers;
     setBond(name, b);
     const error = await follow?.(name, b);
-    busy.current = false;
+    busy.current.delete(name);
     if (error) { setBond(name, before); tell(error); }
     return error ?? "";
   };
@@ -155,9 +155,9 @@ export function Profile({ user, nick, img, paid, moderator, who: start, programs
         </div>
         <div className="profile-do">
           {mine && <button className="btn btn-second" aria-label="Edit" onClick={() => edit(who, programs.filter(p => !p.private), async to => {
-              const error = await save?.(to);
-              if (!error) setWho({ ...who, ...to });
-              return error;
+              const saved = await save?.(to);
+              if (!saved?.error) setWho({ ...who, ...to, ...saved?.data }); // what the word filter left
+              return saved?.error;
             }, paid, moderator)}><span><Icon svg={icons.pencil} /><span className="word">Edit</span></span></button>}
           {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setFollow(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
           <button className="btn btn-icon" aria-label={"Options for " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
@@ -216,7 +216,7 @@ export function Profile({ user, nick, img, paid, moderator, who: start, programs
           </li>
         ))}
       </ul>
-    </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={mine ? programs : []} start={start} plain saves />} />
+    </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={mine ? programs.filter(p => !p.private) : []} start={start} plain saves onRemove={() => setWho(who => ({ ...who, posts: who.posts - 1 }))} />} />
     : kind === "comments" ? <Comments key={filter} by={who.name} sort={filter} />
     : kind === "teams" ? <TeamCards teams={teams} sort={filter} mine={mine} />
     : kind === "liked" ? <Liked sort={filter} /> : <>

@@ -33,17 +33,22 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
   const [cooling, setCooling] = useState(false);
   const wanted = useRef(false); // you pressed save again too soon, so it saves once it can
 
-  const now = useRef({ files, saved, base, changed, show, lost: false, over: false }); // over means this page is going away, so stop keeping things
+  const now = useRef({ files, saved, base, changed, show, lost: false, over: false, mine: !!draft }); // over means this page is going away, so stop keeping things. mine is whether the kept copy is from here and not another tab
   Object.assign(now.current, { files, saved, base, changed, show });
   const keep = () => {
     const { files, saved, base, over } = now.current;
-    const changed = now.current.changed && !over;
+    const changed = now.current.changed && !over, was = now.current.lost;
     now.current.lost = false;
-    if (!changed) return localStorage.removeItem(key);
+    if (!changed) {
+      if (now.current.mine) localStorage.removeItem(key);
+      return void (now.current.mine = false);
+    }
+    now.current.mine = true;
     const put = (from?: Files) => localStorage.setItem(key, JSON.stringify({ base, files: Object.fromEntries(files), from: from && Object.fromEntries(from) }));
     try { put(start?.id ? saved : undefined); } catch {
       try { if (theirs) throw 0; put(); } catch { now.current.lost = true; } // no room for both
     }
+    if (now.current.lost && !was) tell("Your browser is out of space. Save to keep your changes.", "caution");
   };
 
   useEffect(() => {
@@ -104,8 +109,11 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
     tell("");
     tell("", "caution");
     if (!start.id || theirs) {
+      const newest = now.current.files;
       now.current.over = true;
       keep();
+      // you typed more while it was being made, so that goes along
+      if (!sameFiles(newest, sent)) try { localStorage.setItem(keyFor(data.id), JSON.stringify({ base: data.updated, files: Object.fromEntries(newest), from: Object.fromEntries(sent) })); } catch {}
       return start.open(data.id); // still busy, so a double click can't make two
     }
     if (combined) tell("Combined with a newer save.", "good");

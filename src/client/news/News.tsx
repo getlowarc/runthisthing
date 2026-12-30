@@ -6,7 +6,7 @@ import { ago } from "../ago.ts";
 import { Avatar, PersonLink, Picks, Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
-import { Text, Votes } from "../comments/parts.tsx";
+import { stopEditing, Text, Votes } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { openMenu, type Item as MenuItem } from "../menu.ts";
@@ -14,7 +14,7 @@ import { copyLink } from "../tell.ts";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
 import { siteAvatar } from "../page.ts";
-import { askPost, PickProgram, site } from "./PostForm.tsx";
+import { askPost, PickProgram, site, teamPrograms } from "./PostForm.tsx";
 import { askReport, sure } from "../popup.ts";
 import { mount } from "../mount.ts";
 import { send } from "../send.ts";
@@ -37,7 +37,7 @@ export type Post = Item & {
   answer?: (yes: boolean) => Promise<string>;
   owning?: boolean; // the invite is to be the owner
 };
-type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: CardInfo[]; start: Post[]; teams?: string[]; plain?: boolean; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
+type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: CardInfo[]; start: Post[]; teams?: string[]; plain?: boolean; saves?: boolean; onRemove?: () => void; follow?: (name: string, b: Bond) => Promise<string> };
 type Change = (id: string, to: Partial<Post>) => Promise<string>;
 
 const step = 15;
@@ -54,8 +54,9 @@ export async function loadPosts({ team = "", by = "", sort = "" } = {}): Promise
 }
 
 // Without saves it only changes this page. Plain is just the posts, in the order they come
-export function News({ user, nick, img, bonds: old, programs, start, teams = [], plain, saves, follow }: Props) {
+export function News({ user, nick, img, bonds: old, programs, start, teams = [], plain, saves, onRemove, follow }: Props) {
   const [bonds, setBonds] = useState(old);
+  useEffect(() => setBonds(old), [old]);
   const [sort, setSort] = useState<typeof sorts[number]>("Recent");
   const sorted = (posts: Post[], by: typeof sort) => {
     if (by === "Recent") return posts.toSorted((a, b) => +b.at - +a.at);
@@ -88,7 +89,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     const before = all.find(p => p.id === id)!;
     set(id, to);
     if (before.hidden === "reported") return ""; // showing it again doesn't take back the report
-    const { data, error } = await save("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : "hidden" in to ? { hidden: !!to.hidden } : "text" in to ? { text: to.text, program: to.program?.id ?? null } : to, "PATCH");
+    const { data, error } = await save("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : "hidden" in to ? { hidden: !!to.hidden } : "text" in to ? { text: to.text, ..."program" in to && { program: to.program?.id ?? null } } : to, "PATCH");
     if (error) set(id, Object.fromEntries(Object.keys(to).map(k => [k, before[k as keyof Post]])));
     else if (data?.text) set(id, { text: data.text }); // what the word filter left
     return error;
@@ -103,8 +104,9 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   };
   const remove = async (p: Post) => {
     const { error } = await save("/" + p.id, {}, "DELETE");
-    if (!error) setAll(old => old.filter(o => o.id !== p.id));
-    return error;
+    if (error) return error;
+    setAll(old => old.filter(o => o.id !== p.id));
+    onRemove?.();
   };
   const report = async (p: Post, reason: string, details: string) => {
     const { error } = await save(`/${p.id}/report`, { reason, details }, "POST");
@@ -221,12 +223,13 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
   const [comments, setComments] = useState(p.comments);
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState("");
+  const [theirs, setTheirs] = useState<CardInfo[]>(); // a team's post only gets the team's programs
   const opened = useRef(open); // comments load the first time, then stay so nothing you wrote is lost
   opened.current ||= open;
   const box = useRef<HTMLElement>(null);
   const busy = useRef(false);
   const change = async (to: Partial<Post>) => {
-    if (busy.current) return "";
+    if (busy.current) return to.text === undefined ? "" : "That was too fast. Wait a second, then try again.";
     busy.current = true;
     const problem = await send(to);
     busy.current = false;
@@ -236,6 +239,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
   const saveTo = saves ? `/posts/${p.id}/comments` : undefined;
   const target = hash === "#post-" + p.id;
   const mine = p.by === user, shown = p.byNick || p.by;
+  const stop = () => stopEditing(box.current, () => setEditing(false));
   const inside = () => isAt(p, hash) || /^#comment-\d+$/.test(hash) && !!box.current?.querySelector(hash);
 
   useEffect(() => {
@@ -264,13 +268,19 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
   if (user) {
     if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute Post" : "Mute Post", () => change({ muted: !p.muted })]);
-    if (mine) items.push(["Edit", () => { setPicked(p.program?.url ?? ""); setEditing(true); }], ["Delete", () => ask("delete")]);
+    if (mine) items.push(["Edit", () => {
+      setPicked(p.program?.url ?? "");
+      setEditing(true);
+      if (!p.team) return;
+      setTheirs(undefined);
+      void teamPrograms(p.team).then(setTheirs);
+    }], ["Delete", () => ask("delete")]);
     else items.push(["Hide", () => change({ hidden: "hid" })]);
   }
   if (!mine && p.from !== "site") items.push(["Report", () => ask("report")]);
 
   // the one it has now might not be yours anymore
-  const choices = p.program && !programs.some(o => o.url === p.program!.url) ? [p.program, ...programs] : programs;
+  const some = p.team ? theirs ?? [] : programs, choices = p.program && !some.some(o => o.url === p.program!.url) ? [p.program, ...some] : some;
   const program = editing ? choices.find(o => o.url === picked) : p.program;
   const known = p.from || mine || !user ? "" : status(bond);
   return (
@@ -291,11 +301,12 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
           <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
         </div>
         {program && <Thumb {...program} />}
-        {editing && choices.length > 0 && <PickProgram programs={choices} program={program} onPick={setPicked} />}
+        {editing && choices.length > 0 && <PickProgram key={`${!!theirs}`} programs={choices} program={program} onPick={setPicked} />}
         {editing
-          ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={() => setEditing(false)} onSend={async text => {
-              const problem = text === p.text && program?.url === p.program?.url ? "" : await change({ text, program, edited: new Date() });
-              if (!problem) setEditing(false);
+          ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={stop} onSend={async text => {
+              const same = program?.url === p.program?.url;
+              const problem = text === p.text && same ? "" : await change({ text, edited: new Date(), ...!same && { program } });
+              if (!problem) stop();
               return problem;
             }} />
           : <Text text={p.text} />}

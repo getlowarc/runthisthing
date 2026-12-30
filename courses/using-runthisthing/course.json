@@ -1,7 +1,7 @@
 {
   "name": "Using RunThisThing",
   "order": 1,
-  "version": "1.7",
+  "version": "1.8",
   "updated": "2026-12-30",
   "units": [
     {
@@ -35,7 +35,7 @@
       "lessons": [
         { "id": "forks", "name": "Forks" },
         { "id": "suggesting", "name": "Suggesting Changes" },
-        { "id": "together", "name": "Developers and Teams" }
+        { "id": "together", "name": "Collaborators and Teams" }
       ]
     }
   ]

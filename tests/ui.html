@@ -80,7 +80,7 @@
       Object.entries(kinds).map(([name, k]) => `<tr><th>${name}</th>${states.map(s =>
         `<td>${s === "selected" && /main|danger/.test(k[0]) ? "" : button(k, s)}</td>`).join("")}</tr>`).join("");
 
-    $("tabs").innerHTML = ["Run", "Code", "Docs", "Discussion", "Forks", "Developers"]
+    $("tabs").innerHTML = ["Run", "Code", "Docs", "Discussion", "Forks", "Collaboration"]
       .map((t, i) => `<button class="btn ${i ? "" : "is-selected"}"><span>${t}</span></button>`).join("");
 
     const { tell } = await import("/src/client/tell.ts");

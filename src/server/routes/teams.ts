@@ -10,7 +10,7 @@ const reserved = /^(admin|administrator|mod|moderator|moderators|staff|support|s
 
 /** The teams someone is on, ?1 */
 export const yourTeams = `SELECT t.name, t.bio, (SELECT ${img} FROM programs p WHERE p.id = t.picture) AS img, m.role, m.pinned, m.joined,
-  (SELECT count(*) FROM team_members WHERE team = t.id) AS members, (SELECT count(*) FROM team_programs WHERE team = t.id) AS programs
+  (SELECT count(*) FROM team_members WHERE team = t.id) AS members, (SELECT count(*) FROM team_programs o JOIN programs p ON p.id = o.program AND p.private = 0 WHERE o.team = t.id) AS programs
   FROM teams t JOIN team_members m ON m.team = t.id AND m.person = ?1 ORDER BY m.joined DESC`;
 
 export function teams(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
@@ -85,11 +85,11 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     if (team?.rank !== 3) return void res.status(403).json({ error: "Only the leader can change that." });
     await db.prepare("UPDATE teams SET bio = ? WHERE id = ?").bind(clean(bio.trim()), team.id).run();
     if (typeof open === "boolean") await db.prepare("UPDATE teams SET open = ? WHERE id = ?").bind(+open, team.id).run();
-    // from the team's programs or the leader's own
+    // from the team's programs, or the one it has now
     for (const [column, program] of [["picture", picture], ["banner", banner]]) {
       if (typeof program !== "string") continue;
       await db.prepare(`UPDATE teams SET ${column} = (SELECT p.id FROM programs p WHERE p.id = ?2 AND p.private = 0 AND p.thumb IS NOT NULL
-        AND (p.owner = ?3 OR EXISTS (SELECT 1 FROM team_programs WHERE team = ?1 AND program = p.id))) WHERE id = ?1`).bind(team.id, program, team.me).run();
+        AND (p.id = teams.${column} OR EXISTS (SELECT 1 FROM team_programs WHERE team = ?1 AND program = p.id))) WHERE id = ?1`).bind(team.id, program).run();
     }
     res.json({});
   });

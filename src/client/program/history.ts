@@ -42,6 +42,7 @@ export async function openVersion(box: HTMLElement, program: Program, n: string,
   const by = make("p", "quiet"), buttons = make("div", "program-do"), diffs = make("div");
   if (v.by) by.append("By ", person(v.by, v.byNick, to.person(v.by)));
   const restore = button("Restore", "btn-main", async () => {
+    if (readDraft(program.id)) return void tell("Save your changes first.", "caution");
     if (await sure("Go back to this version?", "Restore", { kind: "btn-main" }) && await send(restore, async () => moved(await api(`/programs/${program.id}/files`, { base: program.updated, files: v.files }, "PUT")))) to.code();
   });
   const remove = button("Delete", "btn-second", async () => {

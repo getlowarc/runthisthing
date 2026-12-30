@@ -76,7 +76,7 @@
 @supports not selector(::-webkit-scrollbar) { .open-list { scrollbar-width: thin; } }
 /* the names shrink before it scrolls, and the open one goes last */
 .open-file { display: flex; flex: 0 1000 auto; min-width: 64px; border-right: 1px solid var(--press); color: var(--quiet); font-size: 14px; user-select: none; -webkit-touch-callout: none; }
-.open-file.is-active { flex-shrink: 1; background: var(--bg); box-shadow: inset 0 2px var(--select); color: var(--text); }
+.open-file.is-active { flex-shrink: 1; min-width: min(140px, 100%); background: var(--bg); box-shadow: inset 0 2px var(--select); color: var(--text); }
 
 .open-file button {
   display: flex;
@@ -111,6 +111,9 @@
 .editor .cm-foldGutter span:hover { color: var(--text); }
 .editor .cm-foldPlaceholder { padding: 0 4px; border: 1px solid var(--border); background: var(--card); color: var(--quiet); }
 .editor .cm-indent { background: repeating-linear-gradient(to right, var(--press) 0 1px, transparent 1px var(--unit)) 6px 0 / var(--indent) 100% no-repeat; }
+/* the rest of a wrapped line starts where its code does, so the lines above never go through it */
+.editor .cm-lineWrapping .cm-indent { padding-left: calc(6px + var(--indent)); text-indent: calc(-1 * var(--indent)); }
+.editor .cm-indent * { text-indent: 0; }
 .editor :is(.cm-activeLine, .cm-activeLineGutter) { background-color: color-mix(in srgb, var(--hover), transparent 50%); }
 .editor .cm-cursor.cm-cursor { border-left-color: var(--text); }
 .editor .cm-selectionBackground.cm-selectionBackground.cm-selectionBackground.cm-selectionBackground { background: light-dark(#add6ff, #264f78); }
@@ -144,7 +147,7 @@
 
 .kind-html, .kind-rb, .kind-glsl { color: light-dark(#b8400f, #f08050); }
 .kind-css, .kind-c, .kind-h, .kind-cpp, .kind-cc, .kind-hpp, .kind-cs, .kind-md, .kind-blocks { color: light-dark(#1759b8, #82b4ff); }
-.kind-js, .kind-mjs, .kind-ts, .kind-pjs, .kind-py, .kind-sql, .kind-lua, .kind-json { color: light-dark(#7a5200, #f2c14e); }
+.kind-js, .kind-mjs, .kind-ts, .kind-pjs, .kind-p5, .kind-py, .kind-sql, .kind-lua, .kind-json { color: light-dark(#7a5200, #f2c14e); }
 
 @media (min-width: 769px) and (min-height: 480px) {
   .code-screen[data-files="false"] :is(.files, .files + .split) { display: none; }

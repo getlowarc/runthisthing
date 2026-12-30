@@ -262,7 +262,7 @@ const draw = (me: Me) => {
     const find = $("find")?.value.trim().toLowerCase() ?? "";
     const found = programs.filter(({ name }) => name.toLowerCase().includes(find));
     $("mine").innerHTML = found.slice(0, max).map(({ id, name, img, type }) => `<li><a class="btn" href="/program/${id}" title="${esc(name)}"><span>
-      ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#${typeIcon(type)}"/></svg>`}<span class="cut">${esc(name)}</span></span></a></li>`).join("");
+      ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" data-look="${typeIcon(type)}" aria-hidden="true"><use href="#${typeIcon(type)}"/></svg>`}<span class="cut">${esc(name)}</span></span></a></li>`).join("");
     $("more").hidden = found.length <= max;
     $("none").hidden = found.length > 0;
     $("none").textContent = programs.length ? "Nothing found." : "No programs yet.";

@@ -152,10 +152,10 @@ test("fork, rename and delete", async () => {
 test("program settings", async () => {
   const { call, close } = await start();
   const { id } = (await call("POST", "/", "a", { name: "Space Dodge", files })).data, get = async (id: string) => (await call("GET", "/" + id)).data;
-  const usual = { indent: "", wrap: false, brackets: true, hints: true, rerun: true, console: false }, before = await get(id);
+  const usual = { indent: "", wrap: true, brackets: true, hints: true, rerun: true, console: false }, before = await get(id);
   assert.deepEqual(before.settings, usual);
   for (const who of ["", "b"]) assert.equal((await call("PUT", `/${id}/settings`, who, { wrap: true })).status, 403);
-  assert.deepEqual((await call("PUT", `/${id}/settings`, "a", { indent: "tab", wrap: true, hints: "no", more: 1 })).data, { ...usual, indent: "tab", wrap: true });
+  assert.deepEqual((await call("PUT", `/${id}/settings`, "a", { indent: "tab", wrap: false, hints: "no", more: 1 })).data, { ...usual, indent: "tab", wrap: false });
   const after = await get(id);
   assert.deepEqual([after.settings.indent, after.updated], ["tab", before.updated]); // not a save, or unsaved code would clash with it
   assert.deepEqual((await get((await call("POST", `/${id}/fork`, "b", {})).data.id)).settings, after.settings);
@@ -1133,6 +1133,12 @@ test("team pictures, and being on more than one team", async () => {
   const set = async (body: object, who = "a") => (await call("PATCH", "/teams/Rockets", who, { bio: "", ...body })).status;
   const see = async () => { const t = (await call("GET", "/teams/Rockets")).data; return [t.img, t.banner].map(i => i && i.split("/")[3]); };
   await call("POST", "/teams/Rockets/programs", "b", { ids: [theirs] });
+  assert.deepEqual([await set({ picture: mine }), await see()], [200, [null, null]]); // even the leader's own has to be on the team
+  await call("POST", "/teams/Rockets/programs", "a", { ids: [mine] });
+  const post = async (program: string, team?: string) => { db.exec("UPDATE posts SET created = 0"); return call("POST", "/posts", "a", { text: "hi", program, team }); };
+  assert.deepEqual([(await post(theirs, "Rockets")).status, (await post(other, "Rockets")).status, (await post(theirs)).status, (await post(mine)).status, (await post(mine, "Comets")).status], [201, 403, 403, 201, 403]);
+  const { id } = (await post(mine, "Rockets")).data, change = async (program: string) => (await call("PATCH", "/posts/" + id, "a", { text: "hi", program })).status;
+  assert.deepEqual([await change(theirs), await change(other)], [200, 403]);
   assert.deepEqual([await set({ picture: mine, banner: theirs }, "b"), await set({ picture: mine, banner: theirs }), await see()], [403, 200, [mine, theirs]]);
   assert.match((await call("GET", "/teams", "b")).data.teams.find((t: any) => t.name === "Rockets").img, new RegExp(mine));
   assert.deepEqual([await set({}), await see()], [200, [mine, theirs]]); // only the bio
@@ -1720,12 +1726,8 @@ test("lists say what kind of program each one is", async () => {
   assert.equal(await type((await make({ ".main": "a.cs", "a.cs": "return;" })).id), "csharp");
   assert.equal(await type((await make({ ".main": "a.glsl", "a.glsl": "void main() {}" })).id), "shader");
   assert.equal(await type((await make({ ".main": "a.blocks", "a.blocks": "{}" })).id), "blocks");
-  const p5 = (html: string, more = {}) => make({ "README.md": "p5.js", "index.html": html, "sketch.js": "", ...more }).then(p => type(p.id));
-  assert.equal(await p5('<head>\n<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>'), "p5");
-  assert.equal(await p5("<script defer src='p5.js'></script>"), "p5");
-  for (const html of ["", "<p>I like p5.js</p>", '<script src="p5.sound.min.js"></script>', '<script src="notp5.js"></script>']) assert.equal(await p5(html), null, html);
-  assert.equal(await p5("", { "zz.html": '<script src="p5.js"></script>' }), null);
-  assert.equal(await p5("", { ".main": "zz.html", "zz.html": '<script src="p5.js"></script>' }), "p5");
+  assert.equal(await type((await make({ ".main": "a.p5", "a.p5": "" })).id), "p5");
+  assert.equal(await type((await make({ "index.html": '<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>' })).id), null);
   for (const files of [tricky, { ".main": "gone.pjs", "index.html": "" }]) {
     const { data } = await save(files, (await call("GET", "/" + page.id)).data.updated);
     assert.ok(data.updated);
@@ -2754,4 +2756,81 @@ test("programs by type, the ones you like, and what you hid", async () => {
   await call("DELETE", "/people/newperson/block", "b");
   assert.deepEqual(await hidden("b"), [[], []]);
   close();
+});
+
+test("text has to have something you can see", async () => {
+  const { call, close } = await start(), { id } = (await call("POST", "/", "a", { name: "P", files })).data;
+  for (const blank of ["\0", "a\0b", "\u200b", " \u2060 "]) {
+    assert.equal((await call("POST", "/", "b", { name: blank, files })).status, 400);
+    assert.equal((await call("PATCH", `/${id}`, "a", { name: blank })).status, 400);
+    assert.equal((await call("POST", `/${id}/comments`, "b", { text: blank })).status, 400);
+    assert.equal((await call("POST", "/posts", "b", { text: blank })).status, 400);
+  }
+  for (const [name, by] of [["🚀", "b"], ["日本語", "c"]] as const) assert.equal((await call("POST", "/", by, { name, files })).status, 201);
+  close();
+});
+
+test("an old leader's offer doesn't outlast them", async () => {
+  const { call, db, close } = await start();
+  await call("POST", "/teams", "a", { name: "crew", open: true });
+  for (const who of ["b", "c"]) await call("POST", "/teams/crew/join", who, {});
+  await call("PUT", "/teams/crew/members/mossy", "a", { role: "captain" });
+  await call("PUT", "/teams/crew/leader", "a", { name: "newperson" });
+  db.exec("DELETE FROM people WHERE id = 'a'");
+  await call("POST", "/teams/crew/join", "c", {});
+  const leader = async () => (await call("GET", "/teams/crew", "b")).data.members.find((m: any) => m.role === "leader").name;
+  assert.equal(await leader(), "mossy");
+  await call("PUT", "/teams/crew/leader", "b", { name: "newperson" });
+  await call("POST", "/teams/crew/join", "c", {});
+  assert.equal(await leader(), "newperson");
+  close();
+});
+
+test("editing an @name out and back in doesn't tell them again", async () => {
+  const { call, close } = await start();
+  const { id } = (await call("POST", "/posts", "a", { text: "hi @mossy" })).data;
+  const bell = async () => (await call("GET", "/notifications", "b")).data, unread = async () => (await call("GET", "/me", "b")).data.unread;
+  assert.equal(await unread(), 1);
+  await call("POST", "/notifications/seen", "b", {});
+  const seen = await unread();
+  await call("PATCH", `/posts/${id}`, "a", { text: "hi" });
+  assert.ok(!JSON.stringify(await bell()).includes("mention"));
+  await call("PATCH", `/posts/${id}`, "a", { text: "hi @mossy" });
+  assert.ok(JSON.stringify(await bell()).includes("mention"));
+  assert.equal(await unread(), seen);
+  close();
+});
+
+test("changing why you reported something counts as today", async () => {
+  const { call, db, close } = await start(), { id } = (await call("POST", "/", "a", { name: "P", files })).data;
+  const report = (reason: string) => call("POST", `/${id}/report`, "b", { reason }), when = () => Number(db.prepare("SELECT created FROM reports").get()!.created);
+  await report("Spam");
+  db.exec("UPDATE reports SET created = 5");
+  await report("Spam");
+  assert.equal(when(), 5);
+  await report("Not appropriate");
+  assert.ok(when() > 5);
+  close();
+});
+
+test("a new leader's edits keep the picture the old one picked", async () => {
+  const { call, db, close } = await start(), { id } = (await call("POST", "/", "a", { name: "P", files })).data;
+  db.prepare("UPDATE programs SET thumb = 1 WHERE id = ?").run(id);
+  await call("POST", "/teams", "a", { name: "crew", open: true });
+  await call("POST", "/teams/crew/join", "b", {});
+  const edit = (who: string) => call("PATCH", "/teams/crew", who, { bio: "hi", picture: id }), has = () => db.prepare("SELECT picture FROM teams").get()!.picture;
+  db.prepare("UPDATE teams SET picture = ?").run(id); // from when it could be the leader's own
+  await edit("a");
+  assert.equal(has(), id);
+  await call("PUT", "/teams/crew/leader", "a", { name: "mossy" });
+  await call("POST", "/teams/crew/join", "b", {});
+  assert.equal((await edit("b")).status, 200);
+  assert.equal(has(), id);
+  close();
+});
+
+test("deleting from a folder that's only different by its capitals doesn't get in the way of saving", () => {
+  const files = new Map([["index.html", ""], ["Foo/a.js", ""], ["foo/b.js", ""]]);
+  assert.equal(filesError([...remove(files, "foo/b.js")]), undefined);
+  assert.ok(remove(remove(files, "foo/b.js"), "Foo/a.js").has("Foo/")); // an empty folder still stays
 });

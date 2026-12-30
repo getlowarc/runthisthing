@@ -265,6 +265,20 @@ option::checkmark { order: 1; margin-left: auto; color: var(--select); }
 .families .cards { display: flex; flex-wrap: wrap; }
 .families .card { width: min(160px, (100cqw - 32px) / 3); }
 .card-empty { display: grid; place-items: center; color: var(--quiet); }
+/* a program without a picture gets its type's color, by its icon. Only the hue changes, so they all look like one set */
+[data-look] { background: linear-gradient(160deg, oklch(.56 .1 var(--hue)), oklch(.36 .075 var(--hue))); color: #fff; }
+[data-look="flame"] { --hue: 45; }
+[data-look="diamond"] { --hue: 18; }
+[data-look="asterisk"] { --hue: 355; }
+[data-look="palette"] { --hue: 320; }
+[data-look="moon"] { --hue: 290; }
+[data-look="world"] { --hue: 262; }
+[data-look="cpp"] { --hue: 242; }
+[data-look="c"] { --hue: 222; }
+[data-look="database"] { --hue: 195; }
+[data-look="csharp"] { --hue: 160; }
+[data-look="python"] { --hue: 100; }
+[data-look="blocks"] { --hue: 72; }
 .card-empty svg:has(> use) { width: 40%; height: 40%; stroke-width: 1.5; }
 
 .card-info { padding: 10px 12px; }
@@ -299,11 +313,14 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .card-counts span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 .card-counts svg { width: 16px; height: 16px; }
 
+/* votes, forks and collaborators, wherever there's a count of them */
+.card-counts svg, .history .votes svg, .btn:is(#like, [title^="Thumbs-"], .btn-second:is(.fork, [title="Fork"])):not(:disabled) svg { color: var(--second-line); }
+
 .btn-icon { position: relative; width: 36px; padding: 0; }
 .side-close { display: none; }
 
 /* on top of a card's picture: [...] on the right and the dot you select it with on the left. White with a shadow shows on any picture */
-.card:has(> .card-empty) { --on: var(--text); --on-shadow: none; }
+.card:has(> .card-empty:not([data-look])) { --on: var(--text); --on-shadow: none; }
 .card.preset { --on-shadow: none; }
 .card-dots { position: absolute; top: 2px; right: 2px; z-index: 3; width: 28px; min-height: 28px; height: 28px; color: var(--on); }
 .card-dots:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
@@ -445,6 +462,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
   .ask-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; min-height: 40px; margin: 0 -16px; padding: 12px 8px 4px 16px; background: var(--bg); cursor: grab; touch-action: none; user-select: none; }
   .ask-top::before { content: ""; position: absolute; top: 6px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 2px; background: var(--border); }
   .ask-top b { flex: 1; min-width: 0; font-size: 20px; }
+  .pick-bar { padding-top: 4px; } /* room for the outline of its search */
   .ask .ask-title { display: none; }
   .ask .pick-list { height: calc(var(--room) - 170px); }
   .ask-diffs { max-height: calc(var(--room) - 190px); }
@@ -579,9 +597,10 @@ main > .search.phone { width: 100%; margin-bottom: 8px; }
 }
 .side-legal a { color: inherit; }
 
-.cut { overflow: hidden; text-overflow: ellipsis; }
+.cut { overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } /* so names in right to left languages get cut at their own end */
 
-.tiny-thumb { flex: none; box-sizing: border-box; width: 24px; height: 24px; object-fit: cover; background: var(--press); }
+.tiny-thumb { flex: none; box-sizing: border-box; width: 24px; height: 24px; object-fit: cover; }
+.tiny-thumb:not([data-look]) { background: var(--press); }
 svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 @media (max-width: 768px), (max-height: 479px) {
@@ -639,7 +658,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 /* for screens that don't start with a box, like Docs */
 .under-tabs { padding-top: 12px; border-top: 1px solid var(--press); }
 
-.under-tabs > p { margin: 0 0 12px; }
+.under-tabs > p { margin: 0 0 12px; overflow-wrap: anywhere; }
 .under-tabs > p a { color: inherit; }
 .under-tabs > .tabs:first-child { margin-top: 0; }
 .suggestion-note { margin: 0 0 4px; font-size: 20px; overflow-wrap: anywhere; white-space: pre-line; }
@@ -677,6 +696,16 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   :is(.profile-do, .person-list) .word { display: none; }
   :is(.profile-do, .person-list) .btn:has(.word) { width: 36px; padding: 0; }
   :is(.profile-do, .person-list) .can-load:has(.word)::after { content: "..."; }
+  /* badges go to the next line before a name gets cut */
+  .discussion .comment-top { position: relative; flex-wrap: wrap; row-gap: 0; min-height: 36px; padding-right: 40px; }
+  .discussion .comment-top .btn-icon { position: absolute; top: 0; right: 0; }
+  /* the buttons go under a name that doesn't fit next to them */
+  .profile-who { flex-wrap: wrap; }
+  .profile-name { flex-basis: 96px; }
+  .ask .preset-sides { gap: 8px; }
+  .ask .preset-sides label { gap: 4px; }
+  .ask .preset-sides input { width: 32px; }
+  .families .card-info { padding-inline: 8px; }
   .teams-top > #sort { order: 1; width: 100%; }
   /* a profile's five tabs in one row */
   .page-top:not(.team-bar) > nav.tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -743,8 +772,8 @@ dialog.ask.ask :is(.profile-top, .post-pic) { margin: 0 calc(-1 * var(--pad)); b
 .comment-body { flex: 1; min-width: 0; }
 .comment-body > p { margin: 6px 0; }
 .comment-top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.comment-top > a { color: inherit; white-space: nowrap; font-weight: 600; text-decoration: none; }
-.comment-top > a:hover { text-decoration: underline; }
+.comment-top > a, .comment-top > span > a { color: inherit; white-space: nowrap; font-weight: 600; text-decoration: none; }
+:is(.comment-top, .comment-top > span) > a:hover { text-decoration: underline; }
 .comment-top > .quiet:not(.handle) { flex: none; font-size: 13px; }
 .comment-top .badge { flex: none; }
 .comment-top .btn { margin-left: auto; flex: none; }
@@ -833,6 +862,9 @@ dialog.ask.ask :is(.profile-top, .post-pic) { margin: 0 calc(-1 * var(--pad)); b
 
 @container (max-width: 380px) {
   .box-do .word { display: none; }
+}
+@container (max-width: 270px) {
+  .box-do .btn:not(.btn-icon) { padding-inline: 8px; }
 }
 
 .post-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -1092,6 +1124,7 @@ section:has(> .lessons) { margin-top: 24px; }
 /* reports */
 .said { white-space: pre-wrap; overflow-wrap: anywhere; }
 :is(#list, #suspended, #usernames) .comment-top { flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+:is(#list, #suspended, #usernames) .comment-top > .quiet:not(.handle) { flex: 0 1 auto; }
 .comment-top + .program-do { margin-top: 8px; }
 .talk { margin-left: -8px; }
 .talk summary { width: fit-content; list-style: none; }

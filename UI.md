@@ -92,8 +92,9 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - Only use the color variables at the top of `ui.css`, so presets, light and dark all work. The exception is anything on top of a picture.
 - `--main` fills main buttons. `--select` is the accent, for anything picked, and for the outline around a focused button.
-- `--second` fills badges and counts, with `--second-text` on it. `--second-line` is the same color for words and lines: links, @names and the box you're typing in.
+- `--second` fills badges and counts, with `--second-text` on it. `--second-line` is the same color for words and lines: links, @names, the box you're typing in, and the icons for votes, forks and collaborators.
 - Green is good, yellow is careful, red is bad.
+- A program without a picture gets its type's color, fading into a darker one, with a white icon. They're at `data-look` in `ui.css`, and a new type needs one.
 - Icons are from [Tabler](https://tabler.io/icons).
 
 ## Every Screen

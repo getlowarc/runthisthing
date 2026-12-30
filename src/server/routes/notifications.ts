@@ -12,7 +12,7 @@ export const notes = `
       SELECT 'follow' AS kind, f.created AS at, f.person AS who, NULL AS program, NULL AS post, NULL AS comment FROM follows f WHERE f.follows = ?1
       UNION ALL
       SELECT 'mention', m.created, coalesce(c.author, w.author), c.program, coalesce(c.post, m.post), m.comment FROM mentions m LEFT JOIN comments c ON c.id = m.comment LEFT JOIN posts w ON w.id = m.post
-        WHERE m.person = ?1 AND coalesce(c.deleted, 0) = 0 AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = coalesce(c.parent, c.id)))
+        WHERE m.person = ?1 AND m.gone = 0 AND coalesce(c.deleted, 0) = 0 AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = coalesce(c.parent, c.id)))
     UNION ALL
     SELECT kind, at, who, program, NULL, suggestion FROM (
       SELECT 'fork' AS kind, p.created AS at, p.owner AS who, p.id AS program, NULL AS suggestion FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1 AND p.private = 0
@@ -37,7 +37,7 @@ export const notes = `
           AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = t.id))
   ) WHERE who <> ?1
     AND kind NOT IN (SELECT value FROM json_each((SELECT notes_off FROM people WHERE id = ?1)))
-    AND (comment IS NULL OR program IS NULL OR kind = 'suggest' OR program IN (SELECT id FROM programs WHERE private = 0))
+    AND (comment IS NULL OR program IS NULL OR kind = 'suggest' OR EXISTS (SELECT 1 FROM programs x WHERE x.id = program AND x.private = 0))
     AND who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
     AND coalesce(post, 0) NOT IN (SELECT post FROM muted_posts WHERE person = ?1)
   GROUP BY CASE WHEN kind NOT IN ('comment', 'reply', 'mention') THEN kind || ' ' || at || ' ' || who || ' ' || coalesce(program, comment, '') WHEN comment IS NULL THEN 'post ' || post ELSE comment END`;

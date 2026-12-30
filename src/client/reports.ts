@@ -3,7 +3,7 @@ import { lessonAt } from "../address.ts";
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { covered } from "./covered.ts";
-import { $, ago, esc, getMe, icon, leave, personLink } from "./page.ts";
+import { $, ago, esc, getMe, icon, leave, personLink, show as showHeader } from "./page.ts";
 import { ask, buttons } from "./popup.ts";
 import { onSend, send, sends } from "./send.ts";
 import { tell } from "./tell.ts";
@@ -168,6 +168,7 @@ export default async (swap: Swap) => {
       if (did.blocked === false) tell("There's no connection to block. They aren't signed in anywhere.", "caution");
       if (did.waiting) return again();
       row.remove();
+      void getMe().then(me => showHeader(me));
       suspended();
       if (!$("list").children.length) $("list").innerHTML = nothing;
     };

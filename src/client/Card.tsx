@@ -14,7 +14,7 @@ export const compact = (n: number) => short.format(n);
 
 export const Picture = ({ img, type, kind }: { img: string; type?: string | null; kind: string }) => img
   ? <img className={kind} src={img} alt="" loading="lazy" />
-  : <span className={kind + " card-empty"}><Icon svg={icons[typeIcon(type)]} /></span>;
+  : <span className={kind + " card-empty"} data-look={typeIcon(type)}><Icon svg={icons[typeIcon(type)]} /></span>;
 
 /** With who, their username, pointing at it shows more about them */
 export const Avatar = ({ name, img, who }: { name: string; img?: string; who?: string }) => <span className="icon-box" dangerouslySetInnerHTML={{ __html: avatar(name, img, who) }} />;
@@ -40,7 +40,7 @@ const Shell = ({ name, url, picture, who, counts, hidden, newTab, pinned, onPin 
   <article className="card">
     {picture}
     <div className="card-info">
-      <a className="card-name" href={url} target={newTab ? "_blank" : undefined} title={name}>{hidden && <span className="is-private" title={hidden}><Icon svg={icons.lock} /><span className="unseen">{hidden} </span></span>}{name}</a>
+      <a className="card-name" dir="auto" href={url} target={newTab ? "_blank" : undefined} title={name}>{hidden && <span className="is-private" title={hidden}><Icon svg={icons.lock} /><span className="unseen">{hidden} </span></span>}{name}</a>
       <div className="card-who">
         {who}
         {onPin ? <button className="card-pin" aria-label={"Pin " + name} title={pinned ? "Unpin" : "Pin"} aria-pressed={!!pinned} onClick={onPin}><Icon svg={icons.pin} /></button>
@@ -59,7 +59,7 @@ const Shell = ({ name, url, picture, who, counts, hidden, newTab, pinned, onPin 
 
 export const Card = ({ name, by, byNick, img, type, url, likes, forks, developers, private: hidden, pinned, onPin }: CardInfo & Pin) => (
   <Shell name={name} url={url} newTab hidden={hidden ? hidden === 2 ? "Under Review" : "Private" : undefined} pinned={pinned} onPin={onPin} picture={<Picture img={img} type={type} kind="card-thumb" />} who={<PersonLink name={by} nick={byNick} className="card-by" />}
-    counts={likes === undefined ? undefined : [[icons.thumbUp, likes, "likes"], [icons.fork, forks ?? 0, "forks"], [icons.users, developers ?? 1, "developers"]]} />
+    counts={likes === undefined ? undefined : [[icons.thumbUp, likes, "likes"], [icons.fork, forks ?? 0, "forks"], [icons.users, developers ?? 1, "collaborators"]]} />
 );
 
 export type TeamInfo = { name: string; img?: string; role: string; members: number; programs: number; pinned?: number; joined: number };

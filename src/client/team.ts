@@ -67,7 +67,7 @@ export default async (swap: Swap) => {
   if ($("undo")) $("undo").onclick = () => go($("undo"), `/requests/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("no")) $("no").onclick = () => go($("no"), `/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("edit")) $("edit").onclick = async () => {
-    const images = pickImages([...t.programs, ...mine], t);
+    const images = pickImages(t.programs, t);
     if (await ask(`<h2>Edit Your Team</h2>${images.html}
       <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(t.bio)}</textarea></label>${joinPicks(!!t.open)}${buttons("Save")}`, {
       wide: true, fill: images.fill,
@@ -86,6 +86,10 @@ export default async (swap: Swap) => {
   };
   show();
   addEventListener("hashchange", show, { signal: untilLeave() });
+  // a notification about this team means there's something new to show
+  addEventListener("click", e => {
+    if ((e.target as Element).closest<HTMLAnchorElement>("#notes-list a, .toast a")?.pathname === location.pathname) setTimeout(again);
+  }, { signal: untilLeave() });
 
   $("member-list").innerHTML = t.members.map((m: any, i: number) => `<li>${avatar(m.nick || m.name, m.img, m.name)}
     <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""} ${m.offered || m.online ? `<span class="quiet">${[m.offered && "Asked to lead", m.online && "Online"].filter(Boolean).join(" · ")}</span>` : ""}</div>
@@ -124,7 +128,7 @@ export default async (swap: Swap) => {
 
   const programs = (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id }));
   $("write").onclick = async () => {
-    if (await askPost({ user: me.name!, programs, as: t.name, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) again();
+    if (await askPost({ user: me.name!, programs: t.programs.map((p: any) => ({ ...p, url: "/program/" + p.id })), as: t.name, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) again();
   };
   if (broke) tell(broke);
   else openNews($("post-list"), {

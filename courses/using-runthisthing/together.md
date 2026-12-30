@@ -1,20 +1,20 @@
-There are two ways to work with people. **Developers** all work on one program. A **team** is a group of people, with a page for everything they make.
+There are two ways to work with people. **Collaborators** all work on one program. A **team** is a group of people, with a page for everything they make.
 
-## Developers
+## Collaborators
 
-A program's developers can all change its code. To add some to yours:
+A program's collaborators can all change its code. To add some to yours:
 
-1. Open the **Developers** tab.
+1. Open the **Collaboration** tab.
 2. Press **Invite**.
 3. Pick people, then press **Invite** again.
 
-![The Developers tab](developers.png)
+![The Collaboration tab](collaboration.png)
 
 They have to say yes first. The invite shows up in their bell and on their News.
 
-Developers can save, change the settings, and accept suggestions. Only the owner can invite people, rename the program or delete it. So only pick people you trust with your code.
+Collaborators can save, change the settings, and accept suggestions. Only the owner can invite people, rename the program or delete it. So only pick people you trust with your code.
 
-You can **Remove** someone whenever you need to. If you're done with the program, **Make Owner** gives it to another developer. They have to say yes to that too.
+You can **Remove** someone whenever you need to. If you're done with the program, **Make Owner** gives it to another collaborator. They have to say yes to that too.
 
 ## Working at the Same Time
 
@@ -50,7 +50,7 @@ Everybody on a team is one of these:
 
 To let someone else lead, press **Make Leader** in their menu on the team's page. They have to say yes, and then the old leader becomes a captain. If a leader deletes their account, the captain who's been there longest takes over. With no captains, it's the member who's been there longest.
 
-Putting a program on a team doesn't let the team change its code. It only shows it on the team's page. If you want help with the code, invite them as developers.
+Putting a program on a team doesn't let the team change its code. It only shows it on the team's page. If you want help with the code, invite them as collaborators.
 
 ## That's Everything
 

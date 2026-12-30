@@ -1,4 +1,5 @@
-// Runs .pjs programs. They're JavaScript with drawing built in, like ellipse and mouseX. The page comes from pjsPage in spy.js
+// Runs .pjs programs. They're JavaScript with drawing built in, like ellipse and mouseX. The page comes from pjsPage in spy.js.
+// .p5 programs are at the end
 
 // Finds a file from another one, like ../a.js
 const findFile = (files, to, from) => {
@@ -163,4 +164,26 @@ const runPjs = (main, list, blocks) => {
     run.call(p, p, slow, Error);
     fine = true;
   } finally { if (!fine) p.noLoop(); }
+};
+
+// .p5 programs. It's a real script, so it acts like one on a webpage, and p5.js starts it the same way
+const runP5 = async (main, list) => {
+  if (!window.p5) return; // it couldn't load, and spy.js said so
+  const address = file => addressOf(main, file), fail = ({ file, line, message }) => dispatchEvent(new ErrorEvent("error", { message, filename: address(file), lineno: line }));
+  let all;
+  try { all = joinFiles(new Map(list), main, jsParser); }
+  catch (e) { if (e.file) return void fail(e); throw e; }
+  const src = URL.createObjectURL(new Blob([all.code], { type: "text/javascript" }));
+  const at = line => { const { file, line: there } = all.where(+line); return [address(file), there]; };
+  // spy.js asks these two. When something goes wrong inside p5.js, the line that matters is the one in the program
+  window.placeOf = error => { const line = parseInt(String(error?.stack).split(src + ":")[1]); return line ? at(line) : undefined; };
+  window.lineOf = (file, line, error) => file === src ? at(line) : placeOf(error) ?? [file, line];
+  window.$Error = Error;
+  const slow = window.$slow;
+  window.$slow = () => slow() && (p5.instance?.noLoop(), true);
+  // p5.js looks for setup and draw once, when the page is done loading. The files can come after that
+  if (document.readyState !== "complete") await new Promise(done => addEventListener("load", done));
+  setTimeout(() => document.head.append(Object.assign(document.createElement("script"), { src, onload: () => {
+    if ([window.setup, window.draw].some(f => typeof f === "function") && !p5.instance) new p5();
+  } })));
 };
