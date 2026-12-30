@@ -1,17 +1,18 @@
 // The color picker and the number slider. They show up when your cursor is on a color or a number
+import { insertBracket } from "@codemirror/autocomplete";
 import { isolateHistory } from "@codemirror/commands";
-import { Annotation, EditorSelection, StateField, Transaction, type EditorState } from "@codemirror/state";
+import { Annotation, EditorSelection, Prec, StateField, Transaction, type EditorState } from "@codemirror/state";
 import { EditorView, repositionTooltips, showTooltip, type Tooltip } from "@codemirror/view";
 import { createElement, type ComponentType } from "react";
 import { HexAlphaColorPicker, HexColorPicker, HslaColorPicker, HslColorPicker, RgbaColorPicker, RgbColorPicker } from "react-colorful";
 import { createRoot } from "react-dom/client";
 import { slider } from "../icons.ts";
-import { numbersIn, slide, spotAt, swap, type Spot } from "./spots.ts";
+import { numbersIn, slide, spotAt, starterAt, swap, type Spot } from "./spots.ts";
 
 const ours = Annotation.define<number>(); // how long the new text is
 type Found = Spot & { tooltip: Tooltip };
 const look = (state: EditorState, typing = false): Found | null => {
-  const spot = state.selection.main.empty ? spotAt(state) : undefined;
+  const { main } = state.selection, spot = main.empty || /^\(?\d+, \d+%?, \d+%?\)?$/.test(state.sliceDoc(main.from, main.to)) ? spotAt(state) : undefined;
   // the slider covers the line above, so it stays away while you type
   return spot && !(typing && spot.kind === "number") ? { ...spot, tooltip: { pos: spot.from, above: spot.kind === "number", create: spot.kind === "number" ? numberTool : colorTool } } : null;
 };
@@ -24,7 +25,28 @@ const spot = StateField.define<Found | null>({
   },
   provide: field => showTooltip.from(field, now => now?.tooltip ?? null),
 });
-export const tools = spot;
+
+// Typing the ( of a color puts red in, picked so typing replaces it. It goes with closing brackets, so turning that off turns this off
+const starter = Prec.high(EditorView.inputHandler.of((view, from, to, text) => {
+  const { state } = view;
+  if (from !== to || view.composing || state.readOnly || state.selection.ranges.length > 1) return false;
+  const line = state.doc.lineAt(from);
+  // the ; is already there
+  if (text === ";" && state.sliceDoc(from, from + 1) === ";" && /\b(?:fill|stroke|background|tint|color|rgb|hsl)\(.*\)$/.test(line.text.slice(0, from - line.from))) {
+    view.dispatch({ selection: { anchor: from + 1 }, userEvent: "input.type" });
+    return true;
+  }
+  const found = text === "(" && starterAt(state, from), bracket = found && insertBracket(state, "(");
+  if (!found || !bracket) return false;
+  view.dispatch(bracket);
+  const [color, end] = found, at = from + 1;
+  view.dispatch({
+    changes: [{ from: at, insert: color }, { from: at + 1, insert: end }], selection: { anchor: at, head: at + color.length },
+    annotations: isolateHistory.of("full"), userEvent: "input.complete",
+  });
+  return true;
+}));
+export const tools = [spot, starter];
 
 /** Changes the code under the tool. Everything between start and stop is one undo */
 function changer(view: EditorView) {

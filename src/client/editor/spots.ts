@@ -43,6 +43,24 @@ export function spotAt(state: EditorState, at = state.selection.main.head): Spot
   }
 }
 
+/** What to put in when you type the ( of something that takes a color, and what goes after its ) */
+export function starterAt(state: EditorState, at = state.selection.main.head): [string, string] | undefined {
+  const line = state.doc.lineAt(at), before = line.text.slice(0, at - line.from), isEnd = !line.text.slice(at - line.from).trim(), named = state.facet(language)?.name;
+  const node = syntaxTree(state).resolveInner(at, -1);
+  if (/comment|string/i.test(node.name)) return;
+  if (named === "lua") return /(?<![\w$])set(?:Background)?Color$/.test(before) ? ["1, 0, 0", ""] : undefined;
+  if (named === "python") return /\w\.fill$/.test(before) && /\bpygame\b/.test(state.doc.toString()) ? ["(255, 0, 0)", ""] : undefined;
+  if (named === "css") {
+    const kind = /[\s:,(](rgb|hsl)$/.exec(before)?.[1];
+    return kind ? [kind === "rgb" ? "255, 0, 0" : "0, 100%, 50%", isEnd && /^\s+[\w-]+:\s*\w+$/.test(before) ? ";" : ""] : undefined;
+  }
+  // a VariableName isn't one you're making, like in function fill()
+  if (!/^(java|type)script$/.test(named ?? "") || node.name !== "VariableName" || !/(?<![\w$.])(?:fill|stroke|background|tint|color)$/.test(before)) return;
+  let around = node.parent;
+  while (around && !/^(ArgList|ParenthesizedExpression|ArrayExpression|ObjectExpression|Block|Script)$/.test(around.name)) around = around.parent;
+  return ["255, 0, 0", isEnd && /^(Block|Script)$/.test(around?.name ?? "") ? ";" : ""];
+}
+
 /** Number text, after dragging it that many steps */
 export function slide(text: string, steps: number, least = -Infinity) {
   const places = text.split(".")[1]?.length ?? 0;
