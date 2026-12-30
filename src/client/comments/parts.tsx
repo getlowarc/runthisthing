@@ -1,5 +1,6 @@
 // Pieces that comments and posts share
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { format } from "./format.ts";
@@ -38,13 +39,19 @@ export function VoteBar({ on, off, onVote, how }: { on: Scored; off: boolean; on
 }
 
 // spoilers are plain html, so this catches clicks on any of them
-function spoiler(e: MouseEvent | KeyboardEvent) {
+export function spoiler(e: MouseEvent | KeyboardEvent) {
   if ("key" in e && e.key !== "Enter" && e.key !== " ") return;
   const found = (e.target as HTMLElement).closest(".spoiler:not(.is-shown)");
   if (!found) return;
   e.preventDefault();
   found.classList.add("is-shown");
   for (const a of ["role", "tabindex", "aria-label"]) found.removeAttribute(a);
+}
+
+/** Closes the edit box, and leaves the keyboard on the [...] it came from */
+export function stopEditing(box: HTMLElement | null, close: () => void) {
+  flushSync(close);
+  box?.querySelector<HTMLElement>(".comment-top .btn-icon")?.focus();
 }
 
 // long comments start cut off, so one person can't fill the page

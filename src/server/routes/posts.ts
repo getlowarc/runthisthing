@@ -5,6 +5,10 @@ import { counts, devProblem, effectOf, mention, report, talksAt, tooNew } from "
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
+/** Which programs a post can have: a team's posts get the team's, and yours get the ones you're a collaborator on */
+const canPost = (program: string, person: string, team: string) => `iif(${team} IS NULL, EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ${person}),
+  EXISTS (SELECT 1 FROM team_programs WHERE team = ${team} AND program = ${program})) AND ${program} IN (SELECT id FROM programs WHERE private = 0)`;
+
 export function posts(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
 
@@ -72,8 +76,8 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     const as = team === undefined ? null : await db.prepare("SELECT t.id FROM teams t JOIN team_members m ON m.team = t.id WHERE t.name = ? AND m.person = ? AND m.role IN ('leader', 'captain')").bind(String(team), person).first<{ id: number }>();
     if (team !== undefined && !as) return void res.status(403).json({ error: "Only the leader and captains can post as the team." });
     const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team, from_site) SELECT ?1, ?2, ?3, ?4, ?5, ?6
-      WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) AND ?2 IN (SELECT id FROM programs WHERE private = 0) RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null, +official).first();
-    if (!made) return void res.status(403).json({ error: "You can only add public programs you're a developer on." });
+      WHERE ?2 IS NULL OR ${canPost("?2", "?1", "?5")} RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null, +official).first();
+    if (!made) return void res.status(403).json({ error: as ? "You can only add the team's programs." : "You can only add public programs you're a collaborator on." });
     await mention(db, "post", made.id, text);
     res.status(201).json({ ...made, text });
   });
@@ -93,7 +97,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
       if (program !== undefined && program !== null && typeof program !== "string") return void res.status(400).json({ error: "That request doesn't look right." });
       // null takes the program off. One that's already on it can stay, even if you aren't a developer on it anymore
       done = await run(`UPDATE posts SET text = ?3, edited = ?4, program = iif(?5, ?6, program) WHERE id = ?1 AND author = ?2
-        AND (?6 IS NULL OR ?6 = program OR EXISTS (SELECT 1 FROM developers WHERE program = ?6 AND person = ?2) AND ?6 IN (SELECT id FROM programs WHERE private = 0))`, textFrom(text)!, Date.now(), +(program !== undefined), program ?? null);
+        AND (?6 IS NULL OR ?6 = program OR ${canPost("?6", "?2", "posts.team")})`, textFrom(text)!, Date.now(), +(program !== undefined), program ?? null);
     } else if (flag(muted)) done = await put("muted_posts", muted);
     else if (flag(hidden)) done = await put("hidden_posts", hidden);
     else if (vote === 1 || vote === -1) {

@@ -18,7 +18,7 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
     fork: () => [`${who} forked ${on()}`, program],
     suggest: () => [`${who} suggested changes to ${on()}`, `${program}/suggestions/${n.comment}`],
     invite: () => [`${who} invited you to ${on("/")}`, "/"], // you say yes on News
-    owner: () => [`${who} wants you to be the owner of ${on(program + "/developers")}`, program + "/developers"],
+    owner: () => [`${who} wants you to be the owner of ${on(program + "/collaboration")}`, program + "/collaboration"],
     team: () => [`${who} invited you to the team ${link(n.team ?? "", team)}`, team],
     "team-lead": () => [`${who} wants you to lead ${link(n.team ?? "", team)}`, team],
     "team-ask": () => [`${who} wants to join ${link(n.team ?? "", team + "#members")}`, team + "#members"],

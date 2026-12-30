@@ -87,7 +87,11 @@ window.navigation?.addEventListener("navigate", e => {
   const to = new URL(e.destination.url), reload = e.info === "again", back = e.navigationType === "traverse";
   if (!opening) places.set(navigation.currentEntry!.key, scrollY); // not if that page never got to show up
   if (!e.canIntercept || e.navigationType === "reload" || e.downloadRequest !== null || e.formData || !isPage(to.pathname)) return;
-  if (/^\/(account|course)\b/.test(to.pathname) && document.querySelector("meta[http-equiv]")) return; // runner.ts blocks other sites' frames until a new page, and these have some
+  if (/^\/(account|course)\b/.test(to.pathname) && document.querySelector("meta[http-equiv]")) {
+    // runner.ts blocks other sites' frames until a new page, and these have some. Links load one, but Back only changes the address
+    if (back && e.destination.sameDocument && !e.hashChange) e.intercept({ handler: async () => location.reload() });
+    return;
+  }
   if (!reload && (e.hashChange || !back && e.destination.sameDocument)) return;
   // false means there's something it couldn't keep, so let the browser ask first
   if (!reload && !back && !dispatchEvent(new Event("beforeunload", { cancelable: true }))) return;

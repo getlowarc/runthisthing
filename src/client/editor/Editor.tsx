@@ -26,7 +26,7 @@ type Props = {
   onRun: () => void;
 };
 
-const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["ts", () => javascript({ typescript: true })], ["pjs", javascript]]);
+const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["ts", () => javascript({ typescript: true })], ["pjs", javascript], ["p5", javascript]]);
 // these only download once you open one
 const loadC = (kind: "c" | "cpp" | "csharp") => async () => { const [{ StreamLanguage }, modes] = await Promise.all([import("@codemirror/language"), import("@codemirror/legacy-modes/mode/clike")]); return () => [StreamLanguage.define(modes[kind]), indentUnit.of("    ")]; };
 const later = new Map<string, () => Promise<() => Extension>>([

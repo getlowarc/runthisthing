@@ -23,11 +23,12 @@ export async function dropped(data: DataTransfer) {
 
 /** bad is the names of the ones that aren't text */
 export async function readText(all: Entry[]): Promise<{ files: Files; bad: string[]; error?: string }> {
-  const files = new Map<string, string>(), bad: string[] = [], decode = new TextDecoder("utf-8", { fatal: true });
+  const files = new Map<string, string>(), bad: string[] = [];
   if (all.length > most) return { files, bad, error: "That's too many files." };
   if (all.reduce((n, [, file]) => n + file.size, 0) > biggest) return { files, bad, error: "That's too big. All the files together can be about 5 MB." };
+  // a new decoder each time, since Firefox's doesn't start over after a file that isn't text
   for (const [path, file] of all) try {
-    const text = decode.decode(await file.arrayBuffer());
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
     if (text.includes("\0")) throw 0;
     files.set(path, text.replace(/\r\n?/g, "\n")); // the editor only has \n
   } catch { bad.push(file.name); }

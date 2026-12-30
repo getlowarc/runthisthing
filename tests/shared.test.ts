@@ -18,6 +18,14 @@ test("forms and loading buttons are only made in one place", () => {
   assert.deepEqual(made(/onsubmit =|onSubmit=/), ["comments/CommentBox.tsx", "runner.ts", "send.ts"]);
 });
 
+test("every program type has its own color", () => {
+  const css = readFileSync("src/client/ui.css", "utf8"), page = readFileSync("src/client/page.ts", "utf8");
+  const types = [...page.match(/typeNames = \{(.*?)\}/)![1]!.matchAll(/(\w+):/g)].map(([, type]) => type!), typeIcon = new Function("type", "return " + page.match(/typeIcon = .*? => (.*);/)![1]);
+  const hues = types.map(type => css.match(`\\[data-look="${typeIcon(type)}"\\] \\{ --hue: (\\d+)`)?.[1]);
+  assert.ok(hues.every(Boolean), types.filter((_, i) => !hues[i]).join());
+  assert.equal(new Set(hues).size, types.length);
+});
+
 test("the small pieces are only made in one place", () => {
   const all = [...under("src/client"), ...under("pages")], made = (what: RegExp) => all.filter(([, text]) => what.test(text)).map(([f]) => f);
   assert.deepEqual(made(/"avatar\b/), ["src/client/page.ts"]);

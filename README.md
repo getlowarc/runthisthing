@@ -16,7 +16,7 @@ aren't open yet while we finish testing it.
 - **An editor** with files, folders and your program running next to the code. Click a color or a
   number in your code to change it with a color picker or a slider.
 - **Forks and suggestions.** Fork a program, change it, and send your changes back to the original.
-- **Building together.** Add other developers to a program, or make a team.
+- **Building together.** Add collaborators to a program, or make a team.
 - **The community.** Post in News, comment on programs, and follow people.
 - **Docs.** Markdown files in a program show up as its docs.
 - **Learn.** Courses with units and lessons. The first one is about using RunThisThing.

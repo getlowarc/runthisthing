@@ -230,7 +230,7 @@ export function createRunner(root: HTMLElement, { pane = false, hover = false, o
     if (said) said = tell("");
     if (!mainOf(program.files)) {
       stop();
-      said = tell("There's no main file." + (pane ? " You can set one from an HTML, PJS, Python, SQL, Lua, Ruby, C, C++, C#, GLSL or blocks file's menu." : ""));
+      said = tell("There's no main file." + (pane ? " You can set one from an HTML, PJS, p5.js, Python, SQL, Lua, Ruby, C, C++, C#, GLSL or blocks file's menu." : ""));
       return;
     }
     if (program.console && !frame && !next) openConsole(true);
@@ -378,9 +378,10 @@ export function createRunner(root: HTMLElement, { pane = false, hover = false, o
     askForm.hidden = true;
     frame?.contentWindow!.postMessage({ type: "answer", text: answer.value }, "*");
   };
+  let playing: Window["playing"];
   fullButton.onclick = () => {
     const id = location.pathname.split("/")[2]!;
-    window.playing = { [id]: () => program }; // the new tab runs this, so it has what you haven't saved
+    window.playing = playing = { [id]: () => program }; // the new tab runs this, so it has what you haven't saved
     stop(); // or you'd hear it twice
     drop();
     window.open("/full/" + id);
@@ -410,6 +411,7 @@ export function createRunner(root: HTMLElement, { pane = false, hover = false, o
       watch.disconnect();
       removeEventListener("message", onMessage);
       removeEventListener("resize", fit);
+      if (window.playing === playing) delete window.playing; // or a full screen tab gets old code
       root.replaceChildren();
     },
   };

@@ -46,7 +46,7 @@ const spy = () => {
       if (from ? !blocked.has(t.src || t.href) : !blocked.size) say("error", "Couldn't load " + (from ?? "an import"));
     }), true);
   addEventListener("unhandledrejection", ({ reason }) => { /* p5.js runs setup and draw this way. The first of your own files in the stack is where it went wrong */
-    const here = new URL(".", location).href, [, file, line] = [...String(reason?.stack).matchAll(/(https?:[^\s()@]+\.\w+):(\d+):\d+/g)].find(([, file]) => file.startsWith(here)) ?? [];
+    const here = new URL(".", location).href, [file, line] = window.placeOf?.(reason) ?? [...String(reason?.stack).matchAll(/(https?:[^\s()@]+\.\w+):(\d+):\d+/g)].find(([, file]) => file.startsWith(here))?.slice(1) ?? [];
     sendRest();
     send({ type: "error", text: text(reason).slice(0, 5000), file, line });
   });
@@ -108,7 +108,7 @@ const spy = () => {
   };
   const picture = async () => {
     let url = "", card;
-    if (window.onlyText) return send({ type: "picture", url });
+    if (window.onlyText || window.loadingNote?.isConnected) return send({ type: "picture", url });
     try {
       /* has to be in the same frame as the drawing, or WebGL comes out blank. Hidden programs don't get frames */
       await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 100); });
@@ -140,10 +140,14 @@ const withSpy = html => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found +
 const isPjs = path => /\.pjs$/i.test(path);
 const pjsPage = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><body><canvas width="400" height="400"></canvas><script src="${origin}/pjs-lib.js?start"></script><script src="${origin}/pjs.js?start"></script><script>runPjs(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
 
+// the same for a .p5 file
+const isP5 = path => /\.p5$/i.test(path);
+const p5Page = (main, files) => `<!doctype html><meta charset="utf-8"><title></title><body><script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js" crossorigin></script><script src="${origin}/pjs-lib.js?start"></script><script src="${origin}/pjs.js?start"></script><script>runP5(...${JSON.stringify([main, files]).replaceAll("<", "\\u003c")})</script>`;
+
 // shows while a language loads. The logo runs under it if that takes a while. It's in the page because an old sw.js
 // can still be adding the last version of spy
 const $loading = name => {
-  const note = document.body.appendChild(document.createElement("p")), words = note.textContent = "Loading " + name;
+  const note = window.loadingNote = document.body.appendChild(document.createElement("p")), words = note.textContent = "Loading " + name;
   setTimeout(async () => {
     try {
       const svg = note.isConnected && await (await fetch(origin + "/run.svg?start")).text();
@@ -217,9 +221,9 @@ const fileTypes = { html: "text/html", css: "text/css", js: "text/javascript", t
 const earlyPage = (page, main, files) => {
   const json = x => JSON.stringify(x).replaceAll("<", "\\u003c");
   return page.replace("<title></title>", found => `${found}<script>(${$early})(${json(main)}, ${json(files)}, ${isSite}, ${json(fileTypes)})</script>`)
-    // these three don't have anything to wait for, so they start all at once
-    .replace(/(run\w+)\(\.\.\.[^<]*(?=<\/script>$)/, (_, name) => /Pjs|Blocks|Glsl/.test(name) ? `$files.then(files => ${name}(${json(main)}, files))` : `${name}(${json(main)}, $files)`);
+    // these four don't have anything to wait for, so they start all at once
+    .replace(/(run\w+)\(\.\.\.[^<]*(?=<\/script>$)/, (_, name) => /Pjs|P5|Blocks|Glsl/.test(name) ? `$files.then(files => ${name}(${json(main)}, files))` : `${name}(${json(main)}, $files)`);
 };
 
 /** The page around a main file that isn't one */
-const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : isC(main) || isCpp(main) ? cPage(main, files) : isCs(main) ? csPage(main, files) : isGlsl(main) ? glslPage(main, files) : isBlocks(main) ? blocksPage(main, files) : undefined;
+const pageFor = (main, files) => isPjs(main) ? pjsPage(main, files) : isP5(main) ? p5Page(main, files) : isPy(main) ? pyPage(main, files) : isSql(main) ? sqlPage(main, files) : isLua(main) ? luaPage(main, files) : isRb(main) ? rbPage(main, files) : isC(main) || isCpp(main) ? cPage(main, files) : isCs(main) ? csPage(main, files) : isGlsl(main) ? glslPage(main, files) : isBlocks(main) ? blocksPage(main, files) : undefined;

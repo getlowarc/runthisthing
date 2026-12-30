@@ -29,7 +29,7 @@ Press **...** at the top of a program, then **Download**. You get a `.zip` with 
 
 ## Settings
 
-The **...** button at the top of your program has **Rename**, **Delete** and **Settings**. Deleting is forever, so be sure.
+Press the gear at the top of your program. On a phone, it's **Settings** in the **...** menu. That menu also has **Rename** and **Delete**. Deleting is forever, so be sure.
 
 ![Program Settings](settings.png)
 

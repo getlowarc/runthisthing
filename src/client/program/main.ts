@@ -1,4 +1,4 @@
-// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions, developers and history are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
+// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions, collaboration and history are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
 import type { Settings } from "../../programSettings.ts";
 import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
@@ -10,7 +10,7 @@ import { profileOf } from "../people/bond.ts";
 import { createRunner } from "../runner.ts";
 import { askReport } from "../popup.ts";
 import { tell } from "../tell.ts";
-import { again, changed, here, leavePage, onLeave, turn, untilLeave } from "../visit.ts";
+import { again, change, changed, here, leavePage, onLeave, turn, untilLeave } from "../visit.ts";
 import { askSettings, fork, hide, remove, rename, suggest, update } from "./manage.ts";
 import { docsTab, pickTab, programTop, tabList, type Tab } from "./top.ts";
 
@@ -87,7 +87,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const [{ openSuggestion }, { data: p, error }] = await Promise.all([here(import("./suggestion.ts")), getProgram(id)]);
     if (!error) await openSuggestion(box, p, n, to(id));
   }],
-  ["developers", async (box, id) => {
+  ["collaboration", async (box, id) => {
     const [{ openDevelopers }, { data: p, error }, me] = await Promise.all([here(import("./developers.ts")), getProgram(id), getMe()]);
     if (!error) await openDevelopers(box, p, me.name, to(id));
   }],
@@ -106,7 +106,7 @@ const kinds: Record<keyof typeof typeNames, { family: string; kind?: string; fil
   webpage: { family: "Web", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
   sql: { family: "Data", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
   pjs: { family: "Visual", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
-  p5: { family: "Visual", kind: "new p5", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js" crossorigin></script>\n</head>\n<body>\n  <script src="sketch.js"></script>\n</body>\n</html>\n`, "sketch.js": "function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n  fill(0, 120, 255);\n  circle(mouseX, mouseY, 50);\n}\n" } },
+  p5: { family: "Visual", kind: "new p5", files: { ".main": "main.p5", "main.p5": "function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n  fill(0, 120, 255);\n  circle(mouseX, mouseY, 50);\n}\n" } },
   python: { family: "Scripting", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
   lua: { family: "Scripting", kind: "new lua", files: { ".main": "main.lua", "main.lua": "print(\"Hello!\")\n" } },
   ruby: { family: "Scripting", kind: "new ruby", files: { ".main": "main.rb", "main.rb": "puts \"Hello!\"\n" } },
@@ -129,7 +129,7 @@ const startNew = async (kind: string, starter?: typeof kinds.pjs) => ({
 
 let drawn = ""; // what the top was made from
 export default async (swap: Swap) => {
-  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked as keyof typeof kinds] : undefined;
+  const [, , id = "", asked = "", ...more] = location.pathname.replace(/^(\/program\/[^/]+)\/developers$/, "$1/collaboration").split("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked as keyof typeof kinds] : undefined;
   const tab = id === "new" ? starter ? more[0] === "docs" ? "docs" : "code" : "new" : asked !== "new" && screens.has(asked) ? asked : "run";
   const staying = $("top")?.dataset.id === id;
   if (staying) pickTab(tab);
@@ -162,7 +162,7 @@ export default async (swap: Swap) => {
 
 function drawTop(p: any, me: Me, tab: string) {
   const id: string = p.id;
-  const tabs: Tab[] = ["Run", "Code", "Docs", ...(p.private ? [] : ["Discussion" as const, "Forks" as const]), ...(p.everSuggested ? ["Suggestions" as const] : []), "Developers", ...(p.history ? ["History" as const] : [])];
+  const tabs: Tab[] = ["Run", "Code", "Docs", ...(p.private ? [] : ["Discussion" as const, "Forks" as const]), ...(p.everSuggested ? ["Suggestions" as const] : []), "Collaboration", ...(p.history ? ["History" as const] : [])];
   const onLike = async (on: boolean) => {
     if (!me.name) return void (location.href = "/account");
     return !tell((await call(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
@@ -173,7 +173,7 @@ function drawTop(p: any, me: Me, tab: string) {
     if (!programs.some((o: any) => o.id === id)) programs.unshift({ id, name: p.name, by: p.by, byNick: p.byNick, img: p.img, url });
     if (await askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()), start: url, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) tell("Posted.", "good");
   };
-  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, held: p.private === 2, canSuggest: p.canSave && p.fromId, behind: !!p.behind });
+  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Collaboration: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, held: p.private === 2, canSuggest: p.canSave && p.fromId, behind: !!p.behind });
   let forking = -1;
   const forkIt = async () => {
     if (forking === turn()) return; // a double click would make two
@@ -198,20 +198,29 @@ function drawTop(p: any, me: Me, tab: string) {
     if (!me.name) return location.href = "/account";
     if (await askReport("program", p.byNick || p.by, async (reason, details) => (await api(`/programs/${id}/report`, { reason, details })).error)) reported();
   };
+  const unsaved = () => !!document.querySelector(".save.is-changed") || !!readDraft(id);
   for (const b of document.querySelectorAll<HTMLElement>(".suggest")) b.onclick = async () => {
-    if (p.canSave && document.querySelector(".save.is-changed")) return tell("Save your changes first.", "caution");
+    if (p.canSave && unsaved()) return tell("Save your changes first.", "caution");
     await suggest(id, p.fromName, p.suggested, sent => address(sent.program, "Suggestions") + "/" + sent.id);
   };
-  $("download-files").onclick = async () => (await here(import("../zip.ts"))).download(p.name, new Map(Object.entries<string>(readDraft(id)?.files ?? p.files)));
-  if ($("update")) $("update").onclick = () => document.querySelector(".save.is-changed") || readDraft(id) ? tell("Save your changes first.", "caution") : getProgram(id).then(({ data }) => data.files && update(data));
-  if (p.canSave) $("program-settings").onclick = async () => {
+  $("download-files").onclick = async () => (await here(import("../zip.ts"))).download(p.name, new Map(Object.entries<string>(readDraft(id)?.files ?? (await getProgram(id)).data.files ?? p.files)));
+  if ($("update")) $("update").onclick = () => unsaved() ? tell("Save your changes first.", "caution") : getProgram(id).then(({ data }) => data.files && update(data));
+  for (const b of document.querySelectorAll<HTMLElement>("#top .set-up")) b.onclick = async () => {
     const saved = await askSettings(id, p.settings);
     if (saved) dispatchEvent(new CustomEvent("settings", { detail: p.settings = saved }));
   };
   if (!p.isOwner) return;
-  $("rename").onclick = async () => { if (await rename(id, p.name)) again(); };
+  // without loading the page again, so the editor keeps your open files and undo
+  $("rename").onclick = async () => {
+    const to = await rename(id, p.name);
+    if (!to) return;
+    change();
+    $("name").textContent = p.name = to.name;
+    document.title = `${p.name} by ${p.byNick || p.by}`;
+  };
   if (p.private !== 2) $("hide").onclick = async () => {
     if (!p.private && !me.paid) return void (location.href = "/upgrade");
+    if (unsaved()) return tell("Save your changes first.", "caution");
     if (await hide(id, p.name, !p.private)) again();
   };
   $("delete").onclick = () => remove(id, p.name);

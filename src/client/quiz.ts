@@ -58,7 +58,8 @@ export function showQuiz(box: HTMLElement, course: Course, lesson: Lesson, quest
     mark(right!, true);
     if (picked[i] !== right) mark(picked[i]!, false);
     form.querySelector("fieldset")!.disabled = true;
-    form.querySelector("button")!.outerHTML = `<div class="doc" role="status"><p><b>${picked[i] === right ? "Right!" : "Not quite."}</b></p>${why ? text(why) : ""}</div>`;
+    form.querySelector("button")!.outerHTML = `<div class="doc" role="status" tabindex="-1"><p><b>${picked[i] === right ? "Right!" : "Not quite."}</b></p>${why ? text(why) : ""}</div>`;
+    form.querySelector<HTMLElement>("[role=status]")!.focus({ preventScroll: true });
     left--;
     if (score) showScore(score);
   }));

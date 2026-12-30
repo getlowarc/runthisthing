@@ -11,6 +11,7 @@ export const movePath = (path: string, from: string, to: string) => isIn(path, f
 // Which page runs first, if it isn't index.html. It's kept with the files so saves, forks and suggestions all have it too
 export const mainKey = ".main";
 export const isPjs = (path: string) => /\.pjs$/i.test(path);
+export const isP5 = (path: string) => /\.p5$/i.test(path);
 export const isPy = (path: string) => /\.py$/i.test(path);
 export const isSql = (path: string) => /\.sql$/i.test(path);
 export const isLua = (path: string) => /\.lua$/i.test(path);
@@ -20,9 +21,7 @@ export const isCpp = (path: string) => /\.(cpp|cc)$/i.test(path);
 export const isCs = (path: string) => /\.cs$/i.test(path);
 export const isGlsl = (path: string) => /\.glsl$/i.test(path);
 export const isBlocks = (path: string) => /\.blocks$/i.test(path);
-export const isPage = (path: string) => /\.html$/i.test(path) || isPjs(path) || isPy(path) || isSql(path) || isLua(path) || isRb(path) || isC(path) || isCpp(path) || isCs(path) || isGlsl(path) || isBlocks(path);
-/** Whether a page loads p5.js. p5 programs are webpages that do */
-export const usesP5 = (html: string) => /<script[^>]*[\/"'=]p5(\.min)?\.js/i.test(html);
+export const isPage = (path: string) => /\.html$/i.test(path) || isPjs(path) || isP5(path) || isPy(path) || isSql(path) || isLua(path) || isRb(path) || isC(path) || isCpp(path) || isCs(path) || isGlsl(path) || isBlocks(path);
 export const mainOf = (files: Files) => [files.get(mainKey), "index.html"].find(path => path && isPage(path) && files.has(path));
 export function setMain(files: Files, path = "") {
   const after = new Map(files);
@@ -42,8 +41,8 @@ export function list(files: Files, folder: string) {
   return [...found].sort((a, b) => +isFolder(b) - +isFolder(a) || inOrder(nameOf(a), nameOf(b)));
 }
 
-// folders stay around after their last file leaves
-const keep = (files: Map<string, string>, folder: string) => folder ? files.set(folder, "") : files;
+// folders stay around after their last file leaves. Not if there's still one named the same but for the capitals, since that can't be saved
+const keep = (files: Map<string, string>, folder: string) => !folder || [...files.keys()].some(p => p.toLowerCase().startsWith(folder.toLowerCase())) ? files : files.set(folder, "");
 
 export const add = (files: Files, path: string) => new Map(files).set(path, "");
 /** Leaves out anything that's already inside one of the others */

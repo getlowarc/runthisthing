@@ -26,9 +26,9 @@ export default async (swap: Swap) => {
     reported: data.reported, report: (reason, details) => saveReport(data.who.name, reason, details),
     pin: async (id, on) => (await api(`/programs/${id}/pin`, {}, on ? "PUT" : "DELETE")).error,
     save: async ({ nick, bio, effect, img, banner }) => {
-      const { error } = await api("/me", { nick, bio, effect, picture: programOf(img), banner: programOf(banner) }, "PUT");
+      const { data, error } = await api("/me", { nick, bio, effect, picture: programOf(img), banner: programOf(banner) }, "PUT");
       if (!error) show(await getMe());
-      return error;
+      return { data, error };
     },
   });
 };

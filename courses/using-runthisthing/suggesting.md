@@ -7,7 +7,7 @@ You fixed a bug in your fork, and the original still has it. You can send the fi
 3. Press **Suggest Changes** at the top. On a phone, it's in the **...** menu.
 4. Say what you changed, then press **Send**.
 
-The program's developers get a notification with what you wrote.
+The program's collaborators get a notification with what you wrote.
 
 It's easier to say yes to something small. If you fixed a bug and also changed all the colors, they might want one and not the other. Make a fork for each.
 
@@ -40,4 +40,4 @@ It happens, and it doesn't mean yours was bad. Maybe they want the game to be ha
 
 If you sent one by mistake, open it and press **Take It Back**.
 
-If you keep helping with the same program, they might [make you a developer](together.md).
+If you keep helping with the same program, they might [make you a collaborator](together.md).

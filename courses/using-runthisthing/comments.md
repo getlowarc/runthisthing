@@ -40,6 +40,6 @@ When you have enough, the **...** on a comment has some help:
 
 - **Mute Thread** stops the notifications from that one.
 - **Pin** keeps a comment at the top. That's only on programs you own.
-- **Developers Only** means only the people who make the program can reply.
+- **Collaborators Only** means only the people who make the program can reply.
 
 If somebody is just being mean, that isn't feedback. Here's [what to do about it](reporting.md).

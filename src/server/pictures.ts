@@ -105,6 +105,6 @@ export const checkSaved = (db: D1Database, id: string, files: string) => { if (f
 /** For the timer */
 export async function checkRest(db: D1Database, now = Date.now()) {
   if (!ask) return;
-  const { results } = await db.prepare("SELECT id FROM programs WHERE private = 0 AND unchecked BETWEEN 1 AND ? ORDER BY random() LIMIT 50").bind(now - 60000).all<{ id: string }>();
+  const { results } = await db.prepare("SELECT id FROM programs WHERE private = 0 AND unchecked > 0 AND unchecked <= ? ORDER BY random() LIMIT 50").bind(now - 60000).all<{ id: string }>();
   for (const { id } of results) await check(db, id).catch(console.error);
 }

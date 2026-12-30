@@ -4,6 +4,7 @@ import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { send, sends } from "../send.ts";
 import { format } from "./format.ts";
+import { spoiler } from "./parts.tsx";
 
 const longest = 2000;
 let pressed = false;
@@ -137,7 +138,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
         {panel === "Preview" && (
           <div className="box-panel">
             {above}
-            {text.trim() ? <div className="doc" dangerouslySetInnerHTML={{ __html: format(text) }} /> : <p className="none">Nothing to preview.</p>}
+            {text.trim() ? <div className="doc" onClick={spoiler} onKeyDown={spoiler} dangerouslySetInnerHTML={{ __html: format(text) }} /> : <p className="none">Nothing to preview.</p>}
           </div>
         )}
       </>}

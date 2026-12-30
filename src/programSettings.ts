@@ -1,5 +1,5 @@
 // What a program's developers can change about it, in its ... menu. The server uses this too, since people can send it anything
-const start = { indent: "", wrap: false, brackets: true, hints: true, rerun: true, console: false };
+const start = { indent: "", wrap: true, brackets: true, hints: true, rerun: true, console: false };
 export type Settings = typeof start;
 
 /** How far code goes in. Empty is the usual for the language */

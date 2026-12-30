@@ -60,6 +60,12 @@ function* find(text: string) {
   }
 }
 
+/** What someone typed, or "" if it's too long, blank or only has letters you can't see */
+export const typed = (text: unknown, most: number) => {
+  const nice = typeof text === "string" ? text.trim() : "";
+  return nice.length <= most && !nice.includes("\0") && /(?!\p{DI})[\p{L}\p{N}\p{P}\p{S}]/u.test(nice) ? nice : "";
+};
+
 /** Turns bad words into stars. They're ∗ and not *, since markdown would read those as bold or a line */
 export function clean(text: string) {
   let out = "", end = 0;

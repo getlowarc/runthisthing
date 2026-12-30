@@ -21,10 +21,10 @@ export const cardMenu = (e: Event, items: (id: string, button: HTMLButtonElement
   return !!b;
 };
 export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab, dots, picked }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
-  ${img ? `<img class="card-thumb" loading="lazy" src="${img}" alt="">` : `<div class="card-thumb card-empty">${icon(i)}</div>`}
+  ${img ? `<img class="card-thumb" loading="lazy" src="${img}" alt="">` : `<div class="card-thumb card-empty" ${i === "school" ? "" : `data-look="${i}"`}>${icon(i)}</div>`}
   <div class="card-info">
-    ${picked === undefined ? `<a class="card-name" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>`
-      : `<button type="button" class="card-name" aria-pressed="${picked}" title="${esc(name)}">${esc(name)}</button>${pickDot}`}
+    ${picked === undefined ? `<a class="card-name" dir="auto" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>`
+      : `<button type="button" class="card-name" dir="auto" aria-pressed="${picked}" title="${esc(name)}">${esc(name)}</button>${pickDot}`}
     ${by ? personLink(by, byNick, "card-by") : ""}
     ${counts ? `<div class="card-counts">${counts}</div>` : ""}
   </div>
@@ -60,7 +60,7 @@ export const sortHere = <C extends Card>(all: C[], sorts: Record<string, (a: C, 
 /** A program's card */
 export const toCard = (p: any): Card & { likes: number } => ({
   name: p.name, url: "/program/" + p.id, icon: typeIcon(p.type), img: p.img, by: p.by, byNick: p.byNick, likes: p.likes, newTab: true,
-  counts: count("thumb-up", p.likes, "likes") + count("git-fork", p.forks, "forks") + count("users", p.developers, "developers"),
+  counts: count("thumb-up", p.likes, "likes") + count("git-fork", p.forks, "forks") + count("users", p.developers, "collaborators"),
 });
 
 export const findPrograms = (sort: string, page = 0, q = "", type = "") => api(`/programs?sort=${sort.toLowerCase()}&page=${page}&q=${encodeURIComponent(q)}&type=${type}`);

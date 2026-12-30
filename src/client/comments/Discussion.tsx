@@ -11,7 +11,7 @@ import { talksAt } from "../page.ts";
 import { askReport, sure } from "../popup.ts";
 import { copyLink, tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
-import { Text, VoteBar, Votes } from "./parts.tsx";
+import { stopEditing, Text, VoteBar, Votes } from "./parts.tsx";
 import { voteBar } from "./settings.ts";
 import { inOrder, sorts, type Scored } from "./score.ts";
 import { mount } from "../mount.ts";
@@ -105,7 +105,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
   };
   const ask = async (what: "delete" | "report", c: Comment) => {
     if (what === "report") await askReport("comment", c.byNick || c.by, (reason, details) => report(c, reason, details));
-    else await sure("Delete this comment? You can't undo this.", "Delete", { save: () => remove(c) });
+    else if (await sure("Delete this comment? You can't undo this.", "Delete", { save: () => remove(c) })) document.querySelector<HTMLElement>(`#comment-${CSS.escape(c.id)} > .comment-body > .comment-do .btn`)?.focus();
   };
 
   const top = inOrder(all.filter(c => !c.parent && (!c.deleted || repliesTo(c.id).length)), sort);
@@ -151,7 +151,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
   const box = useRef<HTMLElement>(null);
   const busy = useRef(false);
   const change: Change = async (id, to) => {
-    if (busy.current) return "";
+    if (busy.current) return to.text === undefined ? "" : "That was too fast. Wait a second, then try again.";
     busy.current = true;
     const error = await shared.change(id, to);
     busy.current = false;
@@ -159,6 +159,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
     return error;
   };
   const mine = c.by === user, shown = c.byNick || c.by;
+  const stop = () => stopEditing(box.current, () => setEditing(false));
   const develops = !!user && developers.includes(user);
   const canReply = !talksAt() && (thread.locked ? develops : !!user);
 
@@ -176,7 +177,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
   const items: Item[] = [
     ["Copy Link", () => copyLink(location.href.split("#")[0] + "#comment-" + c.id)],
     ...(user ? [[thread.muted ? "Unmute Thread" : "Mute Thread", () => change(thread.id, { muted: !thread.muted })]] satisfies Item[] : []),
-    ...(develops && !c.parent ? [[c.locked ? "Let Everyone Reply" : "Developers Only", () => change(c.id, { locked: !c.locked })]] satisfies Item[] : []),
+    ...(develops && !c.parent ? [[c.locked ? "Let Everyone Reply" : "Collaborators Only", () => change(c.id, { locked: !c.locked })]] satisfies Item[] : []),
     ...(canPin && !c.parent ? [[c.pinned ? "Unpin" : "Pin", () => change(c.id, { pinned: !c.pinned })]] satisfies Item[] : []),
     ...(mine
       ? [["Edit", () => setEditing(true)], ["Delete", () => ask("delete", c)]] satisfies Item[]
@@ -197,17 +198,17 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
               <time dateTime={c.at.toISOString()} title={c.at.toLocaleString()}>{ago(c.at)}</time>
               {c.edited && <span title={c.edited.toLocaleString()}> (edited)</span>}
               {c.pinned && " · Pinned"}
-              {c.locked && " · Developers only"}
+              {c.locked && " · Collaborators only"}
               {c.muted && " · Muted"}
             </span>
-            {c.by === owner ? <span className="badge">{ownerIs}</span> : c.developer && <span className="badge">dev</span>}
+            {c.by === owner ? <span className="badge">{ownerIs}</span> : c.developer && <span className="badge">collab</span>}
             {c.team && <span className="badge">team</span>}
             <button className="btn btn-icon" aria-label={"Options for this comment by " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
           </div>
           {editing
-            ? <CommentBox label="Edit your comment" button="Save" start={c.text} onCancel={() => setEditing(false)} onSend={async text => {
+            ? <CommentBox label="Edit your comment" button="Save" start={c.text} onCancel={stop} onSend={async text => {
                 const error = text === c.text ? "" : await change(c.id, { text, edited: new Date() });
-                if (!error) setEditing(false);
+                if (!error) stop();
                 return error;
               }} />
             : <Text text={c.text} />}

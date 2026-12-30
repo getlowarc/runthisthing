@@ -11,7 +11,7 @@ import { createRunner } from "../runner.ts";
 import { readDraft } from "./draft.ts";
 import { Editor, type States } from "./Editor.tsx";
 import "./editor.css";
-import { add, isBlocks, isFolder, isIn, isPage, mainOf, move, movePath, nameError, nameOf, parentOf, remove, setMain, usesP5, type Files } from "./files.ts";
+import { add, isBlocks, isFolder, isIn, isPage, mainOf, move, movePath, nameError, nameOf, parentOf, remove, setMain, type Files } from "./files.ts";
 import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
 import { useSaving, type Saved } from "./saving.tsx";
@@ -43,7 +43,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const saving = useSaving(files, saved, draft, () => runner.current?.picture() ?? Promise.resolve(still.current), (...both) => onCombine(...both));
   const [tabs, setTabs] = useState(() => {
     const main = mainOf(files);
-    return main ? [files.has("sketch.js") && usesP5(files.get(main)!) ? "sketch.js" : main] : [];
+    return main ? [main] : [];
   });
   const [active, setActive] = useState<string | undefined>(tabs[0]);
   const [shown, setShown] = useShown("program");

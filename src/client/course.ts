@@ -35,8 +35,9 @@ export default async (swap: Swap) => {
     <nav class="lesson-go" aria-label="Lessons">${go(course.lessons[at - 1], "Back", "btn-second")}${asks || lesson.project ? "" : `<button class="btn btn-second" id="finish"><span>${icon("circle-check")}Finished</span></button>`}${go(course.lessons[at + 1], "Next", "btn-main")}</nav>
     ${asks ? "" : `<section class="lesson-talk"><h2>Discussion<span class="quiet" id="count"></span></h2><div id="talk"></div></section>`}`;
   if (asked) return void (tell(asked.error) || showQuiz($("quiz"), course, lesson, asked.data));
-  void examples(box, course, lesson.id, !!me.name);
-  void talk(`/lessons/${id}.${part}/comments`, me);
+  const shown = examples(box, course, lesson.id, !!me.name).catch(console.error);
+  // examples push the comments down, so a link to one waits for them
+  void Promise.resolve(location.hash && shown).then(() => talk(`/lessons/${id}.${part}/comments`, me));
   if (lesson.project) {
     const { openExample } = await here(import("./editor/Example.tsx")), [start, goals] = await here(Promise.all([filesOf(course, lesson.id + "/"), goalsOf(course, lesson.id)]));
     return openExample($("project"), { id: `${id}/${part}`, name: lesson.name, start, signedIn: !!me.name, goals, onDone: async () => {

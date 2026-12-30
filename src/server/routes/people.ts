@@ -194,7 +194,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       SELECT c.id, c.text, c.created, c.edited, c.parent IS NOT NULL AS reply, c.program, c.lesson, p.name AS programName, a.name AS postBy, a.nick AS postNick,
         1 + (SELECT coalesce(sum(vote), 0) FROM comment_votes WHERE comment = c.id AND ${counts("comment_votes.person")}) AS score
       FROM comments c LEFT JOIN programs p ON p.id = c.program LEFT JOIN posts w ON w.id = c.post LEFT JOIN people a ON a.id = w.author
-      WHERE c.author = (SELECT id FROM people WHERE name = ?1) AND c.deleted = 0 AND (c.program IS NULL OR c.program IN (SELECT id FROM programs WHERE private = 0))
+      WHERE c.author = (SELECT id FROM people WHERE name = ?1) AND c.deleted = 0 AND (c.program IS NULL OR EXISTS (SELECT 1 FROM programs x WHERE x.id = c.program AND x.private = 0))
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2 AND closed IS NULL)
       ORDER BY ${req.query.sort === "top" ? "score DESC," : ""} c.created DESC, c.id DESC LIMIT 31 OFFSET ?3`).bind(req.params.name, await userId(req) ?? "", page * 30).all();
     res.json({ comments: results.slice(0, 30), more: results.length > 30 });
@@ -206,7 +206,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img,
         (SELECT ${img} FROM programs p WHERE p.id = people.banner) AS banner,
         (SELECT count(*) FROM posts WHERE author = people.id) AS posts,
-        (SELECT count(*) FROM comments c WHERE c.author = people.id AND c.deleted = 0 AND (c.program IS NULL OR c.program IN (SELECT id FROM programs WHERE private = 0))) AS comments
+        (SELECT count(*) FROM comments c WHERE c.author = people.id AND c.deleted = 0 AND (c.program IS NULL OR EXISTS (SELECT 1 FROM programs x WHERE x.id = c.program AND x.private = 0))) AS comments
       FROM people WHERE name = ?1`).bind(req.params.name, viewer).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that username.", team: !!await db.prepare("SELECT 1 FROM teams WHERE name = ?").bind(req.params.name).first() });
     const [{ results: programs }, { results: related }, blocked, reported, { results: teams }, { results: followedTeams }] = await Promise.all([

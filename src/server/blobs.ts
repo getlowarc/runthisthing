@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
-import { isBlocks, isC, isCpp, isCs, isGlsl, isLua, isPjs, isPy, isRb, isSql, usesP5 } from "../client/editor/files.ts";
+import { isBlocks, isC, isCpp, isCs, isGlsl, isLua, isP5, isPjs, isPy, isRb, isSql } from "../client/editor/files.ts";
 
 /** A whole piece of code that others can be stored as changes to */
 type Root = { id: number; text: string };
@@ -48,7 +48,7 @@ const typeOf = (code: string) => {
   const asked = /"\.main":("(?:[^"\\]|\\.)*")/.exec(code)?.[1], main = asked ?? '"index.html"', at = code.indexOf(main + ":");
   if (at < 0) return;
   const path = JSON.parse(main);
-  return isPjs(path) ? "pjs" : isPy(path) ? "python" : isSql(path) ? "sql" : isLua(path) ? "lua" : isRb(path) ? "ruby" : isC(path) ? "c" : isCpp(path) ? "cpp" : isCs(path) ? "csharp" : isGlsl(path) ? "shader" : isBlocks(path) ? "blocks" : usesP5(/^"(?:[^"\\]|\\.)*/.exec(code.slice(at + main.length + 1, at + 20_000))?.[0] ?? "") ? "p5" : undefined;
+  return isPjs(path) ? "pjs" : isP5(path) ? "p5" : isPy(path) ? "python" : isSql(path) ? "sql" : isLua(path) ? "lua" : isRb(path) ? "ruby" : isC(path) ? "c" : isCpp(path) ? "cpp" : isCs(path) ? "csharp" : isGlsl(path) ? "shader" : isBlocks(path) ? "blocks" : undefined;
 };
 
 export function codeBlob(text: string, root?: Root): Blob {

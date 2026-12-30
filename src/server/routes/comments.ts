@@ -2,12 +2,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { counts, effectOf, mention, report, talksAt, tooNew } from "../things.ts";
-import { clean } from "../words.ts";
+import { clean, typed } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
 import { moderators } from "./reports.ts";
 
 export const flag = (x: unknown) => x === true || x === false;
-export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? clean(text.trim()) : "";
+export const textFrom = (text: unknown) => clean(typed(text, 2000));
 export const badText = (what: string) => `${what} are 1 to 2000 letters.`;
 
 // what's different between them. Only programs have developers. team is the teams it's on, and pins is who can pin
