@@ -1,7 +1,7 @@
 // Teams: the leader picks captains and edits or deletes the team, captains invite, let in and remove members
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type Response } from "express";
-import { report } from "../things.ts";
+import { onlineTo, report } from "../things.ts";
 import { badName, clean, isBad } from "../words.ts";
 import { card, img } from "./programs.ts";
 
@@ -23,15 +23,18 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     return team && { ...team, me, rank: rank[team.role] ?? 0 };
   };
 
+  const leads = async (person: string) => (await db.prepare("SELECT count(*) AS n FROM team_members WHERE person = ? AND role = 'leader'").bind(person).first<{ n: number }>())!.n;
+  const tooMany = { error: "You can lead up to 10 teams." };
+
   // only captains and up see who's waiting
   const waiting = (table: string, { id, rank }: { id: number; rank: number }) => db.prepare(`SELECT o.name, o.nick, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img
-    FROM ${table} i JOIN people o ON o.id = i.person WHERE i.team = ? AND ? >= 2 ORDER BY i.created DESC`).bind(id, rank).all();
+    FROM ${table} i JOIN people o ON o.id = i.person WHERE i.team = ?1 AND ?2 >= 2 AND i.person NOT IN (SELECT person FROM team_members WHERE team = ?1) ORDER BY i.created DESC`).bind(id, rank).all();
 
   router.get("/teams", async (req, res) => {
     const me = await userId(req) ?? "";
     const [mine, invites] = await Promise.all([
       db.prepare(yourTeams).bind(me).all(),
-      db.prepare(`SELECT t.name, t.bio, (SELECT ${img} FROM programs p WHERE p.id = t.picture) AS img, i.created FROM team_invites i JOIN teams t ON t.id = i.team WHERE i.person = ? ORDER BY i.created DESC`).bind(me).all(),
+      db.prepare(`SELECT t.name, t.bio, (SELECT ${img} FROM programs p WHERE p.id = t.picture) AS img, i.created FROM team_invites i JOIN teams t ON t.id = i.team WHERE i.person = ?1 AND NOT EXISTS (SELECT 1 FROM team_members WHERE team = t.id AND person = ?1) ORDER BY i.created DESC`).bind(me).all(),
     ]);
     res.json({ teams: mine.results, invites: invites.results });
   });
@@ -45,7 +48,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     if (isBad(name)) return void res.status(400).json({ error: badName });
     if (reserved.test(name) || await db.prepare("SELECT 1 FROM people WHERE name = ?").bind(name).first()) return void res.status(409).json({ error: "That name is taken." });
     if (!await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(me).first()) return void res.status(403).json({ error: "Pick a username first." });
-    if ((await db.prepare("SELECT count(*) AS n FROM team_members WHERE person = ? AND role = 'leader'").bind(me).first<{ n: number }>())!.n >= 10) return void res.status(403).json({ error: "You can lead up to 10 teams." });
+    if (await leads(me) >= 10) return void res.status(403).json(tooMany);
     try {
       await db.batch([
         db.prepare("INSERT INTO teams (name, bio, open) VALUES (?, ?, ?)").bind(name, clean(bio.trim()), +(open === true)),
@@ -62,9 +65,10 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     const team = await where(req);
     if (!team) return void res.status(404).json({ error: "There's no team with that name." });
     const [info, members, programs, invited, invites, reported, asked, requests] = await Promise.all([
-      db.prepare(`SELECT t.name, t.bio, t.created, t.open, (SELECT ${img} FROM programs p WHERE p.id = t.picture) AS img, (SELECT ${img} FROM programs p WHERE p.id = t.banner) AS banner FROM teams t WHERE t.id = ?`).bind(team.id).all(),
-      db.prepare(`SELECT o.name, o.nick, m.role, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_members m JOIN people o ON o.id = m.person
-        WHERE m.team = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'captain' THEN 1 ELSE 2 END, m.joined`).bind(team.id).all(),
+      db.prepare(`SELECT t.name, t.bio, t.created, t.open, (SELECT ${img} FROM programs p WHERE p.id = t.picture) AS img, (SELECT ${img} FROM programs p WHERE p.id = t.banner) AS banner,
+        (SELECT count(*) FROM team_follows WHERE team = t.id) AS followers, EXISTS (SELECT 1 FROM team_follows WHERE team = t.id AND person = ?2) AS following FROM teams t WHERE t.id = ?1`).bind(team.id, team.me).all(),
+      db.prepare(`SELECT o.name, o.nick, m.role, ${onlineTo("o", "?2")} AS online, ?3 = 3 AND EXISTS (SELECT 1 FROM team_invites WHERE team = m.team AND person = o.id) AS offered, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_members m JOIN people o ON o.id = m.person
+        WHERE m.team = ?1 ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'captain' THEN 1 ELSE 2 END, m.joined`).bind(team.id, team.me, team.rank).all(),
       db.prepare(`SELECT ${card} FROM team_programs t JOIN programs p ON p.id = t.program WHERE t.team = ? AND p.private = 0 ORDER BY t.added DESC`).bind(team.id).all(),
       db.prepare("SELECT 1 FROM team_invites WHERE team = ? AND person = ?").bind(team.id, team.me).all(),
       waiting("team_invites", team),
@@ -130,11 +134,34 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     res.json({});
   });
 
+  // an invite for someone who's already on the team is to lead it, one at a time. Joining says yes, and the old leader's a captain after
+  const offers = "DELETE FROM team_invites WHERE team = ?1 AND person IN (SELECT person FROM team_members WHERE team = ?1)";
+  router.put("/teams/:name/leader", async (req, res) => {
+    const team = await where(req);
+    if (team?.rank !== 3) return void res.status(403).json({ error: "Only the leader can do that." });
+    const who = await db.prepare(`SELECT o.id FROM team_members m JOIN people o ON o.id = m.person WHERE m.team = ?1 AND o.name = ?2 AND o.id <> ?3
+      AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, o.id) AND blocked IN (?3, o.id))`).bind(team.id, String(req.body?.name ?? ""), team.me).first<{ id: string }>();
+    if (!who) return void res.status(403).json({ error: "You can't make them the leader." });
+    await db.batch([db.prepare(offers).bind(team.id), db.prepare("INSERT INTO team_invites (team, person) VALUES (?, ?)").bind(team.id, who.id)]);
+    res.json({});
+  });
+
   // you're in if they invited you or it's open. Otherwise it asks. Not if you and the leader blocked each other
   router.post("/teams/:name/join", async (req, res) => {
     const team = await where(req);
     if (!team) return void res.status(404).json({ error: "There's no team with that name." });
     if (!team.me) return void res.status(401).json({ error: "Sign in to join teams." });
+    if (team.rank) {
+      const offered = `EXISTS (SELECT 1 FROM team_invites WHERE team = ?1 AND person = ?2)`;
+      if (!await db.prepare(`SELECT 1 WHERE ${offered}`).bind(team.id, team.me).first()) return void res.status(409).json({ error: "You're already on the team." });
+      if (await leads(team.me) >= 10) return void res.status(403).json(tooMany);
+      await db.batch([
+        db.prepare(`UPDATE team_members SET role = 'captain' WHERE team = ?1 AND role = 'leader' AND ${offered}`).bind(team.id, team.me),
+        db.prepare(`UPDATE team_members SET role = 'leader' WHERE team = ?1 AND person = ?2 AND ${offered}`).bind(team.id, team.me),
+        db.prepare(offers).bind(team.id),
+      ]);
+      return void res.json({ joined: true });
+    }
     const can = `EXISTS (SELECT 1 FROM people WHERE id = ?2) AND NOT EXISTS (SELECT 1 FROM team_members WHERE team = ?1 AND person = ?2)
       AND NOT EXISTS (SELECT 1 FROM blocks b JOIN team_members l ON l.team = ?1 AND l.role = 'leader' WHERE b.person IN (?2, l.person) AND b.blocked IN (?2, l.person))`;
     await db.batch([
@@ -172,6 +199,21 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
   router.put("/teams/:name/pin", pin(1));
   router.delete("/teams/:name/pin", pin(0));
 
+  // puts the team's posts in your News
+  router.put("/teams/:name/follow", async (req, res) => {
+    const team = await where(req);
+    if (!team) return void res.status(404).json({ error: "There's no team with that name." });
+    if (!team.me) return void res.status(401).json({ error: "Sign in to follow teams." });
+    const { meta } = await db.prepare("INSERT INTO team_follows (team, person) SELECT ?1, id FROM people WHERE id = ?2 ON CONFLICT DO UPDATE SET person = excluded.person").bind(team.id, team.me).run();
+    if (!meta.changes) return void res.status(403).json({ error: "Pick a username first." });
+    res.json({});
+  });
+  router.delete("/teams/:name/follow", async (req, res) => {
+    const team = await where(req);
+    await db.prepare("DELETE FROM team_follows WHERE team = ? AND person = ?").bind(team?.id ?? 0, team?.me ?? "").run();
+    res.json({});
+  });
+
   router.put("/teams/:name/members/:person", async (req, res) => {
     const team = await where(req), { role } = req.body ?? {};
     if (role !== "captain" && role !== "member") return void res.status(400).json({ error: "That request doesn't look right." });
@@ -188,7 +230,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     const { meta } = await db.prepare(`DELETE FROM team_members WHERE team = ?1 AND person = (SELECT id FROM people WHERE name = ?2) AND role <> 'leader'
       AND (person = ?3 OR ?4 > CASE role WHEN 'captain' THEN 2 ELSE 1 END AND ?4 >= 2)`).bind(team.id, req.params.person, team.me, team.rank).run();
     if (!meta.changes) return void res.status(403).json({ error: team.rank === 3 && await db.prepare("SELECT 1 FROM people WHERE id = ? AND name = ?").bind(team.me, req.params.person).first()
-      ? "The leader can't leave. Delete the team instead." : "You can't remove them." });
+      ? "Make someone else the leader first, or delete the team." : "You can't remove them." });
     res.json({});
   });
 

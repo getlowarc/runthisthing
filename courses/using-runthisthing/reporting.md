@@ -5,7 +5,7 @@ Most people here are nice. Sometimes one isn't, and you don't have to put up wit
 | What's going on | What to do |
 | --- | --- |
 | Too many notifications | Mute the post or thread, or turn some off in [Settings](/settings) |
-| You don't want to see a post | Hide it |
+| You don't want to see a post | Hide it. **Show It** in [Settings](/settings) brings it back |
 | Someone won't leave you alone | Block them |
 | Something breaks the [Guidelines](/legal#guidelines) | Report it |
 
@@ -37,7 +37,7 @@ Open their profile, press **...**, then **Block**. After that:
 
 Nobody tells them you did it. They can still see your public programs, like everyone else can.
 
-Changed your mind? Go back to their profile and press **Unblock**.
+Everyone you blocked is in [Settings](/settings), under **Privacy**. Changed your mind? Press **Unblock** there, or on their profile.
 
 ## If It's Serious
 

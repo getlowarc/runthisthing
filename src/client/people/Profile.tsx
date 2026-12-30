@@ -22,16 +22,20 @@ import { mount } from "../mount.ts";
 import { TeamCards, teamSorts } from "./Teams.tsx";
 import { esc, nickname } from "../page.ts";
 
-export type Person = { name: string; nick?: string; bio: string; img?: string; banner?: string; effect?: string };
+export type Person = { name: string; nick?: string; bio: string; img?: string; banner?: string; effect?: string; online?: number };
+type FollowedTeam = { name: string; bio: string; img?: string; you: number };
 type View = "friends" | "followers" | "following";
 type Props = {
   user?: string;
   nick?: string;
   img?: string;
   paid?: boolean;
+  moderator?: boolean;
   who: Person & { joined: Date; posts: number; comments: number };
   programs: (CardInfo & { likes: number; at: Date; fork: boolean; pinned: boolean })[];
   teams: TeamInfo[];
+  followedTeams?: FollowedTeam[];
+  followTeam?: (name: string, on: boolean) => Promise<string>;
   people: Person[];
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>;
@@ -45,16 +49,17 @@ type Props = {
 };
 
 const step = 24;
-const filters = { programs: ["Recent", "Top", "Forks", "Collabs"], posts: ["Recent", "Top"], comments: ["Recent", "Top"], teams: teamSorts };
+const filters = { programs: ["Recent", "Top", "Forks", "Collabs"], posts: ["Recent", "Top"], comments: ["Recent", "Top"], teams: teamSorts, liked: ["Recent", "Top"] };
 type Kind = keyof typeof filters;
-const kinds = Object.keys(filters) as Kind[];
+const allKinds = Object.keys(filters) as Kind[];
 const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The username, nickname or bio isn't appropriate", "Pretending to be someone else", "Under 13", ...urgent, "Something else"];
 
-export function Profile({ user, nick, img, paid, who: start, programs: startPrograms, teams, people, lists, bonds: old, save, pin, follow, blocked, block, reported, report }: Props) {
+export function Profile({ user, nick, img, paid, moderator, who: start, programs: startPrograms, teams, followedTeams = [], followTeam, people, lists, bonds: old, save, pin, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);
   const [programs, setPrograms] = useState(startPrograms);
   const [bonds, setBonds] = useState(old);
+  const [theirTeams, setTheirTeams] = useState(followedTeams);
   const [hash, setHash] = useState(location.hash);
   const [sort, setSort] = useState("Recent");
   const [max, setMax] = useState(step);
@@ -67,6 +72,7 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
   };
   const mine = !!user && user === start.name, shown = who.nick || who.name;
   const bond = bonds[start.name] ?? strangers;
+  const kinds = mine ? allKinds : allKinds.filter(k => k !== "liked");
   const view = views.find(v => hash === "#" + v), kind = kinds.find(k => hash === "#" + k) ?? "programs";
   const choices = kind === "programs" && mine && (paid || programs.some(p => p.private)) ? [...filters.programs, "Private"] : filters[kind];
   const filter = choices.includes(sort) ? sort : "Recent";
@@ -90,6 +96,13 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
     return error ?? "";
   };
 
+  const setTeam = async (name: string, on: boolean) => {
+    const put = (you: number) => setTheirTeams(all => all.map(t => t.name === name ? { ...t, you } : t));
+    put(+on);
+    const error = await followTeam?.(name, on);
+    if (error) { put(+!on); tell(error); }
+  };
+
   const setPin = async (id: string, pinned: boolean) => {
     const put = (pinned: boolean) => setPrograms(all => all.map(p => p.id === id ? { ...p, pinned } : p));
     put(pinned);
@@ -103,9 +116,11 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
     const you = user && has({ you: bond.them, them: bond.you }) ? [user] : []; // from their side
     return [...you, ...lists[v].filter(n => n !== user)];
   };
+  const teamsIn = (v: View) => v === "following" ? theirTeams.filter(t => !mine || t.you) : [];
   const rank = (n: string) => { const b = bonds[n] ?? strangers; return best(b) ? 2 : friends(b) ? 1 : 0; };
   // only listed when you open it, so people don't vanish while you're unfollowing
   const listed = useMemo(() => view && list(view).sort((a, b) => rank(b) - rank(a)), [view]);
+  const listedTeams = useMemo(() => view ? teamsIn(view).map(t => t.name) : [], [view]);
 
   const sorted = programs.filter(p => filter === "Private" ? p.private : filter === "Forks" ? p.fork : filter !== "Collabs" || p.by !== who.name).sort((a, b) => +b.pinned - +a.pinned || (filter === "Top" ? b.likes - a.likes : +b.at - +a.at));
   const total = (key: "likes" | "forks") => programs.reduce((n, p) => n + (p[key] ?? 0), 0);
@@ -136,14 +151,14 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
         <Avatar name={shown} img={who.img} />
         <div className="profile-name">
           <h1><Nick text={shown} effect={who.effect} /></h1>
-          <span className="quiet">@{who.name}{user && !mine && status(bond) && " · " + status(bond)}</span>
+          <span className="quiet">@{who.name}{user && !mine && status(bond) && " · " + status(bond)}{!!who.online && " · Online"}</span>
         </div>
         <div className="profile-do">
           {mine && <button className="btn btn-second" aria-label="Edit" onClick={() => edit(who, programs.filter(p => !p.private), async to => {
               const error = await save?.(to);
               if (!error) setWho({ ...who, ...to });
               return error;
-            }, paid)}><span><Icon svg={icons.pencil} /><span className="word">Edit</span></span></button>}
+            }, paid, moderator)}><span><Icon svg={icons.pencil} /><span className="word">Edit</span></span></button>}
           {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setFollow(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
           <button className="btn btn-icon" aria-label={"Options for " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
         </div>
@@ -151,7 +166,7 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
       {who.bio && <p className="profile-bio">{who.bio}</p>}
       <nav className="profile-stats" aria-label="People">
         {views.map(v => {
-          const n = list(v).length;
+          const n = list(v).length + teamsIn(v).length;
           return <a key={v} href={"#" + v} aria-current={v === view ? "page" : undefined}><b>{compact(n)}</b> {n === 1 && v !== "following" ? v.slice(0, -1) : v}</a>;
         })}
       </nav>
@@ -168,13 +183,13 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
       </> : <nav className="tabs" aria-label="What they made">
         {kinds.map(k => <a key={k} className="btn" href={"#" + k} aria-current={k === kind ? "page" : undefined}><span>{k[0]!.toUpperCase() + k.slice(1)}</span></a>)}
       </nav>}
-      {!view && (kind === "programs" ? programs.length : kind === "teams" ? teams.length : who[kind]) > 1 && (
+      {!view && (kind === "programs" ? programs.length : kind === "teams" ? teams.length : kind === "liked" ? 2 : who[kind]) > 1 && (
         <Picks label="Sort" words={choices} now={filter} onPick={s => { setSort(s); setMax(step); }} />
       )}
     </div>
 
     {listed ? <>
-      {!listed.length && <p className="none">Nobody yet.</p>}
+      {!listed.length && !listedTeams.length && <p className="none">Nobody yet.</p>}
       <ul className="person-list">
         {listed.map(n => {
           const p = people.find(x => x.name === n) ?? { name: n, bio: "" } as Person;
@@ -183,17 +198,28 @@ export function Profile({ user, nick, img, paid, who: start, programs: startProg
             <li key={n}>
               <Avatar name={p.nick || n} img={p.img} who={n} />
               <div>
-                <PersonLink name={n} nick={p.nick} /> <span className="quiet">{n === user ? "You" : user && status(b)}</span>
+                <PersonLink name={n} nick={p.nick} /> <span className="quiet">{n === user ? "You" : [user && status(b), p.online && "Online"].filter(Boolean).join(" · ")}</span>
                 {p.bio && <p className="quiet">{p.bio}</p>}
               </div>
               {user && n !== user && <button className="btn btn-second" aria-label={`${followWord(b)} ${p.nick || n}`} onClick={() => setFollow(n, toggle(b))}><span>{followWord(b)}</span></button>}
             </li>
           );
         })}
+        {theirTeams.filter(t => listedTeams.includes(t.name)).map(t => (
+          <li key={"team " + t.name}>
+            <Avatar name={t.name} img={t.img} />
+            <div>
+              <a href={"/team/" + encodeURIComponent(t.name)}>{t.name}</a> <span className="quiet">Team</span>
+              {t.bio && <p className="quiet">{t.bio}</p>}
+            </div>
+            {user && <button className="btn btn-second" aria-label={`${t.you ? "Unfollow" : "Follow"} ${t.name}`} onClick={() => setTeam(t.name, !t.you)}><span>{t.you ? "Unfollow" : "Follow"}</span></button>}
+          </li>
+        ))}
       </ul>
     </> : kind === "posts" ? <Posts key={filter} by={who.name} sort={filter} show={start => <News user={user} nick={nick} img={img} bonds={bonds} follow={setFollow} programs={mine ? programs : []} start={start} plain saves />} />
     : kind === "comments" ? <Comments key={filter} by={who.name} sort={filter} />
-    : kind === "teams" ? <TeamCards teams={teams} sort={filter} mine={mine} /> : <>
+    : kind === "teams" ? <TeamCards teams={teams} sort={filter} mine={mine} />
+    : kind === "liked" ? <Liked sort={filter} /> : <>
       {!sorted.length && <p className="none">No {filter === "Private" ? "private programs" : filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
       <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} onPin={mine ? () => setPin(p.id!, !p.pinned) : undefined} />)}</div>
       {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
@@ -206,6 +232,19 @@ function Posts({ by, sort, show }: { by: string; sort: string; show: (start: Pos
   const [got, setGot] = useState<Post[]>();
   useEffect(() => void loadPosts({ by, sort: sort.toLowerCase() }).then(({ posts, error }) => tell(error) || setGot(posts)), []);
   return got && show(got);
+}
+
+function Liked({ sort }: { sort: string }) {
+  const [all, setAll] = useState<(CardInfo & { likes: number })[]>();
+  const [max, setMax] = useState(step);
+  useEffect(() => setMax(step), [sort]);
+  useEffect(() => void api("/programs/liked").then(({ data, error }) => tell(error) || setAll(data.map((p: any) => ({ ...p, url: "/program/" + p.id })))), []);
+  if (!all) return null;
+  return <>
+    {!all.length && <p className="none">No liked programs yet.</p>}
+    <div className="cards">{(sort === "Top" ? all.toSorted((a, b) => b.likes - a.likes) : all).slice(0, max).map(p => <Card key={p.url} {...p} />)}</div>
+    {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
+  </>;
 }
 
 type Said = { id: number; text: string; created: number; edited?: number; reply: number; program?: string; programName?: string; lesson?: string; postBy?: string; postNick?: string; score: number };
@@ -244,14 +283,14 @@ function Comments({ by, sort }: { by: string; sort: string }) {
   </>;
 }
 
-const edit = (who: Person & { joined: Date }, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean) => {
+const edit = (who: Person & { joined: Date }, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean, moderator?: boolean) => {
   const now = (who.effect ?? "").split(" "), pick = (name: string, all: Record<string, string>) =>
     `<label>${name} <select name="${name.toLowerCase()}"><button><selectedcontent></selectedcontent></button>${Object.entries({ "": "None", ...all }).map(([key, word]) => `<option value="${key}" ${now.includes(key) ? "selected" : ""}>${nickname(word, key)}</option>`).join("")}</select></label>`;
-  const { beta, ...most } = colors, value = (box: HTMLElement, name: string) => box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value;
+  const { beta, mod, ...most } = colors, value = (box: HTMLElement, name: string) => box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value;
   const images = pickImages(programs, who, paid ? box => nickname(value(box, "nick").trim() || who.name, lookOf(value(box, "color"), value(box, "effect"))) : undefined);
   const nick = `<label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>`;
   return ask(`<h2>Edit Your Profile</h2>${images.html}
-    ${paid ? `<div class="ask-row nick-row">${nick}${pick("Color", isBeta(who.joined) ? colors : most)}${pick("Effect", effects)}</div>` : nick}
+    ${paid ? `<div class="ask-row nick-row">${nick}${pick("Color", { ...most, ...isBeta(who.joined) && { beta }, ...moderator && { mod } })}${pick("Effect", effects)}</div>` : nick}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
     <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
     wide: true, fill: images.fill,

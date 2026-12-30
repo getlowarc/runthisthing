@@ -1,10 +1,11 @@
 import { api, call } from "./account/account.ts";
 import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
-import { noteKinds } from "../noteKinds.ts";
+import { newsKinds, noteKinds } from "../noteKinds.ts";
 import { money } from "../promos.ts";
-import { $, getMe, leave, picks, type Me } from "./page.ts";
-import { profileOf } from "./people/bond.ts";
+import { $, avatar, esc, getMe, leave, personLink, picks, type Me } from "./page.ts";
+import { pickPeople } from "./pick.ts";
+import { profileOf, saveBlock } from "./people/bond.ts";
 import { showPresets } from "./presets.ts";
 import { ask, buttons, sure } from "./popup.ts";
 import { button, make } from "./program/parts.ts";
@@ -51,6 +52,45 @@ function askNotes(me: Me) {
   });
 }
 
+function askNews(me: Me) {
+  const was: string[] = JSON.parse(me.newsOff ?? "[]"), kinds = Object.entries(newsKinds);
+  return ask(`<h2>News</h2><fieldset><legend>Activity</legend>${kinds.map(([kind, label]) => `<label><input type="checkbox" name="${kind}" ${was.includes(kind) ? "" : "checked"}> ${label}</label>`).join("")}</fieldset>${buttons("Save")}`, {
+    save: async get => {
+      const off = kinds.map(([kind]) => kind).filter(kind => !get(kind)), { error } = await call("/me/news", { off }, "PUT");
+      if (!error) me.newsOff = JSON.stringify(off);
+      return error;
+    },
+  });
+}
+
+/** Everyone you blocked and the posts you hid, with a way to undo each one */
+async function showHidden(me: Me) {
+  const { data, error } = await api("/me/hidden");
+  if (tell(error)) return;
+  const { people, posts } = data as { people: { name: string; nick: string; img?: string }[]; posts: { id: number; text: string; by: string; byNick: string }[] };
+  const undo = (word: string, about: string, value: string | number) => `<button type="button" class="btn btn-second can-load" value="${value}" aria-label="${word} ${esc(about)}"><span>${word}</span></button>`;
+  $("blocked").innerHTML = people.map(p => `<li>${avatar(p.nick || p.name, p.img, p.name)}<div>${personLink(p.name, p.nick)}</div>${undo("Unblock", p.nick || p.name, p.name)}</li>`).join("") || `<li class="none">Nobody yet.</li>`;
+  $("hidden-box").hidden = !posts.length;
+  let line = esc;
+  if (posts.length) try { line = (await import("./comments/format.ts")).brief; } catch {} // then it's plain
+  $("hidden-posts").innerHTML = posts.map(p => `<li><div>${personLink(p.by, p.byNick)}<p class="quiet cut">${line(p.text)}</p></div>${undo("Show It", `post by ${p.byNick || p.by}`, p.id)}</li>`).join("");
+  const onUndo = (list: HTMLElement, go: (value: string) => Promise<{ error: string }>) => {
+    list.onclick = async e => {
+      const b = (e.target as Element).closest<HTMLButtonElement>("button[value]");
+      if (b && await send(b, () => go(b.value))) await showHidden(me);
+    };
+  };
+  onUndo($("blocked"), async name => ({ error: await saveBlock(name, false) }));
+  onUndo($("hidden-posts"), id => api("/posts/" + id, { hidden: false }, "PATCH"));
+  $("block").onclick = async () => {
+    if (await pickPeople({ me: me.name!, taken: [{ name: me.name!, nick: "" }, ...people], title: "Block People", word: "Block", icon: "x", save: async names => {
+      const wrong = (await Promise.all(names.map(name => saveBlock(name, true)))).find(error => error);
+      if (wrong) void showHidden(me); // some of them might have worked
+      return wrong;
+    } })) await showHidden(me);
+  };
+}
+
 declare const setTheme: () => void; // from theme.js
 
 export default async (swap: Swap) => {
@@ -70,7 +110,7 @@ export default async (swap: Swap) => {
   swap(me.name || error ? me : { ...me, name: session.user.email, programs: [] });
   if (tell(error || broke)) return document.querySelector("main")!.replaceChildren();
   $("now").textContent = session.user.email;
-  $("username").hidden = $("profile-group").hidden = $("notes-group").hidden = !me.name;
+  $("username").hidden = $("profile-group").hidden = $("notes-group").hidden = $("news-group").hidden = $("privacy-group").hidden = !me.name;
   $("username-now").textContent = "@" + me.name;
   if (problem || oldLink) tell(problem || "That link doesn't work anymore.");
 
@@ -107,7 +147,15 @@ export default async (swap: Swap) => {
   });
   showPresets($("presets"));
 
+  const showOnline = () => picks($("online"), "Show When I'm Online", ["On", "Off"], me.showsOnline ? "On" : "Off", async word => {
+    const { error } = await call("/me/online", { on: word === "On" }, "PUT");
+    if (error) { tell(error); showOnline(); } // it has to say what's really saved
+    else me.showsOnline = +(word === "On");
+  });
+  showOnline();
   $("notes-open").onclick = () => askNotes(me);
+  $("news-open").onclick = () => askNews(me);
+  if (me.name) void showHidden(me);
 
   type Said = { error?: string; done?: string; next?: string };
   const form = (id: string, call: (get: Get) => Promise<Said | void>) => onSend<Said>($(id), async get => {

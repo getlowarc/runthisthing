@@ -42,15 +42,16 @@ export default async (swap: Swap) => {
   $("bio").textContent = t.bio;
   $("bio").hidden = !t.bio;
   const made = new Date(t.created), many = (n: number, word: string) => `<b>${n}</b> ${word}${n === 1 ? "" : "s"}`;
-  $("counts").innerHTML = `<span>${t.open ? "Open" : "Private"}</span><span>${many(t.members.length, "member")}</span><span>${many(t.programs.length, "program")}</span>
+  $("counts").innerHTML = `<span>${t.open ? "Open" : "Private"}</span><span>${many(t.members.length, "member")}</span><span>${many(t.programs.length, "program")}</span><span>${many(t.followers, "follower")}</span>
     <span title="${made.toLocaleDateString()}">Made ${made.toLocaleDateString("en", { month: "long", year: "numeric" })}</span>`;
 
   // small screens only show the icon
   const button = (word: string, symbol: string, more: string, kind = "btn-second") => `<button class="btn ${kind} can-load" aria-label="${word}" title="${word}" ${more}><span>${icon(symbol)}<span class="word">${word}</span></span></button>`;
-  $("do").insertAdjacentHTML("afterbegin", rank === 3 ? button("Edit", "pencil", `id="edit"`) : rank ? ""
+  const follow = rank && !t.following ? "" : `<button class="btn btn-second can-load" id="follow"><span>${t.following ? "Unfollow" : "Follow"}</span></button>`;
+  $("do").insertAdjacentHTML("afterbegin", follow + (rank === 3 ? button("Edit", "pencil", `id="edit"`) : rank ? t.invited ? button("Lead the Team", "check", `id="join"`, "btn-main") + button("Decline", "x", `id="no"`) : ""
     : t.invited ? button("Join", "check", `id="join"`, "btn-main") + button("Decline", "x", `id="no"`)
     : t.asked && !t.open ? button("Cancel Request", "x", `id="undo"`)
-    : button(t.open ? "Join" : "Ask to Join", "user-plus", `id="join"`, "btn-main"));
+    : button(t.open ? "Join" : "Ask to Join", "user-plus", `id="join"`, "btn-main")));
   $("options").onclick = () => {
     const items: Item[] = [["Copy Link", () => copyLink(location.href.split("#")[0]!)]];
     if (rank && rank < 3) items.push(["Leave", async () => await sure(`Leave ${t.name}? Your programs come off the team too.`, "Leave", { save: async () => (await api(at + member(me.name!), {}, "DELETE")).error }) && again()]);
@@ -62,6 +63,7 @@ export default async (swap: Swap) => {
     dots($("options"), items);
   };
   if ($("join")) $("join").onclick = () => me.name ? go($("join"), "/join", {}) : location.href = "/account";
+  if ($("follow")) $("follow").onclick = () => me.name ? go($("follow"), "/follow", {}, t.following ? "DELETE" : "PUT") : location.href = "/account";
   if ($("undo")) $("undo").onclick = () => go($("undo"), `/requests/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("no")) $("no").onclick = () => go($("no"), `/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
   if ($("edit")) $("edit").onclick = async () => {
@@ -86,12 +88,14 @@ export default async (swap: Swap) => {
   addEventListener("hashchange", show, { signal: untilLeave() });
 
   $("member-list").innerHTML = t.members.map((m: any, i: number) => `<li>${avatar(m.nick || m.name, m.img, m.name)}
-    <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
+    <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""} ${m.offered || m.online ? `<span class="quiet">${[m.offered && "Asked to lead", m.online && "Online"].filter(Boolean).join(" · ")}</span>` : ""}</div>
     ${rank >= 2 && rank > ranks[m.role]! ? `<button class="btn btn-icon" data-member="${i}" aria-label="Options for ${esc(m.nick || m.name)}" aria-haspopup="menu">${icon("dots")}</button>` : ""}</li>`).join("");
   $("member-list").onclick = (e: MouseEvent) => {
     const b = (e.target as Element).closest<HTMLElement>("[data-member]"), m = b && t.members[b.dataset.member!];
     if (!m) return;
     const items: Item[] = [["Remove", async () => await sure(`Remove ${m.nick || m.name} from ${t.name}?`, "Remove", { save: async () => (await api(at + member(m.name), {}, "DELETE")).error }) && again()]];
+    if (rank === 3) items.unshift(m.offered ? ["Cancel Offer", () => go(b, `/invites/${encodeURIComponent(m.name)}`, {}, "DELETE")]
+      : ["Make Leader", async () => await sure(`Make ${m.nick || m.name} the leader of ${t.name}?`, "Make Leader", { kind: "btn-main", save: async () => (await api(at + "/leader", { name: m.name }, "PUT")).error }) && again()]);
     if (rank === 3) items.unshift([m.role === "captain" ? "Make Member" : "Make Captain", () => go(b, member(m.name), { role: m.role === "captain" ? "member" : "captain" }, "PUT")]);
     dots(b, items);
   };

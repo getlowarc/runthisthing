@@ -38,6 +38,8 @@ Then choose who can join:
 - **Open** lets anyone join.
 - **Private** means people ask first, or you invite them.
 
+If you only want to see a team's posts, press **Follow** on its page instead of joining.
+
 Everybody on a team is one of these:
 
 | | What they can do |
@@ -45,6 +47,8 @@ Everybody on a team is one of these:
 | **Member** | Add their own programs |
 | **Captain** | That, plus invite people, let them in, remove members, and post as the team |
 | **Leader** | All of it, plus edit the team and pick captains |
+
+To let someone else lead, press **Make Leader** in their menu on the team's page. They have to say yes, and then the old leader becomes a captain. If a leader deletes their account, the captain who's been there longest takes over. With no captains, it's the member who's been there longest.
 
 Putting a program on a team doesn't let the team change its code. It only shows it on the team's page. If you want help with the code, invite them as developers.
 

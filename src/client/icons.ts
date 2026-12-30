@@ -27,6 +27,7 @@ export { default as markdown } from "@tabler/icons/outline/markdown.svg?raw";
 export { default as maximize } from "@tabler/icons/outline/maximize.svg?raw";
 export { default as plus } from "@tabler/icons/outline/plus.svg?raw";
 export { default as newFile } from "@tabler/icons/outline/file-plus.svg?raw";
+export { default as addFiles } from "@tabler/icons/outline/upload.svg?raw";
 export { default as newFolder } from "@tabler/icons/outline/folder-plus.svg?raw";
 export { default as python } from "@tabler/icons/outline/brand-python.svg?raw";
 export { default as moon } from "@tabler/icons/outline/moon.svg?raw";

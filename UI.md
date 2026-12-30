@@ -28,6 +28,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | "Are you sure?" | `sure` | `src/client/popup.ts` |
 | Any other popup | `popup` | `src/client/popup.ts` |
 | Reporting | `askReport` | `src/client/popup.ts` |
+| Asking whose changes to keep | `askMerge` | `src/client/program/combine.ts` |
 | A menu | `openMenu`, `withMenu` | `src/client/menu.ts` |
 | A message | `tell` | `src/client/tell.ts` |
 | Sending something | `send`, `onSend`, `goTo` | `src/client/send.ts` |

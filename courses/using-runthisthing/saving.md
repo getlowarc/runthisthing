@@ -23,6 +23,10 @@ You can keep going, or press **Go Back to the Saved Version** to throw them away
 
 They're only in that browser, though. They won't be on your phone, and clearing your browser's data gets rid of them. Save when you're done for the day.
 
+## Keep a Copy
+
+Press **...** at the top of a program, then **Download**. You get a `.zip` with all of its files.
+
 ## Settings
 
 The **...** button at the top of your program has **Rename**, **Delete** and **Settings**. Deleting is forever, so be sure.

@@ -4,7 +4,7 @@ import { Router, type Request, type RequestHandler } from "express";
 import { urgent } from "../../reasons.ts";
 import { networks } from "../networks.ts";
 import { allFine, checkSoon, known, picturesIn, show } from "../pictures.ts";
-import { keepCopy, talksAt, things } from "../things.ts";
+import { keepCopy, moderators, talksAt, things } from "../things.ts";
 import { vote, voters } from "../votes.ts";
 
 const day = 86400000;
@@ -19,8 +19,7 @@ export const suspended = (db: D1Database, userId: (req: Request) => Promise<stri
   res.status(403).json({ error: `Your account is suspended${found.until ? " until " + new Date(found.until).toLocaleDateString("en-US", { dateStyle: "long" }) : ""}.` });
 };
 
-/** SQL for who can use what moderators get, which takes two-step sign-in */
-export const moderators = `(SELECT person FROM moderators JOIN "user" ON id = person WHERE twoFactorEnabled = 1)`;
+export { moderators };
 export const moderatorFrom = (db: D1Database, userId: (req: Request) => Promise<string | undefined>) => async (req: Request) => {
   const me = await userId(req);
   return me && await db.prepare(`SELECT 1 WHERE ? IN ${moderators}`).bind(me).first() ? me : undefined;

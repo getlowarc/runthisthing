@@ -5,13 +5,13 @@ import type { Swap } from "../app.ts";
 import { card, cardGrid, sortHere, toCard } from "../cards.ts";
 import { keyFor, readDraft } from "../editor/draft.ts";
 import { isBlocks, mainKey } from "../editor/files.ts";
-import { $, esc, getMe, icon, personLink, show, typeIcon, type Me } from "../page.ts";
+import { $, esc, getMe, icon, personLink, show, typeIcon, typeNames, type Me } from "../page.ts";
 import { profileOf } from "../people/bond.ts";
 import { createRunner } from "../runner.ts";
 import { askReport } from "../popup.ts";
 import { tell } from "../tell.ts";
 import { again, changed, here, leavePage, onLeave, turn, untilLeave } from "../visit.ts";
-import { askSettings, fork, hide, remove, rename, suggest } from "./manage.ts";
+import { askSettings, fork, hide, remove, rename, suggest, update } from "./manage.ts";
 import { docsTab, pickTab, programTop, tabList, type Tab } from "./top.ts";
 
 const address = (id: string, tab: Tab) => `/program/${id}${tab === "Run" ? "" : "/" + tab.toLowerCase()}`;
@@ -101,35 +101,35 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
 const guides = import.meta.glob<string>("./guides/*.md", { query: "?raw", import: "default" });
 const numbers = (all: Record<string, number>) => Object.fromEntries(Object.entries(all).map(([name, NUM]) => [name, { shadow: { type: "number", fields: { NUM } } }]));
 const firstBlocks = JSON.stringify({ blocks: { languageVersion: 0, blocks: [{ type: "when_start", x: 40, y: 40, next: { block: { type: "draw_background", fields: { COLOR: "#ffffff" }, next: { block: { type: "draw_fill", fields: { COLOR: "#0078ff" }, next: { block: { type: "draw_ellipse", inputs: numbers({ X: 200, Y: 200, W: 150, H: 150 }) } } } } } } }] } }, null, 1);
-const kinds: Record<string, { name: string; family: string; kind?: string; files: Record<string, string> }> = {
-  blocks: { name: "Blocks", family: "Visual", kind: "new blocks", files: { ".main": "main.blocks", "main.blocks": firstBlocks } },
-  webpage: { name: "Webpage", family: "Web", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
-  sql: { name: "SQL", family: "Data", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
-  pjs: { name: "PJS", family: "Visual", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
-  p5: { name: "p5.js", family: "Visual", kind: "new p5", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js" crossorigin></script>\n</head>\n<body>\n  <script src="sketch.js"></script>\n</body>\n</html>\n`, "sketch.js": "function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n  fill(0, 120, 255);\n  circle(mouseX, mouseY, 50);\n}\n" } },
-  python: { name: "Python", family: "Scripting", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
-  lua: { name: "Lua", family: "Scripting", kind: "new lua", files: { ".main": "main.lua", "main.lua": "print(\"Hello!\")\n" } },
-  ruby: { name: "Ruby", family: "Scripting", kind: "new ruby", files: { ".main": "main.rb", "main.rb": "puts \"Hello!\"\n" } },
-  c: { name: "C", family: "C Family", kind: "new c", files: { ".main": "main.c", "main.c": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" } },
-  cpp: { name: "C++", family: "C Family", kind: "new cpp", files: { ".main": "main.cpp", "main.cpp": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello!\" << std::endl;\n    return 0;\n}\n" } },
-  csharp: { name: "C#", family: "C Family", kind: "new csharp", files: { ".main": "main.cs", "main.cs": "Console.WriteLine(\"Hello!\");\n" } },
-  shader: { name: "Shader", family: "Visual", kind: "new shader", files: { ".main": "main.glsl", "main.glsl": "void main() {\n    vec2 spot = gl_FragCoord.xy / size;\n\n    color = vec4(spot, 0.5 + 0.5 * sin(time), 1.0);\n}\n" } },
+const kinds: Record<keyof typeof typeNames, { family: string; kind?: string; files: Record<string, string> }> = {
+  blocks: { family: "Visual", kind: "new blocks", files: { ".main": "main.blocks", "main.blocks": firstBlocks } },
+  webpage: { family: "Web", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"></script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" } },
+  sql: { family: "Data", kind: "new sql", files: { ".main": "main.sql", "main.sql": "CREATE TABLE pets (\n  name TEXT,\n  kind TEXT,\n  age INTEGER\n);\n\nINSERT INTO pets VALUES\n  ('Biscuit', 'dog', 4),\n  ('Pepper', 'cat', 9),\n  ('Olive', 'cat', 2);\n\nSELECT * FROM pets;\n" } },
+  pjs: { family: "Visual", kind: "new pjs", files: { ".main": "main.pjs", "main.pjs": "background(255, 255, 255);\n\nfill(0, 120, 255);\nellipse(200, 200, 150, 150);\n" } },
+  p5: { family: "Visual", kind: "new p5", files: { "index.html": `<!doctype html>\n<html>\n<head>\n  <script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js" crossorigin></script>\n</head>\n<body>\n  <script src="sketch.js"></script>\n</body>\n</html>\n`, "sketch.js": "function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n  fill(0, 120, 255);\n  circle(mouseX, mouseY, 50);\n}\n" } },
+  python: { family: "Scripting", kind: "new python", files: { ".main": "main.py", "main.py": "print(\"Hello!\")\n" } },
+  lua: { family: "Scripting", kind: "new lua", files: { ".main": "main.lua", "main.lua": "print(\"Hello!\")\n" } },
+  ruby: { family: "Scripting", kind: "new ruby", files: { ".main": "main.rb", "main.rb": "puts \"Hello!\"\n" } },
+  c: { family: "C Family", kind: "new c", files: { ".main": "main.c", "main.c": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello!\\n\");\n    return 0;\n}\n" } },
+  cpp: { family: "C Family", kind: "new cpp", files: { ".main": "main.cpp", "main.cpp": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello!\" << std::endl;\n    return 0;\n}\n" } },
+  csharp: { family: "C Family", kind: "new csharp", files: { ".main": "main.cs", "main.cs": "Console.WriteLine(\"Hello!\");\n" } },
+  shader: { family: "Visual", kind: "new shader", files: { ".main": "main.glsl", "main.glsl": "void main() {\n    vec2 spot = gl_FragCoord.xy / size;\n\n    color = vec4(spot, 0.5 + 0.5 * sin(time), 1.0);\n}\n" } },
 };
 screens.set("new", async box => () => {
   box.className = "families under-tabs";
   box.innerHTML = Object.entries(Object.groupBy(Object.entries(kinds), ([, { family }]) => family)).map(([family, all]) => `<section>
     <div class="page-top"><h2>${family}</h2></div>
-    <div class="cards">${all!.map(([type, { name }]) => card({ name, url: "/program/new/" + type, icon: typeIcon(type) })).join("")}</div>
+    <div class="cards">${all!.map(([type]) => card({ name: typeNames[type as keyof typeof typeNames], url: "/program/new/" + type, icon: typeIcon(type) })).join("")}</div>
   </section>`).join("");
 });
 
-const startNew = async (kind: string, starter?: typeof kinds[string]) => ({
+const startNew = async (kind: string, starter?: typeof kinds.pjs) => ({
   data: { updated: 0, canSave: true, ...starter, name: "New Program", files: { ...starter?.files, ...starter && { "GUIDE.md": await guides[`./guides/${kind}.md`]!() } } }, error: "",
 });
 
 let drawn = ""; // what the top was made from
 export default async (swap: Swap) => {
-  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked] : undefined;
+  const [, , id = "", asked = "", ...more] = location.pathname.split("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked as keyof typeof kinds] : undefined;
   const tab = id === "new" ? starter ? more[0] === "docs" ? "docs" : "code" : "new" : asked !== "new" && screens.has(asked) ? asked : "run";
   const staying = $("top")?.dataset.id === id;
   if (staying) pickTab(tab);
@@ -173,7 +173,7 @@ function drawTop(p: any, me: Me, tab: string) {
     if (!programs.some((o: any) => o.id === id)) programs.unshift({ id, name: p.name, by: p.by, byNick: p.byNick, img: p.img, url });
     if (await askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()), start: url, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) tell("Posted.", "good");
   };
-  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, held: p.private === 2, canSuggest: p.canSave && p.fromId });
+  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, held: p.private === 2, canSuggest: p.canSave && p.fromId, behind: !!p.behind });
   let forking = -1;
   const forkIt = async () => {
     if (forking === turn()) return; // a double click would make two
@@ -202,6 +202,8 @@ function drawTop(p: any, me: Me, tab: string) {
     if (p.canSave && document.querySelector(".save.is-changed")) return tell("Save your changes first.", "caution");
     await suggest(id, p.fromName, p.suggested, sent => address(sent.program, "Suggestions") + "/" + sent.id);
   };
+  $("download-files").onclick = async () => (await here(import("../zip.ts"))).download(p.name, new Map(Object.entries<string>(readDraft(id)?.files ?? p.files)));
+  if ($("update")) $("update").onclick = () => document.querySelector(".save.is-changed") || readDraft(id) ? tell("Save your changes first.", "caution") : getProgram(id).then(({ data }) => data.files && update(data));
   if (p.canSave) $("program-settings").onclick = async () => {
     const saved = await askSettings(id, p.settings);
     if (saved) dispatchEvent(new CustomEvent("settings", { detail: p.settings = saved }));

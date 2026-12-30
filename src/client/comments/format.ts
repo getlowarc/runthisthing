@@ -1,6 +1,6 @@
 // Turns a comment into safe HTML. Markdown, plus ||spoilers|| and @names like Discord
 import MarkdownIt from "markdown-it";
-import { profileOf } from "../people/bond.ts";
+import { profileOf } from "../../address.ts";
 
 // html stays off, so any tags people type show up as text. No pictures, and no [links](that hide) where they go
 const md = new MarkdownIt({ breaks: true, linkify: true });
@@ -68,3 +68,5 @@ export const brief = (text: string) => md.parse(text, {}).map(t => t.type === "f
   c.type === "text" ? esc(c.content) : c.type === "code_inline" ? `<code>${esc(c.content)}</code>` : c.type.endsWith("break") ? " " : c.type === "spoiler_open" ? `<span class="spoiler">` : c.type === "spoiler_close" ? "</span>"
     : /^(strong|em|s)_/.test(c.type) ? md.renderer.rules[c.type]?.(all, i, md.options, {}, md.renderer) ?? `<${c.nesting < 0 ? "/" : ""}${c.tag}>` : "").join("")).filter(Boolean).join(" ");
 export const format = (text: string) => md.render(text);
+/** The usernames that turn into links */
+export const namesIn = (text: string) => [...new Set(md.parse(text, {}).flatMap(t => t.children ?? []).flatMap((c, i, all) => c.type === "name_open" ? [all[i + 1]!.content.slice(1).toLowerCase()] : []))];

@@ -1,7 +1,7 @@
 // Comments on programs, posts and lessons: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { counts, effectOf, report, talksAt, tooNew } from "../things.ts";
+import { counts, effectOf, mention, report, talksAt, tooNew } from "../things.ts";
 import { clean } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
 import { moderators } from "./reports.ts";
@@ -62,6 +62,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (${owner}, t.author)) -- they blocked you
       RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = comments.author) AS byEffect, ${badges}`).bind(req.params.on, parent, person, text, now).first();
     if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted." : `You can't comment here. It might have been deleted.` });
+    await mention(db, "comment", made.id, text);
     res.status(201).json({ ...made, text });
   });
 
@@ -94,6 +95,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     } else return void res.status(400).json({ error: "That request doesn't look right." });
 
     if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
+    if (text !== undefined) await mention(db, "comment", id, textFrom(text));
     res.json(text === undefined ? {} : { text: textFrom(text) });
   });
 

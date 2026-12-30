@@ -15,7 +15,9 @@ export default async (swap: Swap) => {
   await programGrid(["Top", "Recent"], first, q);
   if (error) tell(error);
   $("people-box").hidden = !found.length;
-  $("people").innerHTML = found.map((p: any) => `<li>${avatar(p.nick || p.name, p.img, p.name)}
+  $("people").innerHTML = found.map((p: any) => p.team ? `<li>${avatar(p.name, p.img)}
+    <div><a href="/team/${encodeURIComponent(p.name)}">${esc(p.name)}</a> <span class="quiet">Team</span>${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`
+    : `<li>${avatar(p.nick || p.name, p.img, p.name)}
     <div>${personLink(p.name, p.nick)}${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
   if (any) $("programs-top").style.display = "";
   else if (!found.length && !error) $("page").innerHTML = `<p class="none">Nothing found.</p>`;

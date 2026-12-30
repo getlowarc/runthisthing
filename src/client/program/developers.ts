@@ -9,7 +9,7 @@ import { send } from "../send.ts";
 import { tell } from "../tell.ts";
 
 type Program = { id: string; name: string; isOwner: boolean };
-type Person = { name: string; nick: string; img?: string; isOwner: number; updated: number | null; offered: number };
+type Person = { name: string; nick: string; img?: string; online: number; isOwner: number; updated: number | null; offered: number };
 type Links = { person: (name: string) => string; done: () => void };
 
 export async function openDevelopers(box: HTMLElement, program: Program, me: string | undefined, to: Links) {
@@ -49,6 +49,7 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
   };
   for (const p of people) row(p.name, p.nick, p.img,
     !!p.isOwner && make("span", "quiet", "Owner"),
+    !!p.online && make("span", "quiet", "Online"),
     make("span", "quiet", p.offered ? "Asked to be owner" : p.updated ? ago(new Date(p.updated)) : "No changes yet"),
     !p.isOwner && program.isOwner && own(p.offered ? "Cancel" : "Make Owner", p),
     !p.isOwner && program.isOwner && remove("Remove", p.name, `Remove ${p.nick || p.name} from ${program.name}?`, reload),

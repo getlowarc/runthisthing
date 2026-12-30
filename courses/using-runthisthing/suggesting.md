@@ -11,7 +11,7 @@ The program's developers get a notification with what you wrote.
 
 It's easier to say yes to something small. If you fixed a bug and also changed all the colors, they might want one and not the other. Make a fork for each.
 
-If you change more after that, save and press **Suggest Changes** again. It updates the one you sent.
+If you change more after that, save and press **Suggest Changes** again. It updates the one you sent. If you press **Get New Changes** on your fork, the one you sent gets those too.
 
 ## Look at a Suggestion
 

@@ -25,6 +25,7 @@ import { quizzes } from "../src/server/routes/quizzes.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
 import { teams } from "../src/server/routes/teams.ts";
+import { format, namesIn } from "../src/client/comments/format.ts";
 import { usernames } from "../src/server/routes/usernames.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
@@ -700,6 +701,53 @@ test("posts", async () => {
   assert.equal(db.prepare("SELECT count(*) AS n FROM comments").get()!.n, 0);
   await write("b", "2"); await write("b", "3");
   assert.equal((await write("b", "4")).status, 429);
+  close();
+});
+
+test("following a team puts its posts in your News", async () => {
+  const { call, close } = await start();
+  await call("POST", "/teams", "c", { name: "Rockets" });
+  await call("POST", "/posts", "c", { text: "team", team: "Rockets" });
+  const follow = async (method: string, who: string, name = "Rockets") => (await call(method, `/teams/${name}/follow`, who, {})).status;
+  const look = async () => { const { followers, following } = (await call("GET", "/teams/Rockets", "a")).data; return [followers, following, (await call("GET", "/posts", "a")).data.length]; };
+  assert.deepEqual([await follow("PUT", ""), await follow("PUT", "nameless"), await follow("PUT", "a", "Nope"), await look()], [401, 403, 404, [0, 0, 0]]);
+  assert.deepEqual([await follow("PUT", "a"), await follow("PUT", "a"), await look()], [200, 200, [1, 1, 1]]);
+  const listed = async (who: string) => (await call("GET", "/people/orbitkid", who)).data.followedTeams.map((t: any) => [t.name, t.you]);
+  assert.deepEqual([await listed("a"), await listed("b")], [[["Rockets", 1]], [["Rockets", 0]]]);
+  assert.deepEqual([await follow("DELETE", "a"), await look()], [200, [0, 0, 0]]);
+  close();
+});
+
+test("only people you said yes to see when you're online", async () => {
+  const { call, db, close } = await start();
+  const sees = async (who: string) => !!(await call("GET", "/people/mossy/card", who)).data.online;
+  const all = async () => [await sees(""), await sees("a"), await sees("b"), await sees("c")];
+  await call("GET", "/notifications", "b");
+  assert.deepEqual(await all(), [false, false, false, false]);
+
+  await call("PUT", "/people/mossy/follow", "a", { level: 1 });
+  assert.equal(await sees("a"), false); // following isn't enough on its own
+  await call("PUT", "/people/orbitkid/follow", "b", { level: 1 });
+  assert.deepEqual(await all(), [false, true, false, false]);
+
+  await call("POST", "/teams", "c", { name: "Rockets", open: true });
+  await call("POST", "/teams/Rockets/join", "b", {});
+  assert.equal(await sees("c"), false); // anyone can join an open one
+  db.exec("UPDATE teams SET open = 0");
+  assert.equal(await sees("c"), true);
+  assert.deepEqual((await call("GET", "/teams/Rockets", "c")).data.members.map((m: any) => m.online), [0, 1]);
+  await call("PUT", "/people/mossy/block", "c", {});
+  assert.equal(await sees("c"), false);
+
+  await call("PUT", "/me/online", "b", { on: false });
+  await call("GET", "/notifications", "b");
+  assert.deepEqual([await sees("a"), db.prepare("SELECT online FROM people WHERE id = 'b'").get()!.online], [false, null]);
+  assert.equal((await call("PUT", "/me/online", "b", { on: "yes" })).status, 400);
+  await call("PUT", "/me/online", "b", { on: true });
+  await call("GET", "/notifications", "b");
+  assert.equal(await sees("a"), true);
+  db.exec("UPDATE people SET online = online - 200000 WHERE id = 'b'");
+  assert.equal(await sees("a"), false);
   close();
 });
 
@@ -1758,6 +1806,13 @@ test("private programs don't show up anywhere", async () => {
   const back = (await call("POST", `/${fork}/fork`, "a", {})).data.id; // a private fork of something public
   await call("PATCH", "/" + back, "a", { name: "Secretname 2" });
 
+  await call("PUT", `/${id}/like`, "c", {});
+  await call("PUT", "/people/orbitkid/follow", "c", { level: 1 });
+  await call("PUT", "/teams/Rockets/follow", "c", {});
+  await call("PATCH", `/posts/${post}`, "d", { hidden: true });
+  const news = (await call("GET", "/posts/activity", "c")).data.filter((x: any) => x.id === id).map((x: any) => x.kind);
+  assert.deepEqual([news.sort(), (await call("GET", "/liked", "c")).data.length, (await call("GET", `/${fork}/original`, "c")).status], [["program", "team-program"], 1, 200]);
+
   const hide = (who: string, on: boolean, which = id) => call("PATCH", "/" + which, who, { private: on });
   assert.deepEqual([(await hide("b", true)).status, (await hide("", true)).status], [403, 403]);
   db.exec("UPDATE people SET paid = 0 WHERE id = 'a'");
@@ -1768,9 +1823,9 @@ test("private programs don't show up anywhere", async () => {
   const born = await make("a", { name: "Secretname 3", files: secret, private: true });
 
   const gets: Record<string, string[]> = {
-    "programs.ts": ["/at/orbitkid/secretname", "/", "/?q=secret", "/?sort=top", "/?sort=recent", "/invites", `/${id}`, `/${id}/thumb`, `/${id}/forks`, `/${fork}`, `/${fork}/forks`, `/${id}/suggestions`, `/${id}/suggestions/${sent}`, `/${id}/developers`, `/${id}/versions`, `/${id}/versions/${version}`, `/${back}`, `/${born.id}`],
-    "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
-    "people.ts": ["/me", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
+    "programs.ts": ["/at/orbitkid/secretname", "/", "/?q=secret", "/?sort=top", "/?sort=recent", "/?type=webpage", "/liked", "/invites", `/${id}`, `/${fork}/original`, `/${id}/original`, `/${id}/thumb`, `/${id}/forks`, `/${fork}`, `/${fork}/forks`, `/${id}/suggestions`, `/${id}/suggestions/${sent}`, `/${id}/developers`, `/${id}/versions`, `/${id}/versions/${version}`, `/${back}`, `/${born.id}`],
+    "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts/activity", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
+    "people.ts": ["/me", "/me/hidden", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
     "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
     "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", "/new-people", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos", "/dev/invites"],
@@ -1802,7 +1857,7 @@ test("private programs don't show up anywhere", async () => {
 
   // it's the same as one that was never there
   const gone = await look("c", "/ffffffffffff");
-  for (const at of ["", "/thumb", "/forks", "/suggestions", "/developers", "/versions", "/versions/" + version]) assert.deepEqual(await look("c", `/${id}${at}`), gone);
+  for (const at of ["", "/thumb", "/forks", "/original", "/suggestions", "/developers", "/versions", "/versions/" + version]) assert.deepEqual(await look("c", `/${id}${at}`), gone);
   const tries: [string, string, object?][] = [["PUT", "/like"], ["DELETE", "/like"], ["POST", "/report", { reason: "x" }], ["POST", "/fork", {}], ["PATCH", "", { name: "x" }], ["DELETE", ""], ["POST", "/developers", { names: ["newperson"] }],
     ["PUT", "/owner", { name: "newperson" }], ["DELETE", "/owner"], ["PUT", "/files", { base: 0, files }], ["POST", `/suggestions/${sent}/close`], ["POST", `/suggestions/${sent}/report`, { reason: "x" }], ["POST", "/suggest", { note: "x" }],
     ["POST", "/comments", { text: "x" }], ["PATCH", `/comments/${said}`, { vote: 1 }], ["POST", "/versions"], ["DELETE", `/versions/${version}`], ["DELETE", `/comments/${said}`], ["POST", `/comments/${said}/report`, { reason: "x" }]];
@@ -2435,5 +2490,268 @@ test("a moderator can block someone's connection from making accounts", async ()
   assert.equal((await act("mossy", { suspend: 1, block: true })).data.blocked, false); // never signed in
   await call("POST", "/suspensions/a", "c", { action: "lift", yes: true });
   assert.deepEqual(blocked(), []);
+  close();
+});
+
+test("saying someone's name tells them once", async () => {
+  const { call, db, close } = await start();
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id, at = `/${program}/comments`;
+  const notes = async (who: string) => (await call("GET", "/notifications", who)).data.map((n: any) => `${n.name} ${n.kind} ${n.text}`);
+  const say = async (who: string, text: string, parent?: number) => (await call("POST", at, who, { text, parent })).data.id;
+  const clear = () => db.exec("DELETE FROM comments; DELETE FROM posts");
+
+  const top = await say("b", "hi @NewPerson and @newperson, @nobody");
+  assert.deepEqual([await notes("c"), await notes("b")], [["mossy mention hi @NewPerson and @newperson, @nobody"], []]);
+  const reply = await say("c", "yes @mossy", top);
+  assert.deepEqual(await notes("b"), ["newperson mention yes @mossy"]); // a reply too, but only in there once
+  assert.equal((await call("GET", "/me", "b")).data.unread, 1);
+  await call("PUT", "/me/notes", "b", { off: ["mention"] });
+  assert.deepEqual(await notes("b"), ["newperson reply yes @mossy"]);
+  await call("PUT", "/me/notes", "b", { off: [] });
+  await say("b", "me, @mossy");
+  assert.equal((await notes("b")).length, 1);
+
+  // muted threads and blocks
+  await call("PATCH", `${at}/${top}`, "b", { muted: true });
+  assert.deepEqual(await notes("b"), []);
+  await call("PATCH", `${at}/${top}`, "b", { muted: false });
+  await call("PUT", "/people/newperson/block", "b", {});
+  assert.deepEqual(await notes("b"), []);
+  await call("DELETE", "/people/newperson/block", "b");
+
+  await call("DELETE", `${at}/${reply}`, "c");
+  assert.deepEqual(await notes("b"), []);
+  await call("DELETE", `${at}/${top}`, "b");
+  assert.deepEqual(await notes("c"), []);
+
+  // edits only tell the new names, and take away the ones that are gone
+  clear();
+  const post = (await call("POST", "/posts", "a", { text: "look @mossy" })).data.id;
+  assert.deepEqual([await notes("b"), await notes("c")], [["orbitkid mention look @mossy"], []]);
+  await call("POST", "/notifications/seen", "b", {});
+  await call("PATCH", `/posts/${post}`, "a", { text: "look @mossy @newperson" });
+  assert.deepEqual([(await call("GET", "/me", "b")).data.unread, await notes("c")], [0, ["orbitkid mention look @mossy @newperson"]]);
+  await call("PATCH", `/posts/${post}`, "a", { text: "look @newperson" });
+  assert.deepEqual([(await notes("b")).length, (await notes("c")).length], [0, 1]);
+  await call("PATCH", `/posts/${post}`, "c", { muted: true });
+  assert.deepEqual(await notes("c"), []);
+  await call("PATCH", `/posts/${post}`, "c", { muted: false });
+  await call("DELETE", `/posts/${post}`, "a");
+  assert.deepEqual(await notes("c"), []);
+  const edited = await say("a", "hi");
+  await call("PATCH", `${at}/${edited}`, "a", { text: "hi @newperson" });
+  assert.deepEqual(await notes("c"), ["orbitkid mention hi @newperson"]);
+
+  clear();
+  await say("a", "`@mossy` https://a.com/@mossy x@mossy\n```\n@mossy\n```");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM mentions").get()!.n, 0);
+  const many = Array.from({ length: 12 }, (_, i) => "many" + i);
+  for (const name of many) db.prepare("INSERT INTO people (id, name) VALUES (?1, ?1)").run(name);
+  await say("a", many.map(name => "@" + name).join(" "));
+  assert.equal(db.prepare("SELECT count(*) AS n FROM mentions").get()!.n, 10);
+  close();
+});
+
+test("the names that get told are the ones that turn into links", () => {
+  for (const [text, names] of Object.entries({
+    "hi @mossy!": ["mossy"], "@Mossy @mossy's (@orbitkid)": ["mossy", "orbitkid"], "**@mossy** ||@kid|| ~~@fox~~": ["mossy", "kid", "fox"], "@mossy_ @fox-@kid": ["mossy", "fox", "kid"], "> @mossy": ["mossy"], "https://a.com @mossy": ["mossy"], "`@mossy": ["mossy"], "é@mossy": ["mossy"],
+    "@a me@mossy _@mossy": [], "`@mossy`": [], "```js\n@mossy\n```": [], "```\n@mossy": [], "https://a.com/@mossy": [], "\\@mossy": [], "``a ` @mossy``": [], "~~~\n@mossy\n~~~": [], "HTTPS://a.com/@mossy": [], "(https://a.com)@mossy": ["mossy"], "a ``` @mossy": ["mossy"],
+  })) assert.deepEqual([namesIn(text), [...new Set([...format(text).matchAll(/class="name" href="[^"]*">@([^<]+)/g)].map(m => m[1]!.toLowerCase()))]], [names, names], text);
+});
+
+test("a team gets a new leader when they say yes", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'outsider')");
+  await call("POST", "/teams", "a", { name: "Rockets" });
+  db.exec("INSERT INTO team_members (team, person, role) VALUES (1, 'b', 'captain'), (1, 'c', 'member')");
+  const offer = async (who: string, name: string) => (await call("PUT", "/teams/Rockets/leader", who, { name })).status;
+  const join = async (who: string) => (await call("POST", "/teams/Rockets/join", who, {})).status;
+  const take = async (who: string, name: string) => (await call("DELETE", "/teams/Rockets/invites/" + name, who)).status;
+  const team = async (who = "a") => (await call("GET", "/teams/Rockets", who)).data;
+  const offered = async (who = "a") => (await team(who)).members.filter((m: any) => m.offered).map((m: any) => m.name);
+  const roles = async () => (await team()).members.map((m: any) => `${m.name} ${m.role}`);
+  const before = ["orbitkid leader", "mossy captain", "newperson member"];
+
+  assert.deepEqual([await offer("", "mossy"), await offer("b", "mossy"), await offer("a", "orbitkid"), await offer("a", "outsider"), await join("c")], [403, 403, 403, 403, 409]);
+  // one at a time, and it isn't a regular invite
+  assert.deepEqual([await offer("a", "mossy"), await offer("a", "newperson"), await offered(), await offered("b"), await join("b")], [200, 200, ["newperson"], [], 409]);
+  assert.deepEqual([(await call("GET", "/teams", "c")).data.invites, (await team()).invites, (await team("c")).invited], [[], [], true]);
+  assert.deepEqual((await call("GET", "/notifications", "c")).data.map((n: any) => [n.kind, n.name, n.team]), [["team-lead", "orbitkid", "Rockets"]]);
+  assert.deepEqual([await take("c", "newperson"), await join("c"), await offer("a", "newperson"), await take("a", "newperson"), await join("c"), await roles()], [200, 409, 200, 200, 409, before]);
+
+  // it goes away if they leave, so it's not an invite back in
+  await offer("a", "newperson");
+  assert.equal((await call("DELETE", "/teams/Rockets/members/newperson", "c")).status, 200);
+  assert.deepEqual([(await call("GET", "/teams", "c")).data.invites, db.prepare("SELECT count(*) AS n FROM team_invites").get()!.n], [[], 0]);
+  db.exec("INSERT INTO team_members (team, person) VALUES (1, 'c')");
+  await call("PUT", "/people/orbitkid/block", "c", {});
+  assert.equal(await offer("a", "newperson"), 403);
+  await call("DELETE", "/people/orbitkid/block", "c");
+
+  await offer("a", "newperson");
+  assert.deepEqual([await join("c"), (await roles()).sort(), await join("c"), await offer("a", "mossy")], [200, ["mossy captain", "newperson leader", "orbitkid captain"], 409, 403]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM team_invites").get()!.n, 0);
+
+  // up to 10 teams
+  await offer("c", "mossy");
+  for (let i = 0; i < 10; i++) db.exec(`INSERT INTO teams (name, bio) VALUES ('Team${i}', ''); INSERT INTO team_members (team, person, role) SELECT id, 'b', 'leader' FROM teams WHERE name = 'Team${i}'`);
+  assert.equal(await join("b"), 403);
+  close();
+});
+
+test("a team keeps going when its leader's account is deleted", async () => {
+  const { call, db, close } = await start();
+  await call("POST", "/teams", "a", { name: "Rockets" });
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'last'); INSERT INTO team_members (team, person, role, joined) VALUES (1, 'b', 'member', 1), (1, 'c', 'captain', 3), (1, 'd', 'captain', 2)");
+  const without = (who: string) => {
+    db.prepare("DELETE FROM people WHERE id = ?").run(who);
+    return db.prepare("SELECT person, role FROM team_members ORDER BY person").all().map((m: any) => `${m.person} ${m.role}`);
+  };
+  assert.deepEqual(without("a"), ["b member", "c captain", "d leader"]);
+  assert.deepEqual(without("d"), ["b member", "c leader"]);
+  db.exec("INSERT INTO people (id, name) VALUES ('e', 'newer'); INSERT INTO team_members (team, person, joined) VALUES (1, 'e', 2)");
+  assert.deepEqual(without("c"), ["b leader", "e member"]);
+
+  // deleting it still takes everyone
+  assert.equal((await call("DELETE", "/teams/Rockets", "b")).status, 200);
+  assert.deepEqual(db.prepare("SELECT (SELECT count(*) FROM teams) AS teams, (SELECT count(*) FROM team_members) AS members").all().map(r => ({ ...r })), [{ teams: 0, members: 0 }]);
+  await call("POST", "/teams", "b", { name: "Alone" });
+  without("b");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM teams").get()!.n, 0);
+  close();
+});
+
+test("search finds teams too", async () => {
+  const { call, close } = await start();
+  await call("POST", "/teams", "a", { name: "MossFans", bio: "green" });
+  const find = async (q: string) => (await call("GET", "/people?q=" + q, "a")).data.map((p: any) => [p.name, p.team]);
+  assert.deepEqual([await find("moss"), await find("MOSSFANS"), await find("moss&invite")], [[["mossy", 0], ["MossFans", 1]], [["MossFans", 1]], [["mossy", 0]]]);
+  const { status, data } = await call("GET", "/people/mossfans");
+  assert.deepEqual([status, data.team, (await call("GET", "/people/nothing")).data.team], [404, true, false]);
+  close();
+});
+
+test("what people you follow did is in News", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'fourth')");
+  const look = async (who = "a") => (await call("GET", "/posts/activity", who)).data.map((x: any) => [x.kind, x.by, x.name ?? x.person ?? x.team].join(" ")).sort();
+  const { id } = (await call("POST", "/", "b", { name: "Pong", files })).data;
+  const fork = (await call("POST", `/${id}/fork`, "b", {})).data.id;
+  await call("PATCH", "/" + fork, "b", { name: "Pong 2" });
+  const secret = (await call("POST", "/", "b", { name: "Secret", files })).data.id;
+  await call("PUT", "/people/newperson/follow", "b", { level: 1 });
+  await call("PUT", "/people/orbitkid/follow", "b", { level: 1 }); // the bell has that one
+  await call("POST", "/teams", "b", { name: "Rockets" });
+  await call("POST", "/teams", "d", { name: "Others" });
+  const theirs = (await call("POST", "/", "d", { name: "Snake", files })).data.id;
+  await call("POST", "/teams/Others/programs", "d", { ids: [theirs] });
+  db.exec(`UPDATE programs SET private = 1 WHERE id = '${secret}'`);
+  assert.deepEqual([await look(), await look("")], [[], []]);
+
+  await call("PUT", "/people/mossy/follow", "a", { level: 1 });
+  const mossy = ["follow mossy newperson", "fork mossy Pong 2", "program mossy Pong", "team mossy Rockets"];
+  assert.deepEqual(await look(), mossy);
+  await call("PUT", "/teams/Others/follow", "a", {});
+  assert.deepEqual([await look(), await look("")], [[...mossy, "team-program fourth Snake"].sort(), []]);
+  db.exec(`UPDATE programs SET private = 1 WHERE id = '${theirs}'`);
+  assert.deepEqual(await look(), mossy);
+  db.exec(`UPDATE programs SET private = 0 WHERE id = '${theirs}'`);
+
+  const off = async (kinds: unknown, who = "a") => (await call("PUT", "/me/news", who, { off: kinds })).status;
+  assert.deepEqual([await off(["comment"]), await off("fork"), await off([], ""), await off(["fork", "team", "team-program"]), await look(), (await call("GET", "/me", "a")).data.newsOff], [400, 400, 401, 200, ["follow mossy newperson", "program mossy Pong"], '["fork","team","team-program"]']);
+  await off([]);
+  await call("PUT", "/people/fourth/block", "a", {});
+  await call("PUT", "/people/newperson/block", "a", {});
+  assert.deepEqual(await look(), mossy.slice(1));
+  db.exec("UPDATE programs SET created = created - 31 * 86400000");
+  assert.deepEqual(await look(), ["team mossy Rockets"]);
+  close();
+});
+
+test("only moderators get the moderator color", async () => {
+  const { call, db, close } = await start();
+  db.exec("UPDATE people SET paid = 9e15");
+  const put = async (effect: string) => (await call("PUT", "/me", "a", { effect })).status, shown = async () => (await call("GET", "/people/orbitkid")).data.who.effect;
+  assert.deepEqual([await put("mod"), await put("mod glow")], [403, 403]);
+  db.exec("INSERT INTO moderators (person) VALUES ('a')");
+  assert.deepEqual([await put("mod glow"), await shown()], [200, "mod glow"]);
+  db.exec(`UPDATE "user" SET twoFactorEnabled = 0`);
+  assert.deepEqual([await put("mod"), await shown()], [403, ""]);
+  db.exec(`UPDATE "user" SET twoFactorEnabled = 1`);
+  assert.equal(await shown(), "mod glow");
+  db.exec("DELETE FROM moderators");
+  assert.deepEqual([await shown(), await put("gold"), await shown()], ["", 200, "gold"]);
+  close();
+});
+
+test("a fork gets the original's changes", async () => {
+  const { call, db, close } = await start();
+  const { id, updated } = (await call("POST", "/", "a", { name: "Pong", files: { a: "1", b: "1" } })).data;
+  const made = (await call("POST", `/${id}/fork`, "b", {})).data, fork = made.id;
+  const get = async (which: string, who = "b") => (await call("GET", "/" + which, who)).data, behind = async () => !!(await get(fork)).behind;
+  const save = async (which: string, who: string, files: object, more = {}) => call("PUT", `/${which}/files`, who, { base: (await get(which, who)).updated, files, ...more });
+  const original = async (who = "b") => call("GET", `/${fork}/original`, who);
+  assert.equal(await behind(), false);
+  await save(fork, "b", { a: "1", b: "mine" });
+  await call("PATCH", "/" + id, "a", { name: "Pong!" });
+  assert.equal(await behind(), false); // only its code counts
+  const n = (await call("POST", `/${fork}/suggest`, "b", { note: "b" })).data.id;
+
+  await save(fork, "b", { a: "1", b: "not sent yet" });
+
+  await save(id, "a", { a: "2", b: "1" });
+  assert.deepEqual([await behind(), (await original("a")).status, (await original("")).status], [true, 403, 403]);
+  const old = (await original()).data;
+  assert.deepEqual([old.base, old.files], [{ a: "1", b: "1" }, { a: "2", b: "1" }]);
+  await save(id, "a", { a: "3", b: "1" });
+  const both = { a: "3", b: "mine" };
+  assert.deepEqual([(await save(fork, "b", both, { original: old.updated })).status, await behind(), (await get(fork)).files.a], [409, true, "1"]);
+
+  const suggestion = async () => (await call("GET", `/${id}/suggestions/${n}`, "a")).data, sent = await suggestion();
+  assert.equal((await save(fork, "b", { a: "3", b: "not sent yet" }, { original: (await original()).data.updated })).status, 200);
+  const now = await suggestion();
+  assert.deepEqual([await behind(), (await get(fork)).files, (await original()).data.base, now.base, now.files, now.updated > sent.updated], [false, { a: "3", b: "not sent yet" }, { a: "3", b: "1" }, { a: "3", b: "1" }, both, true]);
+  // accepting it can't undo what the original changed
+  const map = (files: object) => new Map<string, string>(Object.entries(files)), merged = Object.fromEntries(merge(map(now.base), map({ a: "3", b: "1" }), map(now.files), "now").files);
+  assert.deepEqual([(await save(id, "a", merged, { suggestion: n, seen: sent.updated })).status, (await save(id, "a", merged, { suggestion: n, seen: now.updated })).status], [409, 200]);
+  assert.deepEqual([(await get(id)).files, await behind()], [both, false]);
+
+  // the original ended up with the same code, so there's nothing to change but it's still caught up
+  await save(id, "a", { a: "4", b: "mine" });
+  await save(fork, "b", { a: "4", b: "mine" });
+  assert.equal(await behind(), true);
+  assert.deepEqual([(await save(fork, "b", { a: "4", b: "mine" }, { original: (await original()).data.updated })).status, await behind()], [200, false]);
+
+  await save(id, "a", { a: "5", b: "mine" });
+  const last = (await original()).data.updated;
+  db.exec(`UPDATE programs SET private = 1 WHERE id = '${id}'`);
+  assert.deepEqual([(await original()).status, await behind(), (await save(fork, "b", both, { original: last })).status], [404, false, 409]);
+  assert.ok(updated < last);
+  close();
+});
+
+test("programs by type, the ones you like, and what you hid", async () => {
+  const { call, db, close } = await start();
+  const page = (await call("POST", "/", "a", { name: "Page", files })).data.id, py = (await call("POST", "/", "a", { name: "Snake", files: { ".main": "main.py", "main.py": "1" } })).data.id;
+  const types = Object.fromEntries((await call("GET", "/")).data.programs.map((p: any) => [p.name, p.type]));
+  const list = async (type: string) => (await call("GET", "/?type=" + type)).data.programs.map((p: any) => p.name);
+  assert.deepEqual([types.Page, await list("webpage"), await list(types.Snake), await list("nope"), (await list("")).length], [null, ["Page"], ["Snake"], [], 2]);
+
+  const liked = async (who: string) => (await call("GET", "/liked", who)).data.map((p: any) => p.name);
+  for (const id of [page, py]) await call("PUT", `/${id}/like`, "b", {});
+  db.exec(`UPDATE likes SET created = 1 WHERE program = '${py}'`);
+  assert.deepEqual([await liked("b"), await liked("c"), await liked("")], [["Page", "Snake"], [], []]);
+  db.exec(`UPDATE programs SET private = 1 WHERE id = '${page}'`);
+  await call("DELETE", `/${py}/like`, "b");
+  assert.deepEqual(await liked("b"), []);
+
+  const post = (await call("POST", "/posts", "a", { text: "hi" })).data.id;
+  await call("PATCH", `/posts/${post}`, "b", { hidden: true });
+  await call("PUT", "/people/newperson/block", "b", {});
+  const hidden = async (who: string) => { const { people, posts } = (await call("GET", "/me/hidden", who)).data; return [people.map((p: any) => p.name), posts.map((p: any) => [p.id, p.text, p.by])]; };
+  assert.deepEqual([await hidden("b"), await hidden("c"), await hidden("")], [[["newperson"], [[post, "hi", "orbitkid"]]], [[], []], [[], []]]);
+  await call("PATCH", `/posts/${post}`, "b", { hidden: false });
+  await call("DELETE", "/people/newperson/block", "b");
+  assert.deepEqual(await hidden("b"), [[], []]);
   close();
 });

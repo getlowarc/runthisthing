@@ -1,8 +1,8 @@
 {
   "name": "Using RunThisThing",
   "order": 1,
-  "version": "1.6",
-  "updated": "2026-12-29",
+  "version": "1.7",
+  "updated": "2026-12-30",
   "units": [
     {
       "name": "Your First Program",
