@@ -16,7 +16,7 @@ export default async (swap: Swap) => {
   swap(me);
   if (me.moderator && !me.twoStep) return needsTwoStep();
 
-  const nothing = `<p class="none">No reports.</p>`;
+  const nothing = `<p class="none">No reports yet.</p>`;
   if (error) tell(error);
   else if (!data.length) $("list").innerHTML = nothing;
 
@@ -89,7 +89,7 @@ export default async (swap: Swap) => {
       row.className = "comment";
       row.innerHTML = `<div class="comment-body">
         <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}${links(s.links)}${s.blocked ? " · Connection blocked until " + date(s.blocked) : ""}</span></div>
-        <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until lifted", s.forever) : ""}</div>
+        <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until Lifted", s.forever) : ""}</div>
       </div>`;
       row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
         const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
@@ -108,8 +108,7 @@ export default async (swap: Swap) => {
       row.className = "comment";
       row.innerHTML = `<div class="comment-body">
         <div class="comment-top"><span>${personLink(p.name, p.nick)}</span><span class="quiet">Joined ${ago(new Date(p.joined))} · ${p.programs} ${p.programs === 1 ? "program" : "programs"}</span></div>
-        <div class="program-do"><button class="btn btn-second can-load"><span>Approve</span></button></div>
-      </div>`;
+      </div><button class="btn btn-second can-load"><span>Approve</span></button>`;
       const b = row.querySelector("button")!;
       b.onclick = async () => { if (await send(b, () => api(`/new-people/${encodeURIComponent(p.id)}`, {}))) await newPeople(); };
       return row;
@@ -151,12 +150,12 @@ export default async (swap: Swap) => {
       let did: any;
       if (b.value === "keep") did = (await send(b, answer))?.data;
       else {
-        const question = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `${r.votes.length ? "Delete" : "Vote to Delete"} ${r.name}'s account and everything they made? You can't undo this.`
-          : remove === "name" ? `Give ${r.name} a random username?` : r.kind === "person" ? `Clear ${r.name}'s nickname, picture, banner and bio?` : `Delete This ${r.kind} for everyone? You can't undo this.`;
+        const question = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `${r.votes.length ? "Delete" : "Vote to delete"} ${r.name}'s account and everything they made? You can't undo this.`
+          : remove === "name" ? `Give ${r.name} a random username?` : r.kind === "person" ? `Clear ${r.name}'s nickname, picture, banner and bio?` : `Delete this ${r.kind} for everyone? You can't undo this.`;
         const word = only ? "Suspend" : remove === "account" ? r.votes.length ? "Delete Account" : "Vote" : remove === "name" ? "Reset Username" : removeWord[r.kind]!;
         const gone = remove === "account" && r.votes.length > 0; // so there's nobody to suspend
         await ask(`<p>${esc(question)}</p>
-          ${gone ? "" : `<label>Suspend them <select name="suspend" ${only ? "required" : ""}><option value="">${only ? "" : "No"}</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>
+          ${gone ? "" : `<label>Suspend Them <select name="suspend" ${only ? "required" : ""}><option value="">${only ? "" : "No"}</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Until lifted (2 votes)</option></select></label>
           <label><input type="checkbox" name="block"> Block new accounts from their connection</label>`}
           ${r.gone || r.deleted ? "" : `<label><input type="checkbox" name="copy"> Save a locked copy</label>`}${buttons(word, "btn-danger")}`, { save: async get => {
           if (get("block") && !get("suspend")) return "Pick how long to suspend them.";

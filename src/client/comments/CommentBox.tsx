@@ -122,7 +122,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
           ))}
           {tools}
           <span className={left < 0 ? "is-error" : "quiet"} role="status">{left < 200 && `${left} left`}</span>
-          {onCancel && <button type="button" className="btn" onClick={onCancel}><span>Cancel</span></button>}
+          {onCancel && <button type="button" className="btn btn-second" onClick={onCancel}><span>Cancel</span></button>}
           <button ref={main} className="btn btn-main can-load" disabled={!ready}><span>{button}</span></button>
         </div>
         {panel === "Format" && (

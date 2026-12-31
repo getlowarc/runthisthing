@@ -12,8 +12,7 @@ import { talksAt } from "../page.ts";
 import { askReport, sure } from "../popup.ts";
 import { copyLink, tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
-import { stopEditing, Text, VoteBar, Votes } from "./parts.tsx";
-import { voteBar } from "./settings.ts";
+import { stopEditing, Text, Votes } from "./parts.tsx";
 import { inOrder, mixIn, sorts, type Scored } from "./score.ts";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
@@ -242,9 +241,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
 
         <div className="comment-do">
           {/* only the main comment of a thread can be voted on */}
-          {!hidden && !c.parent && (voteBar === "off"
-            ? <Votes on={c} off={!user || mine} onVote={vote => change(c.id, { vote })} />
-            : <VoteBar on={c} off={!user || mine} how={voteBar} onVote={vote => change(c.id, { vote })} />)}
+          {!hidden && !c.parent && <Votes on={c} off={!user || mine} onVote={vote => change(c.id, { vote })} />}
           {!hidden && canReply && !c.parent && <button className="btn" onClick={reply}><span><Icon svg={icons.reply} />Reply</span></button>}
           {replies.length > 0 && (
             <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>

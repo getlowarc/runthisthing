@@ -95,7 +95,7 @@ export function showDocs(box: HTMLElement, files: Record<string, string>, at: st
 
   const show = () => {
     const path = docs.find(d => address(d) === asked) ?? docs[0];
-    if (!path) return box.innerHTML = `<p class="none">This program doesn't have any docs.</p>`;
+    if (!path) return box.innerHTML = `<p class="none">No docs yet.</p>`;
     const text = files[path]!;
     box.innerHTML = `
       ${docs.length > 1 ? `<nav class="tabs doc-tabs" aria-label="Docs">${docs.map(d => button(d, d === path)).join("")}${withMenu("docs-more", `class="btn">`, "")}</nav>` : ""}

@@ -43,7 +43,7 @@ function PostForm({ user, nick, programs: own, teams = [], as = "", start = "", 
   return (
     <div className="post-form">
       <h2>{as ? `Post as ${as}` : "New Post"}</h2>
-      {teams.length > 0 && <label>Post as <select value={team} onChange={e => pickTeam(e.target.value)}>
+      {teams.length > 0 && <label>Post As <select value={team} onChange={e => pickTeam(e.target.value)}>
         <option value="">{nick || user}</option>
         {teams.map(t => <option key={t}>{t}</option>)}
       </select></label>}

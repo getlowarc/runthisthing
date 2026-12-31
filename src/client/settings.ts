@@ -289,8 +289,7 @@ export default async (swap: Swap) => {
   const wayError = query.get("way");
   if (wayError && $("way-" + wayError)) tell(/already|linked/.test(query.get("error") ?? "") ? "That one's already used by another account." : "That didn't work. Try again.");
   form("others", async () => {
-    const { error } = await api("/auth/revoke-other-sessions", {});
-    return error ? { error } : { done: "Done." };
+    if (await sure("Sign out everywhere else?", "Sign Out", { save: async () => (await api("/auth/revoke-other-sessions", {})).error })) return { done: "Done." };
   });
   form("delete", async get => {
     await sure("Delete your account, with your profile, programs and posts? You can't undo this.", "Delete", { save: async () => {
