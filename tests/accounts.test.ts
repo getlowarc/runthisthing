@@ -35,9 +35,10 @@ const asD1 = (db: DatabaseSync) => ({ prepare: (sql: string) => ({ bind: (...v: 
 function start(signUps = "open", at = site, botSecret: string | undefined = "shh") {
   const database = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) database.exec(readFileSync(new URL(file, folder), "utf8"));
+  database.prepare("UPDATE site SET sign_ups = ?").run(signUps === "open" ? 0 : null);
   const mail: { to: string; subject: string; link: string }[] = [];
   const auth = makeAuth({
-    database, site: at, botSecret, open: signUps === "open", invites: invites(asD1(database)), networks: networks(asD1(database)), ways: { github: { clientId: "id", clientSecret: "shh" } }, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
+    database, site: at, botSecret, invites: invites(asD1(database)), networks: networks(asD1(database)), ways: { github: { clientId: "id", clientSecret: "shh" } }, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
     send: async (to, email) => { mail.push({ to, subject: email.subject, link: /http\S+/.exec(asText(email))![0] }); },
   });
   const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : at + "/api/auth" + path, {
@@ -164,7 +165,7 @@ test("two-step sign-in", async () => {
   };
   // signed up with GitHub, and added a password
   const here = jar(await github({ requestSignUp: true, born: "2000-01", terms })), elsewhere = jar(await github());
-  const { auth } = { auth: makeAuth({ database, site, open: true, invites: invites(asD1(database)), networks: networks(asD1(database)), secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {}, send: async () => {} }) };
+  const { auth } = { auth: makeAuth({ database, site, invites: invites(asD1(database)), networks: networks(asD1(database)), secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {}, send: async () => {} }) };
   await auth.api.setPassword({ body: { newPassword: someone.password }, headers: new Headers({ cookie: here }) });
 
   assert.equal((await as("/two-factor/enable", {}, here)).status, 400); // it takes the password
@@ -240,6 +241,17 @@ test("bots can't sign up or send password emails", async () => {
   assert.equal((await call("/sign-in/email", someone)).status, 403); // not confirmed yet
   assert.equal(asked.length, before);
   verdict = { success: true };
+});
+
+test("sign-ups open at midnight in Florida, without a restart", async t => {
+  const { call, database } = start(), midnight = Date.parse("2027-01-01T00:00:00-05:00");
+  database.exec("DROP TABLE site; " + readFileSync(new URL("0048_sign_ups.sql", folder), "utf8"));
+  t.mock.timers.enable({ apis: ["Date"], now: midnight - 1 });
+  assert.equal((await call("/sign-up/email", someone)).status, 403);
+  t.mock.timers.setTime(midnight);
+  assert.equal((await call("/sign-up/email", someone)).status, 200);
+  database.exec("UPDATE site SET sign_ups = NULL");
+  assert.equal((await call("/sign-up/email", { ...someone, email: "late@example.com" })).status, 403);
 });
 
 test("closed sign-ups take an invite code", async () => {

@@ -35,12 +35,9 @@ const send = async (to: string, email: Email) => {
   await env.EMAIL.send({ from: { email: "noreply@runthisthing.com", name: "RunThisThing" }, to, subject, text, html: asHtml(email, env.SITE!) });
 };
 
-// closed unless SIGN_UPS says open, so forgetting to set it can't let everyone in
-const open = () => (env.SIGN_UPS?.trim() || (local ? "open" : "")) === "open";
-
 let made: ReturnType<typeof makeAuth> | undefined;
 const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, botSecret: env.TURNSTILE_SECRET || (local ? "1x0000000000000000000000000000000AA" : ""),
-  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, open: open(), invites: invites(env.DB), networks: networks(env.DB), send, later: waitUntil });
+  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, invites: invites(env.DB), networks: networks(env.DB), send, later: waitUntil });
 const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
 const userId = (req: Request) => {
   const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);
@@ -69,7 +66,7 @@ app.use((req, _res, next) => { // call() in account.ts says why
   if (method) [req.method, req.url] = [method.toUpperCase(), "/api" + rest];
   next();
 });
-app.get("/api/sign-ups", (_req, res) => { res.json({ open: open(), ways: Object.keys(auth().options.socialProviders ?? {}) }); });
+app.get("/api/sign-ups", async (_req, res) => { res.json({ open: await invites(env.DB).open(), ways: Object.keys(auth().options.socialProviders ?? {}) }); });
 // for people who only sign in with Google or GitHub. Being signed in is enough, like it is for the rest of Settings
 app.post("/api/password", express.json(), async (req, res) => {
   const newPassword = req.body?.password;
