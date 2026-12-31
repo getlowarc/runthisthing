@@ -21,6 +21,7 @@ type Setup = {
   networks: ReturnType<typeof networks>;
   send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
+  onReset?: (user: string) => Promise<unknown>;
 };
 
 // It only asks for the code after a password, so this makes it ask after Google and GitHub too
@@ -34,7 +35,7 @@ const twoSteps = { ...twoStep, hooks: { after: [asks, { matcher: cameBack, handl
   }),
 }] } };
 
-export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, invites, networks, send, later }: Setup) => {
+export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, invites, networks, send, later, onReset }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
   // it's in a cookie, so it's still there after going to Google or GitHub and back
   const headersOf = (ctx?: { headers?: Headers; request?: Request } | null) => ctx?.headers ?? ctx?.request?.headers;
@@ -60,6 +61,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, in
       enabled: true,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user }) => { await onReset?.(user.id); },
       sendResetPassword: ({ user, url }) => mail(user.email, {
         subject: "Reset Your Password", before: "Pick a new password for RunThisThing.", button: "Pick a New Password", url,
         after: "If you didn't ask for this, ignore it and nothing changes.",
@@ -119,7 +121,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, in
         update: { before: async account => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } }) },
       },
     },
-    session: { expiresIn: 30 * 86400 },
+    session: { expiresIn: 30 * 86400, additionalFields: { acting: { type: "string", required: false, input: false } } }, // see switching.ts
     rateLimit: {
       enabled: true,
       storage: "database",

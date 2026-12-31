@@ -25,6 +25,7 @@ import { quizzes } from "../src/server/routes/quizzes.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
 import { teams } from "../src/server/routes/teams.ts";
+import { accounts, notSwitched, sameAccount, switchedTo, switching } from "../src/server/routes/switching.ts";
 import { format, namesIn } from "../src/client/comments/format.ts";
 import { usernames } from "../src/server/routes/usernames.ts";
 
@@ -759,6 +760,107 @@ test("only people you said yes to see when you're online", async () => {
   close();
 });
 
+test("switching accounts", async () => {
+  const { db, call: plain, close } = await start(), d1 = fakeD1(db), mail: string[] = [];
+  for (const id of "abcde") {
+    if (id > "c") db.exec(`INSERT INTO people (id, name) VALUES ('${id}', '${id === "d" ? "alt" : "runthisthing"}')`);
+    db.exec(`INSERT OR IGNORE INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('${id}', '', '${id}@x', 1, 0, 0);
+      INSERT INTO session (id, expiresAt, token, createdAt, updatedAt, userId, ipAddress) VALUES ('s${id}', 9e15, 't${id}', 0, 0, '${id}', '1.1.1.${id.charCodeAt(0)}')`);
+  }
+  const seatOf = async (req: express.Request) => { const s = db.prepare("SELECT * FROM session WHERE id = ?").get("s" + req.get("who")) as any; return s && { session: s.id, person: s.userId, acting: s.acting }; };
+  const switched = async (req: express.Request) => switchedTo(d1, await seatOf(req)), userId = async (req: express.Request) => await switched(req) ?? (await seatOf(req))?.person;
+  const setup = { site: "http://x", send: async (to: string) => { mail.push(to); } }, signedIn = notSwitched(d1, seatOf);
+  const server = express().use(express.json(), sameAccount(d1, userId)).use("/upgrade", signedIn, (_req, res) => { res.json({}); }).use(suspended(d1, userId), switching(d1, seatOf, setup), people(d1, userId, { ...setup, accounts: async req => accounts(d1, await seatOf(req)) }))
+    .use("/posts", posts(d1, userId, async req => await switched(req) && (await seatOf(req))!.person), comments(d1, userId, "post")).use(programs(d1, userId, 0)).listen(0);
+  const call = async (method: string, path: string, who = "", body?: object, headers = {}) => {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json", ...headers }, body: body && JSON.stringify(body) });
+    return { status: res.status, data: await res.json().catch(() => undefined) as any };
+  };
+  const status = async (...about: Parameters<typeof call>) => (await call(...about)).status, me = async (who: string) => (await call("GET", "/me", who)).data;
+  const go = (who: string, name: string) => status("POST", "/switch", who, { name });
+  db.exec("UPDATE people SET paid = 9e15 WHERE id IN ('a', 'b')");
+
+  // nobody gets in without being asked and saying yes
+  assert.deepEqual([await go("a", "alt"), await go("a", "nobody"), await go("", "alt"), await go("a", "")], [403, 403, 401, 403]);
+  assert.equal(await status("PUT", "/switch/alt", "a"), 404);
+  assert.deepEqual([await status("POST", "/switchers", "", { names: ["orbitkid"] }), await status("POST", "/switchers", "d", { names: ["alt"] }), await status("POST", "/switchers", "d", { names: ["nobody"] }), await status("POST", "/switchers", "d", {})], [401, 403, 404, 400]);
+  assert.equal(await status("POST", "/switchers", "d", { names: ["orbitkid"] }), 201);
+  assert.equal(await go("a", "alt"), 403);
+  assert.equal(await go("d", "orbitkid"), 403); // it only goes one way
+  assert.deepEqual([await status("PUT", "/switch/alt", "b"), await status("PUT", "/switch/orbitkid", "d")], [404, 404]); // it isn't theirs to answer
+
+  // votes on each other's things go away, and there can't be new ones
+  db.exec("INSERT INTO posts (id, author, text) VALUES (1, 'd', 'x'), (2, 'a', 'x'); INSERT INTO post_votes (post, person, vote) VALUES (1, 'a', 1), (2, 'd', 1), (1, 'c', 1); INSERT INTO comments (id, author, post, text) VALUES (1, 'd', 1, 'x')");
+  assert.equal(await status("PUT", "/switch/alt", "a"), 200);
+  assert.deepEqual(mail, ["d@x"]);
+  assert.deepEqual(db.prepare("SELECT person FROM post_votes").all().map((v: any) => v.person), ["c"]);
+  assert.deepEqual([await status("PATCH", "/posts/1", "a", { vote: 1 }), await status("PATCH", "/posts/2", "d", { vote: 1 }), await status("PATCH", "/posts/1/comments/1", "a", { vote: 1 }), await status("PATCH", "/posts/1", "b", { vote: 1 })], [403, 403, 403, 200]);
+
+  // switching changes who you are everywhere, only on that sign-in, and your own name goes back
+  assert.deepEqual((await me("a")).accounts, [{ name: "alt", nick: "" }]);
+  assert.equal(await go("a", "alt"), 200);
+  const now = await me("a");
+  assert.deepEqual([now.name, now.switched, now.accounts], ["alt", true, [{ name: "orbitkid", nick: "" }]]);
+  assert.equal(db.prepare("SELECT userId FROM session WHERE id = 'sa'").get()!.userId, "a");
+  assert.equal(await status("POST", "/posts", "a", { text: "as alt" }), 201);
+  assert.deepEqual({ ...db.prepare("SELECT author, wrote FROM posts WHERE text = 'as alt'").get() }, { author: "d", wrote: "a" });
+
+  // what takes really signing in
+  assert.deepEqual([await status("POST", "/switchers", "a", { names: ["mossy"] }), await status("DELETE", "/switchers/orbitkid", "a"), await status("PUT", "/switch/alt", "a"), await status("DELETE", "/switch/alt", "a"), await status("POST", "/upgrade", "a", {})], [403, 403, 403, 403, 403]);
+  assert.deepEqual((await call("GET", "/switch", "a")).data, { people: [], accounts: [] });
+  assert.equal(await status("POST", "/upgrade", "d", {}), 200);
+
+  // an old tab can't do things as the new account
+  assert.deepEqual([await status("POST", "/posts", "a", { text: "x" }, { "X-Account": "orbitkid" }), await status("POST", "/posts", "a", { text: "x" }, { "X-Account": "alt" })], [409, 201]);
+
+  // a suspended account can't do anything, but you can still get back out of it
+  db.exec("INSERT INTO suspensions (person, created) VALUES ('d', 0)");
+  assert.equal(await status("POST", "/posts", "a", { text: "x" }), 403);
+  assert.equal(await go("a", "orbitkid"), 200);
+  assert.deepEqual([(await me("a")).name, (await me("a")).switched], ["orbitkid", false]);
+  db.exec("DELETE FROM suspensions; DELETE FROM posts WHERE author = 'd'");
+
+  // everything that ends it works right away: no upgrade, two-step on theirs and not yours, and coming off the list
+  const in_ = async () => (await me("a")).name === "alt";
+  await go("a", "alt");
+  for (const [off, on] of [["UPDATE people SET paid = 1 WHERE id = 'a'", "UPDATE people SET paid = 9e15 WHERE id = 'a'"], [`UPDATE "user" SET twoFactorEnabled = 1 WHERE id = 'd'`, `UPDATE "user" SET twoFactorEnabled = 1 WHERE id = 'a'`]] as const) {
+    assert.ok(await in_(), off);
+    db.exec(off);
+    assert.ok(!await in_(), off);
+    assert.equal(await go("a", "alt"), 403);
+    db.exec(on);
+    db.exec("INSERT OR IGNORE INTO session (id, expiresAt, token, createdAt, updatedAt, userId) VALUES ('sa', 9e15, 'ta', 0, 0, 'a'), ('sd', 9e15, 'td', 0, 0, 'd')"); // two-step signs you out
+    assert.equal(await go("a", "alt"), 200);
+  }
+  assert.equal(await status("DELETE", "/switchers/orbitkid", "d"), 200);
+  assert.ok(!await in_());
+  assert.equal(await go("a", "alt"), 403);
+  assert.equal(db.prepare("SELECT acting FROM session WHERE id = 'sa'").get()!.acting, null); // or adding them again would switch them back
+
+  // one other account, with an upgrade. The site's own account doesn't count or need one, but it has two-step
+  db.exec(`INSERT INTO switchers (account, person) VALUES ('d', 'a'), ('b', 'a'), ('d', 'c'), ('e', 'a'), ('e', 'c'); UPDATE "user" SET twoFactorEnabled = 1 WHERE id = 'e'; UPDATE "user" SET twoFactorEnabled = 0 WHERE id = 'd'`);
+  assert.deepEqual([await status("PUT", "/switch/alt", "a"), await status("PUT", "/switch/mossy", "a"), await status("PUT", "/switch/alt", "c"), await status("PUT", "/switch/runthisthing", "a"), await status("PUT", "/switch/runthisthing", "c")], [200, 403, 403, 200, 403]);
+  db.exec(`UPDATE "user" SET twoFactorEnabled = 1 WHERE id = 'c'; INSERT OR IGNORE INTO session (id, expiresAt, token, createdAt, updatedAt, userId) VALUES ('sc', 9e15, 'tc', 0, 0, 'c')`);
+  assert.deepEqual([await status("PUT", "/switch/runthisthing", "c"), await go("c", "runthisthing"), (await me("c")).name], [200, 200, "runthisthing"]);
+
+  // blocked people can't be added, the list has a limit, and a deleted account lets go of everyone
+  db.exec("INSERT INTO blocks (person, blocked) VALUES ('b', 'd')");
+  assert.equal(await status("POST", "/switchers", "d", { names: ["mossy"] }), 403);
+  for (let i = 0; i < 11; i++) db.exec(`INSERT INTO people (id, name) VALUES ('p${i}', 'person${i}')`);
+  assert.equal(await status("POST", "/switchers", "b", { names: Array.from({ length: 11 }, (_, i) => "person" + i) }), 403);
+  assert.equal(await status("POST", "/switchers", "b", { names: Array.from({ length: 9 }, (_, i) => "person" + i) }), 201);
+  assert.equal(await status("POST", "/switchers", "b", { names: ["person9"] }), 403);
+  db.exec("DELETE FROM people WHERE id = 'e'");
+  assert.equal((await me("c")).name, "newperson");
+
+  // the invite shows up in the bell, and moderators see who's linked
+  assert.deepEqual((await plain("GET", "/notifications", "p1")).data.map((n: any) => [n.kind, n.name]), [["switch", "mossy"]]);
+  db.exec("INSERT INTO moderators (person) VALUES ('c'); INSERT INTO reports (person, kind, target, reason) VALUES ('b', 'person', 'd', 'Spam')");
+  assert.deepEqual((await plain("GET", "/reports", "c")).data.map((r: any) => r.links), [["orbitkid"]]);
+  server.close();
+  close();
+});
+
 test("News is only you, who you follow, your teams and official posts", async () => {
   const { call, db, close } = await start();
   const post = async (who: string, text: string, more = {}) => (await call("POST", "/posts", who, { text, ...more })).status;
@@ -770,20 +872,20 @@ test("News is only you, who you follow, your teams and official posts", async ()
   db.exec("INSERT INTO team_members (team, person, role) VALUES (1, 'b', 'member')");
   assert.deepEqual([await news("a"), await news("b")], ["a,b", "b,team"]);
 
-  // official ones are only from developers with two-step sign-in, and reach everyone, even if they blocked who wrote it
-  assert.deepEqual([await post("a", "x", { official: true }), await post("", "x", { official: true }), await post("a", "x", { official: "yes" })], [403, 401, 400]);
-  db.exec("INSERT INTO moderators (person) VALUES ('c')");
-  assert.equal(await post("c", "x", { official: true }), 403);
-  db.exec("INSERT INTO devs VALUES ('b')");
-  assert.equal(await post("b", "news", { official: true }), 201);
+  // everything from a developer with two-step sign-in is official, and reaches everyone, even if they blocked who wrote it
+  await post("a", "fake", { official: true });
+  assert.equal(await news(), "");
+  db.exec("DELETE FROM posts WHERE text = 'fake'; INSERT INTO devs VALUES ('b')");
+  assert.equal(await post("b", "news"), 201);
   await call("PUT", "/people/mossy/block", "c", {});
   assert.deepEqual([await news(), await news("a"), await news("c")], ["news", "a,b,news", "news,team"]);
-  const { id, fromSite } = (await call("GET", "/posts")).data[0];
-  assert.deepEqual([fromSite, (await call("PATCH", "/posts/" + id, "a", { text: "no" })).status], [1, 403]);
+  const { id } = (await call("GET", "/posts")).data[0];
+  assert.equal((await call("PATCH", "/posts/" + id, "a", { text: "no" })).status, 403);
   await call("PATCH", "/posts/" + id, "a", { hidden: true });
   assert.equal(await news("a"), "a,b");
   db.exec(`UPDATE "user" SET twoFactorEnabled = 0 WHERE id = 'b'`);
-  assert.equal(await post("b", "x", { official: true }), 403);
+  await post("b", "x");
+  assert.equal(await news(), "news");
   close();
 });
 
@@ -1842,7 +1944,7 @@ test("private programs don't show up anywhere", async () => {
     "programs.ts": ["/at/orbitkid/secretname", "/", "/?q=secret", "/?sort=top", "/?sort=recent", "/?type=webpage", "/liked", "/invites", `/${id}`, `/${fork}/original`, `/${id}/original`, `/${id}/thumb`, `/${id}/forks`, `/${fork}`, `/${fork}/forks`, `/${id}/suggestions`, `/${id}/suggestions/${sent}`, `/${id}/developers`, `/${id}/versions`, `/${id}/versions/${version}`, `/${back}`, `/${born.id}`],
     "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts/activity", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
     "people.ts": ["/me", "/me/hidden", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
-    "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
+    "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "switching.ts": ["/switch"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
     "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", "/new-people", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/sign-ups", "/dev/promos", "/dev/invites"],
   };

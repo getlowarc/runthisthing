@@ -34,6 +34,11 @@ export const things: Record<string, { table: string; where: string; who: string;
 export const talksAt = (now: string) => `iif(people.approved = 1 OR people.joined + 259200000 <= ${now}, NULL, people.joined + 259200000)`; // 3 days
 /** SQL for whether someone's votes count yet. New people can vote, but nobody else sees it */
 export const counts = (who: string) => `EXISTS (SELECT 1 FROM people WHERE people.id = ${who} AND ${talksAt("unixepoch() * 1000")} IS NULL)`;
+/** SQL for whether two accounts are linked */
+export const linked = (a: string, b: string) => `EXISTS (SELECT 1 FROM switchers WHERE accepted = 1 AND (account = ${a} AND person = ${b} OR account = ${b} AND person = ${a}))`;
+/** SQL for the names of the accounts linked to one, as JSON */
+export const linksOf = (id: string) => `(SELECT json_group_array(name) FROM people WHERE id IN (SELECT account FROM switchers WHERE accepted = 1 AND person = ${id} UNION SELECT person FROM switchers WHERE accepted = 1 AND account = ${id}))`;
+export const yourOther = "You can't vote on your other account's stuff.";
 export const tooNew = "New accounts can't comment or post yet.";
 
 /** Tells the first 10 people a comment or post names. After an edit, only the new ones */
@@ -66,7 +71,7 @@ export async function keepCopy(db: D1Database, kind: string, target: string, rea
     return await db.prepare(`
       INSERT INTO evidence (kind, target, person, name, email, sign_ins, content, reason, created, code)
       SELECT ?2, ?1, w.who, (SELECT name FROM people WHERE id = w.who), (SELECT email FROM "user" WHERE id = w.who),
-        (SELECT json_group_array(json_object('ip', ipAddress, 'browser', userAgent, 'at', createdAt)) FROM session WHERE userId = w.who), ?4,
+        (SELECT json_group_array(json_object('ip', ipAddress, 'browser', userAgent, 'at', createdAt)) FROM session WHERE userId = w.who OR acting = w.who), ?4,
         coalesce(?3, (SELECT reason FROM reports WHERE kind = ?2 AND target = ?1 AND closed IS NULL GROUP BY reason ORDER BY count(*) DESC LIMIT 1)),
         CAST(unixepoch('subsec') * 1000 AS INTEGER), ?5
       FROM (SELECT ${who} AS who ${from}) w

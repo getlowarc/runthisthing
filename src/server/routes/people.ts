@@ -29,27 +29,28 @@ const nickFrom = (nick: unknown) => {
   return !nice || ok ? nice : undefined;
 };
 
-type Setup = { site: string; send: (to: string, email: Email) => Promise<void> };
+type Setup = { site: string; send: (to: string, email: Email) => Promise<void>; accounts?: (req: Request) => Promise<{ accounts: unknown[]; switched: boolean }> };
 
 // who made the thing in a report, so moderators don't get a badge for ones about them
 const madeBy = `CASE r.kind ${Object.entries(things).map(([kind, t]) => `WHEN '${kind}' THEN (SELECT ${t.who} FROM ${t.table} x WHERE ${t.where.replace("?1", "r.target")})`).join(" ")} END`;
 
-export function people(db: D1Database, userId: (req: Request) => Promise<string | undefined>, { site, send }: Setup) {
+export function people(db: D1Database, userId: (req: Request) => Promise<string | undefined>, { site, send, accounts }: Setup) {
   const router = Router();
 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.json({ signedIn: false });
-    const [person, { results: programs }, news, old] = await Promise.all([db.prepare(`SELECT name, nick, colors, notes_off AS notesOff, news_off AS newsOff, online IS NOT NULL AS showsOnline, ${talksAt("?2")} AS talksAt, paid > ?2 AS paid, iif(paid > ?2 AND paid < 8640000000000000 AND subscription IS NULL, paid, NULL) AS until, customer IS NOT NULL AS billing, (SELECT ${newImg} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM devs WHERE person = people.id) AS dev, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator, (SELECT twoFactorEnabled FROM "user" WHERE id = people.id) = 1 AS twoStep,
+    const [person, { results: programs }, news, old, others] = await Promise.all([db.prepare(`SELECT name, nick, colors, notes_off AS notesOff, news_off AS newsOff, online IS NOT NULL AS showsOnline, ${talksAt("?2")} AS talksAt, paid > ?2 AS paid, iif(paid > ?2 AND paid < 8640000000000000 AND subscription IS NULL, paid, NULL) AS until, customer IS NOT NULL AS billing, (SELECT ${newImg} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM devs WHERE person = people.id) AS dev, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator, (SELECT twoFactorEnabled FROM "user" WHERE id = people.id) = 1 AS twoStep,
       iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
         + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?1`).bind(id, Date.now()).first(),
       db.prepare(`SELECT p.id, p.name, ${hidden}, ${img}, ${type}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all(),
       unread(db, id),
       db.prepare(`SELECT 1 FROM "user" WHERE id = ? AND terms IS NOT ?`).bind(id, terms).first(),
+      accounts?.(req),
       isHere(db, id),
       db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND (coalesce(active, 0) < ?2 - 86400000 OR active < (SELECT max(approved) FROM username_requests WHERE owner = ?1 AND closed IS NULL))`).bind(id, Date.now()).run()]);
     const agree = old ? true : undefined; // they have to agree to the new Terms
-    res.json(person ? { signedIn: true, agree, ...person, programs, unread: news } : { signedIn: true, agree });
+    res.json(person ? { signedIn: true, agree, ...person, programs, unread: news, ...others } : { signedIn: true, agree });
   });
 
   router.post("/me/agree", async (req, res) => {
@@ -277,6 +278,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       db.prepare("DELETE FROM invites WHERE person IN (?1, ?2) AND program IN (SELECT id FROM programs WHERE owner IN (?1, ?2) AND owner <> invites.person)").bind(me, them.id),
       db.prepare("DELETE FROM team_invites WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role <> 'member' AND person <> team_invites.person)").bind(me, them.id),
       db.prepare("DELETE FROM team_requests WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role = 'leader' AND person <> team_requests.person)").bind(me, them.id),
+      db.prepare("DELETE FROM switchers WHERE account IN (?1, ?2) AND person IN (?1, ?2) AND accepted = 0").bind(me, them.id),
     ]);
     if (!done!.meta.changes) return void res.status(403).json({ error: "Pick a username first." });
     res.json({});

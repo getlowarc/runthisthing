@@ -23,6 +23,7 @@ import { cancelLeft, payments, webhook } from "./routes/payments.ts";
 import { notifications } from "./routes/notifications.ts";
 import { usernames } from "./routes/usernames.ts";
 import { teams } from "./routes/teams.ts";
+import { accounts, notSwitched, sameAccount, switchedTo, switching, type Seat } from "./routes/switching.ts";
 
 // previews on Cloudflare don't have these, so nothing can count on them until it's used
 const local = env.SITE?.startsWith("http://localhost:");
@@ -37,13 +38,25 @@ const send = async (to: string, email: Email) => {
 
 let made: ReturnType<typeof makeAuth> | undefined;
 const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, botSecret: env.TURNSTILE_SECRET || (local ? "1x0000000000000000000000000000000AA" : ""),
-  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, invites: invites(env.DB), networks: networks(env.DB), send, later: waitUntil });
-const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
-const userId = (req: Request) => {
-  const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);
-  asked.set(req, id);
-  return id;
+  ways: { google: { clientId: env.GOOGLE_ID, clientSecret: env.GOOGLE_SECRET }, github: { clientId: env.GITHUB_ID, clientSecret: env.GITHUB_SECRET } }, invites: invites(env.DB), networks: networks(env.DB), send, later: waitUntil,
+  onReset: user => env.DB.prepare("DELETE FROM switchers WHERE account = ?").bind(user).run() }); // whoever knew the old password could have added someone
+const once = <T>(find: (req: Request) => Promise<T>) => { // per request
+  const asked = new WeakMap<Request, Promise<T>>();
+  return (req: Request) => {
+    const got = asked.get(req) ?? find(req);
+    asked.set(req, got);
+    return got;
+  };
 };
+const seatOf = once<Seat | undefined>(async req => {
+  const s = await auth().api.getSession({ headers: fromNodeHeaders(req.headers) });
+  return s ? { session: s.session.id, person: s.user.id, acting: s.session.acting } : undefined;
+});
+const switched = once(async req => switchedTo(env.DB, await seatOf(req)));
+/** The account they're using, which isn't theirs if they switched */
+const userId = once(async req => await switched(req) ?? (await seatOf(req))?.person);
+/** Who it really is, if they switched */
+const really = async (req: Request) => await switched(req) && (await seatOf(req))!.person;
 
 useFiles(env.FILES);
 usePictures(local || !env.AI ? undefined : (model, input) => env.AI!.run(model, input), waitUntil);
@@ -68,7 +81,8 @@ app.use((req, _res, next) => { // call() in account.ts says why
 });
 app.get("/api/sign-ups", async (_req, res) => { res.json({ open: await invites(env.DB).open(), ways: Object.keys(auth().options.socialProviders ?? {}) }); });
 // for people who only sign in with Google or GitHub. Being signed in is enough, like it is for the rest of Settings
-app.post("/api/password", express.json(), async (req, res) => {
+const signedIn = notSwitched(env.DB, seatOf);
+app.post("/api/password", signedIn, express.json(), async (req, res) => {
   const newPassword = req.body?.password;
   if (typeof newPassword !== "string" || req.headers.origin !== env.SITE) return void res.status(400).json({ error: "That request doesn't look right." });
   try {
@@ -80,13 +94,16 @@ app.post("/api/password", express.json(), async (req, res) => {
 });
 const money = () => ({ site: env.SITE!, key: env.STRIPE_KEY, hook: env.STRIPE_HOOK });
 app.post("/api/stripe", express.raw({ type: "*/*" }), (req, res, next) => webhook(env.DB, money())(req, res, next)); // needs the body exactly as sent
+// it would change your own account while you're looking at the other one
+app.use("/api/auth", (req, res, next) => /^\/(sign-|reset-password|request-password-reset|send-verification-email)/.test(req.path) ? next() : signedIn(req, res, next));
 app.all("/api/auth/*splat", (req, res) => toNodeHandler(auth())(req, res)); // has to be before express.json
 
 app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.headers.origin === env.SITE) return next();
   res.status(403).json({ error: "That has to come from the site." }); // stops other sites from using your account
 });
-app.use("/api/upgrade", express.json(), payments(env.DB, userId, money())); // before suspended, so you can still cancel
+app.use("/api", sameAccount(env.DB, userId));
+app.use("/api/upgrade", signedIn, express.json(), payments(env.DB, userId, money())); // before suspended, so you can still cancel
 app.use("/api", suspended(env.DB, userId));
 app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests than the rest
 app.use(express.json());
@@ -96,10 +113,10 @@ app.post("/api/sign-ups", async (req, res) => {
   res.status(404).json({ error: "That invite code doesn't work." });
 });
 app.use("/api/programs", comments(env.DB, userId, "program"));
-app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
+app.use("/api/posts", posts(env.DB, userId, really), comments(env.DB, userId, "post"));
 let lessons: Promise<string[]> | undefined; // vite.config.ts makes the list
 app.use("/api/lessons", comments(env.DB, userId, "lesson", () => lessons ??= env.ASSETS.fetch(new URL("/lessons.json", env.SITE)).then(r => r.json() as Promise<string[]>).catch(error => { lessons = undefined; throw error; })));
-app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
+app.use("/api", switching(env.DB, seatOf, { site: env.SITE!, send }), people(env.DB, userId, { site: env.SITE!, send, accounts: async req => accounts(env.DB, await seatOf(req)) }), reports(env.DB, userId), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 // files from another version of the site, see keep in vite.config.ts

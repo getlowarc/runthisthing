@@ -5,7 +5,6 @@ export type Item = Scored & {
   by: string;
   byNick?: string;
   at: Date;
-  from?: "site";
   did?: string;
   where?: { name: string; url: string }; // only on comments, links to the comment
 };

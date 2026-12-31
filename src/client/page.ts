@@ -2,7 +2,7 @@
 
 import { isMenuOpen, withMenu } from "./menu.ts";
 import { nickClass, splitEmoji } from "../effects.ts";
-import { api, call } from "./account/account.ts";
+import { api, call, showing } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { clearToasts, formatNotes, noteRow, watchNotes } from "./notes.ts";
 import { profileOf } from "./people/bond.ts";
@@ -70,6 +70,7 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></symbol>
   <symbol id="star" viewBox="0 0 24 24"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"/></symbol>
   <symbol id="lock" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></symbol>
+  <symbol id="switch-horizontal" viewBox="0 0 24 24"><path d="M16 3l4 4l-4 4"/><path d="M10 7l10 0"/><path d="M8 13l-4 4l4 4"/><path d="M4 17l9 0"/></symbol>
   <symbol id="logout" viewBox="0 0 24 24"><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/></symbol>
 </svg>`);
 
@@ -86,15 +87,13 @@ export const avatar = (name: string, img?: string, who = "") => {
   const about = `class="avatar"${who && ` data-who="${who}"`}`;
   return img ? `<img ${about} src="${img}" alt="">` : `<span ${about} aria-hidden="true">${name ? esc([...name][0]!.toUpperCase()) : icon("user")}</span>`;
 };
-/** For official posts. Not an <img>, since Safari would go by the computer's light or dark instead of yours */
-export const siteAvatar = `<span class="avatar site-avatar" aria-hidden="true"><svg viewBox="-8 -14 223 223"><use href="/logo.svg#logo"/></svg></span>`;
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
 export const nickname = (text: string, effect?: string) => effect ? `<span class="${nickClass(effect)}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
+export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; accounts?: { name: string; nick: string }[]; switched?: boolean; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
@@ -111,6 +110,7 @@ const header = (user?: Me) => `<header class="header">
     ${withMenu("notes", `class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${Math.min(user.unread, 99)}</span>` : ""}`, `<div id="notes-list" aria-live="polite"></div>`, "notes")}
     ${withMenu("you", `class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img, user.name)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}`, `
         <a class="btn" href="${profileOf(user.name!)}"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
+        ${(user.accounts ?? []).map(a => `<button class="btn switch-to" value="${esc(a.name)}"><span>${icon("switch-horizontal")}<span class="cut">Switch to ${esc(a.nick || a.name)}</span>${handle(a.name, a.nick)}</span></button>`).join("")}
         <a class="btn" href="/teams"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="/settings"><span>${icon("settings")}Settings</span></a>
         <a class="btn" href="/upgrade"><span>${icon("star")}Upgrade</span></a>
@@ -174,7 +174,7 @@ const askMe = (): Promise<Me> => asking ??= (async () => {
   asking = undefined;
   if (at !== changed()) return askMe(); // something changed while it was loading
   if (!error) {
-    known = data; asOf = at; askedAt = performance.now();
+    known = data; showing.name = data.name ?? ""; asOf = at; askedAt = performance.now();
     const colors = data.colors ?? "";
     if (colors !== (localStorage.getItem("presets") ?? "")) void import("./presets.ts").then(m => m.follow(colors, !!data.name)).catch(() => {});
     else localStorage.removeItem("presets unsaved");
@@ -225,6 +225,14 @@ export const setUnread = (n: number) => {
   bell.ariaLabel = "Notifications" + (n ? `, ${n} new` : "");
 };
 
+/** Goes home after, since the other account might not get to see this page */
+export const switchTo = (b: Element, name: string) => send(b, async () => {
+  const { error } = await api("/switch", { name });
+  if (error) return { error };
+  localStorage.removeItem("presets unsaved"); // or they'd save to the other account
+  return goTo("/");
+});
+
 const draw = (me: Me) => {
   const typed = $("q")?.value;
   const user = me.name ? me : undefined, programs = user && (user.programs ?? []);
@@ -243,6 +251,7 @@ const draw = (me: Me) => {
     setUnread(0);
     api("/notifications/seen", {});
   };
+  for (const b of document.querySelectorAll<HTMLButtonElement>(".switch-to")) b.onclick = () => switchTo(b, b.value);
   if ($("sign-out")) $("sign-out").onclick = () => send($("sign-out"), async () => {
     const { error } = await api("/auth/sign-out", {});
     return error ? { error } : goTo("/account");

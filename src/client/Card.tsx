@@ -65,6 +65,6 @@ export const Card = ({ name, by, byNick, img, type, url, likes, forks, developer
 export type TeamInfo = { name: string; img?: string; role: string; members: number; programs: number; pinned?: number; joined: number };
 export const TeamCard = ({ name, img, role, members, programs, pinned, onPin }: TeamInfo & { onPin?: () => void }) => (
   <Shell name={name} url={"/team/" + encodeURIComponent(name)} pinned={!!pinned} onPin={onPin} who={role === "member" ? <span className="quiet">Member</span> : <span className="badge">{role}</span>}
-    picture={img ? <img className="card-thumb" src={img} alt="" loading="lazy" /> : <span className="card-thumb card-empty"><Icon svg={icons.team} /></span>}
+    picture={img ? <img className="card-thumb" src={img} alt="" loading="lazy" /> : <span className="card-thumb card-empty" data-look="team"><Icon svg={icons.team} /></span>}
     counts={[[icons.users, members, members === 1 ? "member" : "members"], [icons.world, programs, programs === 1 ? "program" : "programs"]]} />
 );

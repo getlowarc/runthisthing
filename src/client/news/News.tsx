@@ -13,8 +13,7 @@ import { openMenu, type Item as MenuItem } from "../menu.ts";
 import { copyLink } from "../tell.ts";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
-import { siteAvatar } from "../page.ts";
-import { askPost, PickProgram, site, teamPrograms } from "./PostForm.tsx";
+import { askPost, PickProgram, teamPrograms } from "./PostForm.tsx";
 import { askInvite, askReport, sure } from "../popup.ts";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
@@ -47,7 +46,7 @@ export async function loadPosts({ team = "", by = "", sort = "" } = {}): Promise
   const { data, error } = await api(`/posts?${new URLSearchParams({ team, by, sort })}${kind ? `&${kind}=${id}` : ""}`);
   return { error, posts: error ? [] : data.map((p: any) => ({
     id: String(p.id), by: p.by, byNick: p.byNick, byEffect: p.byEffect, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text, team: p.team ?? undefined,
-    up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
+    up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, linked: p.linked ? location.hash : undefined,
     program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, type: p.programType, url: "/program/" + p.program } : undefined,
   })) };
 }
@@ -94,11 +93,9 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
     return error;
   };
   const send = async (text: string, program?: CardInfo, team?: string) => {
-    const from = team === site ? "site" : undefined;
-    if (from) team = undefined;
-    const { data, error } = await save("", { text, program: program?.id, team, official: !!from }, "POST");
+    const { data, error } = await save("", { text, program: program?.id, team }, "POST");
     if (error) return error;
-    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, program, team, from, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, program, team, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     return "";
   };
   const remove = async (p: Post) => {
@@ -144,17 +141,16 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
   );
 }
 
-const SiteAvatar = () => <span className="icon-box" dangerouslySetInnerHTML={{ __html: siteAvatar }} />;
-
-/** The program official posts use, on the runthisthing account */
+/** The runthisthing account's picture, and the program its posts use */
+const picture = "/api/programs/c9649b920f96/thumb";
 const logo = { name: "RunThisThing Logo", by: "runthisthing", type: "pjs", url: "/program/1155002b560d", img: "/api/programs/1155002b560d/thumb" };
 
 /** On top when you're signed out, and the oldest post in everyone's News */
 const Welcome = ({ user }: { user?: string }) => (
   <article className="comment post welcome" aria-label="Welcome to RunThisThing">
-    <SiteAvatar />
+    <Avatar name="RunThisThing" img={picture} who="runthisthing" />
     <div className="comment-body">
-      <div className="comment-top"><b className="cut">{site}</b><span className="badge">official</span></div>
+      <div className="comment-top"><PersonLink name="runthisthing" nick="RunThisThing" className="cut" /></div>
       <Thumb {...logo} />
       <div>
         <h2>Welcome to RunThisThing!</h2>
@@ -268,7 +264,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
   };
   const items: MenuItem[] = [["Copy Link", () => copyLink(location.origin + "/#post-" + p.id)]];
   if (user) {
-    if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
+    if (!mine) items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute Post" : "Mute Post", () => change({ muted: !p.muted })]);
     if (mine) items.push(["Edit", () => {
       setPicked(p.program?.url ?? "");
@@ -279,18 +275,17 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
     }], ["Delete", () => ask("delete")]);
     else items.push(["Hide", () => change({ hidden: "hid" })]);
   }
-  if (!mine && p.from !== "site") items.push(["Report", () => ask("report")]);
+  if (!mine) items.push(["Report", () => ask("report")]);
 
   // the one it has now might not be yours anymore
   const some = p.team ? theirs ?? [] : programs, choices = p.program && !some.some(o => o.url === p.program!.url) ? [p.program, ...some] : some;
   const program = editing ? choices.find(o => o.url === picked) : p.program;
-  const known = p.from || mine || !user ? "" : status(bond);
+  const known = mine || !user ? "" : status(bond);
   return (
     <article ref={box} id={"post-" + p.id} className={"comment post" + (target ? " is-target" : "")} aria-label={"Post by " + shown}>
-      {p.from ? <SiteAvatar /> : <Avatar name={shown} img={p.img} who={p.by} />}
+      <Avatar name={shown} img={p.img} who={p.by} />
       <div className="comment-body">
         <div className="comment-top">
-          {p.from && <><b className="cut">{site}</b><span className="quiet">by</span></>}
           {p.team && <><a className="cut" href={"/team/" + encodeURIComponent(p.team)}>{p.team}</a><span className="quiet">by</span></>}
           <PersonLink name={p.by} nick={p.byNick} effect={p.byEffect} className="cut" />
           <span className="quiet">
@@ -299,7 +294,6 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
             {known && " · " + known}
             {p.muted && " · Muted"}
           </span>
-          {p.from && <span className="badge">official</span>}
           <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
         </div>
         {program && <Thumb {...program} />}

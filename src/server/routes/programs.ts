@@ -6,7 +6,7 @@ import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { merge } from "../../client/program/merge.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { scan, onPage, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
-import { counts, onlineTo, report } from "../things.ts";
+import { counts, onlineTo, report, linked, yourOther } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
 import { badName, clean, isBad, typed } from "../words.ts";
@@ -198,6 +198,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (!person) return void res.status(401).json({ error: "Sign in to give a thumbs-up." });
     if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
     if (await canSave(id, person)) return void res.status(403).json({ error: "You can't give your own program a thumbs-up." });
+    if (await db.prepare(`SELECT 1 FROM developers d WHERE program = ?1 AND ${linked("d.person", "?2")}`).bind(id, person).first()) return void res.status(403).json({ error: yourOther });
     await db.prepare("INSERT INTO likes (program, person) SELECT id, ?2 FROM programs WHERE id = ?1 ON CONFLICT DO NOTHING").bind(id, person).run();
     res.json({});
   });
