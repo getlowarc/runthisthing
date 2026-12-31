@@ -141,6 +141,12 @@ export default async (swap: Swap) => {
   $("username-now").textContent = "@" + me.name;
   for (const part of document.querySelectorAll<HTMLElement>("[data-own]")) part.hidden = !!me.switched; // these take signing in to it
   $("accounts-group").hidden = !me.name || !!me.switched;
+  const really = me.switched && me.accounts?.[0]?.name; // your own is always first
+  if (really) {
+    $("really").hidden = false;
+    $("really-now").textContent = "@" + really;
+    $("switch-back").onclick = () => switchTo($("switch-back"), really);
+  }
   if (problem || oldLink) tell(problem || "That link doesn't work anymore.");
 
   $("plan-now").textContent = me.paid ? "Upgraded" : "Free";

@@ -210,7 +210,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
         {active && isBlocks(active)
           ? <Suspense fallback={<div className="none" ref={addTo}>Loading blocks</div>}><Blocks key={active + "/" + moves} path={active} files={files} wrong={active === wrong?.path ? wrong.id : undefined} onRun={run} onChange={text => setFiles(old => new Map(old).set(active, text))} /></Suspense>
           : active
-          ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} settings={settings} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
+          ? <Editor id={saved?.id ?? saved?.kind ?? "new"} path={active} text={files.get(active) ?? ""} states={states.current} view={view} settings={settings} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
           : <p className="none">No file open.</p>}
       </div>
 

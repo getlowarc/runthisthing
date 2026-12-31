@@ -113,7 +113,7 @@ function Example({ id, name, start, first, signedIn, goals, onDone }: Props) {
         </div></div>}
         {isBlocks(active)
           ? <Suspense fallback={<div className="none">Loading blocks</div>}><Blocks key={active + round} path={active} files={files} wrong={active === wrong?.path ? wrong.id : undefined} onRun={run} onChange={text => onChange(active, text)} /></Suspense>
-          : <Editor key={round} path={active} text={files.get(active) ?? ""} states={states.current} view={code} settings={settings} onRun={run} onChange={onChange} />}
+          : <Editor key={round} id={key} path={active} text={files.get(active) ?? ""} states={states.current} view={code} settings={settings} onRun={run} onChange={onChange} />}
       </div>
       <Split label="Resize program" size={size} flip onSize={setSize} />
       <section ref={box} />

@@ -6,6 +6,7 @@ import { sure } from "../popup.ts";
 import { tell } from "../tell.ts";
 import { again } from "../visit.ts";
 import { keyFor, readDraft, type Draft } from "./draft.ts";
+import { keepFolds, readFolds } from "./folds.ts";
 import { sameFiles, type Files } from "./files.ts";
 
 export type Saved = {
@@ -115,6 +116,8 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
       keep();
       // you typed more while it was being made, so that goes along
       if (!sameFiles(newest, sent)) try { localStorage.setItem(keyFor(data.id), JSON.stringify({ base: data.updated, files: Object.fromEntries(newest), from: Object.fromEntries(sent) })); } catch {}
+      keepFolds(data.id, readFolds(start.id ?? start.kind ?? "new"));
+      if (!start.id) keepFolds(start.kind ?? "new", {});
       return start.open(data.id); // still busy, so a double click can't make two
     }
     if (combined) tell("Combined with a newer save.", "good");
