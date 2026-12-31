@@ -13,7 +13,7 @@ export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000 AND (
 
 const number = "x.id = CAST(?1 AS INTEGER)", text = "substr(x.text, 1, 140)";
 
-const pictures = { picture: "(SELECT picture FROM programs WHERE id = x.picture)", banner: "(SELECT picture FROM programs WHERE id = x.banner)" };
+const pictures = { picture: "(SELECT coalesce(next_picture, picture) FROM programs WHERE id = x.picture)", banner: "(SELECT coalesce(next_picture, picture) FROM programs WHERE id = x.banner)" };
 
 // who made it, what to call it when telling them it's gone, and what goes in a locked copy. blobs get added to the copy. ?1 is its id
 export const things: Record<string, { table: string; where: string; who: string; what: string; copy: string; blobs?: Record<string, string>; yours?: string }> = {

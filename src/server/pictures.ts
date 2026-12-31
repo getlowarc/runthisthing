@@ -1,5 +1,6 @@
 // Checks thumbnails and the pictures inside code with an AI model on Cloudflare. Anything bad gets hidden and reported, and a moderator decides.
 // New programs and new pictures in code get checked right away. New thumbnails wait for the timer, so saving a lot is still only one check every 5 minutes, and the old one stays up.
+// Profiles and teams show their new picture and banner while they wait.
 // It can't see SVGs, or pictures that load from another site
 import { createHash } from "node:crypto";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
@@ -37,6 +38,9 @@ export async function scan(hash: string, data: Buffer) {
 export const show = "private = 0, held = 0, next_picture = iif(unchecked, picture, NULL), thumb = iif(unchecked, NULL, thumb), picture = iif(unchecked, NULL, picture)";
 /** And for hiding it. Its newest thumbnail is fine to use then */
 export const hide = "private = 1, thumb = iif(next_picture IS NULL, thumb, unchecked), picture = coalesce(next_picture, picture), next_picture = NULL";
+
+/** SQL for whether a program's thumbnail is a picture or banner on a profile or team */
+export const onPage = (id: string) => `(${["people", "teams"].flatMap(t => ["picture", "banner"].map(c => `EXISTS (SELECT 1 FROM ${t} WHERE ${c} = ${id})`)).join(" OR ")})`;
 
 /** What to save as a program's unchecked */
 export const unchecked = (at: number) => ask ? at : 0;
@@ -102,9 +106,9 @@ export async function check(db: D1Database, id: string, onlyCode = false) {
 export const checkSoon = (db: D1Database, id: string, onlyCode = false) => { if (ask) later(check(db, id, onlyCode).catch(console.error)); };
 /** After a save. Only pictures in the code can't wait for the timer, and each of those only gets checked once ever */
 export const checkSaved = (db: D1Database, id: string, files: string) => { if (files.search(inCode) >= 0) checkSoon(db, id, true); };
-/** For the timer */
+/** For the timer. It skips ones saved in the last minute, unless people can already see the picture. Saving over and over can't put those off */
 export async function checkRest(db: D1Database, now = Date.now()) {
   if (!ask) return;
-  const { results } = await db.prepare("SELECT id FROM programs WHERE private = 0 AND unchecked > 0 AND unchecked <= ? ORDER BY random() LIMIT 50").bind(now - 60000).all<{ id: string }>();
+  const { results } = await db.prepare(`SELECT id FROM programs WHERE private = 0 AND unchecked > 0 AND (unchecked <= ? OR ${onPage("programs.id")}) ORDER BY random() LIMIT 50`).bind(now - 60000).all<{ id: string }>();
   for (const { id } of results) await check(db, id).catch(console.error);
 }
