@@ -265,7 +265,7 @@ option::checkmark { order: 1; margin-left: auto; color: var(--select); }
 .families .cards { display: flex; flex-wrap: wrap; }
 .families .card { width: min(160px, (100cqw - 32px) / 3); }
 .card-empty { display: grid; place-items: center; color: var(--quiet); }
-/* a program without a picture gets its type's color, by its icon. Only the hue changes, so they all look like one set */
+/* a program or course without a picture gets its type's color, by its icon. Only the hue changes, so they all look like one set */
 [data-look] { background: linear-gradient(160deg, oklch(.56 .1 var(--hue)), oklch(.36 .075 var(--hue))); color: #fff; }
 [data-look="flame"] { --hue: 45; }
 [data-look="diamond"] { --hue: 18; }
@@ -277,6 +277,7 @@ option::checkmark { order: 1; margin-left: auto; color: var(--select); }
 [data-look="c"] { --hue: 222; }
 [data-look="database"] { --hue: 195; }
 [data-look="csharp"] { --hue: 160; }
+[data-look="school"] { --hue: 130; }
 [data-look="python"] { --hue: 100; }
 [data-look="blocks"] { --hue: 72; }
 .card-empty svg:has(> use) { width: 40%; height: 40%; stroke-width: 1.5; }

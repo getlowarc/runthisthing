@@ -2,8 +2,6 @@
 
 There are five snowflakes in this list, and none of them are falling. Make it a real storm. It doesn't have to be snow, either. It could be rain, leaves, or tacos.
 
-If you change what it is, keep the list named `flakes`, and keep an `x` and a `y` in each one. That's how the tasks know where to look.
-
 ## Build It
 
 1. **Make a lot more.** Five isn't much of a storm. Go for at least `30`.

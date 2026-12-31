@@ -1,8 +1,8 @@
 import { type Goal } from "../../src/goals.ts";
 
 export default [
-  ["Make every car drive", ({ got }) => {
-    const xs = got as number[][], last = xs.at(-1)!;
-    return last.length >= 3 && last.every((x, i) => x > xs[0]![i]!);
-  }, `again({}, 5, "cars.map(car => car.x)")`],
+  ["Make every car drive", ({ drewFrames }) => {
+    const last = drewFrames.at(-1)!, drove = drewFrames[0]!.filter((s, i) => s.w < 380 && last[i] && last[i].x > s.x);
+    return new Set(drove.map(s => Math.round(s.y / 40))).size >= 3; // one in each lane
+  }, "again({}, 5)"],
 ] satisfies Goal[];

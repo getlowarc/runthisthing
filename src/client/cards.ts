@@ -21,7 +21,7 @@ export const cardMenu = (e: Event, items: (id: string, button: HTMLButtonElement
   return !!b;
 };
 export const card = ({ name, url, icon: i, img, by, byNick, counts, newTab, dots, picked }: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
-  ${img ? `<img class="card-thumb" loading="lazy" src="${img}" alt="">` : `<div class="card-thumb card-empty" ${i === "school" ? "" : `data-look="${i}"`}>${icon(i)}</div>`}
+  ${img ? `<img class="card-thumb" loading="lazy" src="${img}" alt="">` : `<div class="card-thumb card-empty" data-look="${i}">${icon(i)}</div>`}
   <div class="card-info">
     ${picked === undefined ? `<a class="card-name" dir="auto" href="${url}" ${newTab ? `target="_blank"` : ""} title="${esc(name)}">${esc(name)}</a>`
       : `<button type="button" class="card-name" dir="auto" aria-pressed="${picked}" title="${esc(name)}">${esc(name)}</button>${pickDot}`}

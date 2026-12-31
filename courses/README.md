@@ -8,6 +8,7 @@ Each folder here is a course on the Learn page. The folder's name is its address
 {
   "name": "Making a Game",
   "order": 1,
+  "type": "pjs",
   "version": "1.0",
   "updated": "2026-12-23",
   "picture": "cover.png",
@@ -27,6 +28,7 @@ Each folder here is a course on the Learn page. The folder's name is its address
 ```
 
 - `order` is where the course goes on the Learn page. `picture` is optional.
+- `type` is for a course about one kind of program, like `pjs`. Its card gets that type's icon and color. Without it, it gets a school cap.
 - `version` and `updated` show at the top of the course. Change both when a lesson is new or different, and leave them for typos. Go up by 0.1, or to the next whole number for a big redo.
 - Units and lessons show up in the order they're listed. You can rename them, or move a lesson to another unit, but never change an `id`. It's how we know which lessons someone finished, and which comments go under it. Two lessons in a course can't have the same one.
 - A lesson's text goes in `setup.md`, named after its `id`. Videos can have one too, for notes.
@@ -62,9 +64,8 @@ import { like, optional, pairsOf, says, type Goal } from "../../src/goals.ts";
 export default [
   ["Draw two eyes", ({ shapes }) => pairsOf(shapes).length > 0],
   ["Print your score", ran => says(ran, "score")],
-  ["Make a variable called lives, and start it at 3", ({ got }) => like(got, 3), "lives"],
-  ["Make double give back twice as much", ({ got }) => like(got, [8, 0, -6]), "[double(4), double(0), double(-3)]"],
-  ["Make drawTree draw something", ({ drew }) => drew.length > 0, "drawTree(100, 200)"],
+  ["Write a function that gives back twice as much", ({ got }) => (got as unknown[]).some(all => like(all, [8, 0, -6])), `find("function").map(name => [4, 0, -3].map(n => mine[name](n)))`],
+  ["Use one variable for how many balloons there are", ({ drewFrames }) => drewFrames.some(frame => frame.length === 7), `for (const name of find("number")) again({ [name]: 7 })`],
   optional("Draw at least 20 shapes", ({ shapes }) => shapes.length >= 20),
 ] satisfies Goal[];
 ```
@@ -79,7 +80,9 @@ export default [
 
 - `optional` is for anyone who wants to do more. The project is finished without it. Put those last.
 - **Close enough counts.** Anything a person would say yes to should pass, so use `like`, `says`, `isOn`, `pairsOf` and `moves` instead of exact numbers and words.
-- Check what it does before you check `code`. There's usually more than one way to write something.
+- **Go by the picture first, then by what it does.** Only check `code` when neither can tell. There's usually more than one way to write something.
+- **Don't make them use a name.** `find("number", "food")` gives back the names of all the numbers they made, or only `food` if there is one. It can look for a `"function"`, `"string"` or `"list"` too, and `mine[name]` is what's in it. Try each one, and see if any of them does the job.
+- `drawing(() => mine[name](50, 60))` gives back what something draws, in a list for each frame. `shapesOf` turns that into shapes.
 - Try a function with a few different numbers, or someone can give back the one answer.
 - `again({ size: 100 })` runs the whole program another time with that variable changed. `drew` has what it drew.
 - `again({}, 60, "mouseX = i; score")` plays it for 60 frames. The code runs before each one, and can use anything in the program. `i` is which frame it is. `got` is every answer, and `drewFrames` is what each frame drew.

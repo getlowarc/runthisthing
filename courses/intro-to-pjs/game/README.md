@@ -2,7 +2,7 @@
 
 This is the big one. It's your game, so you decide what it's about. Catch things, dodge things, click on things, or something nobody's thought of yet.
 
-The screens are already set up, and there's nothing on them. Keep the names `scene` and `score`, since that's how the tasks know where to look.
+The screens are already set up, and there's nothing on them. Keep the name `scene`, since that's how the tasks know which screen you're on.
 
 ## Pick an Idea
 
