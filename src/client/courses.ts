@@ -6,7 +6,7 @@ import { setMain } from "./editor/files.ts";
 
 export type Lesson = { id: string; name: string; video?: string; quiz?: boolean; test?: boolean; project?: boolean };
 export type Unit = { name: string; lessons: Lesson[] };
-export type Course = { id: string; folder: string; name: string; order: number; version: string; updated: string; picture?: string; units: Unit[]; lessons: Lesson[] };
+export type Course = { id: string; folder: string; name: string; order: number; version: string; updated: string; type?: string; picture?: string; units: Unit[]; lessons: Lesson[] };
 
 /** Its icon, and what it's called on its own and when there are more */
 export const kindOf = (l: Lesson) => l.quiz ? ["help-circle", "Quiz", "quizzes"] as const : l.test ? ["clipboard-check", "Test", "tests"] as const : l.project ? ["hammer", "Project", "projects"] as const : l.video ? ["player-play", "Video", "videos"] as const : ["file-text", "Article", "articles"] as const;

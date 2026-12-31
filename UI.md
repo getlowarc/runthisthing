@@ -55,7 +55,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 ## Cards
 
-- Square picture on top, words under it. Only the bottom corners are round. With no picture it shows an icon.
+- Square picture on top, words under it. Only the bottom corners are round. With no picture it shows an icon on its type's color. A course gets its language's, or green if it isn't about one.
 - Clicking anywhere on the card opens it, or selects it in a list you pick from.
 - **[...] goes in the top right**, clear, with nothing behind it until you point at it.
 - **The dot goes in the top left**, the same distance from its corner. It's hollow, and fills with the accent color once selected.

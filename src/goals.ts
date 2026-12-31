@@ -34,16 +34,20 @@ export type Report = { calls: Call[]; tried: { got: unknown; drew: Call[] }[] };
 const drawn = ["ellipse", "rect", "triangle", "quad", "arc", "line"], watched = [...drawn, "background", "fill", "noFill", "stroke", "noStroke", "strokeWeight", "text", "textSize", "point", "bezier", "curve", "image", "beginShape", "endShape", "vertex", "bezierVertex", "curveVertex"];
 const events = ["draw", "setup", ...["Clicked", "Pressed", "Released", "Moved", "Dragged", "Over", "Out"].map(e => "mouse" + e), ...["Pressed", "Released", "Typed"].map(e => "key" + e)];
 const noComments = (text: string) => text.replace(/\/\*[^]*?\*\/|\/\/.*/g, "");
+/** Every name the program gives something, in the order they show up */
+const namesIn = (code: string) => [...code.matchAll(/(?<![\w$.])([\w$]+)\s*=(?!=)|\bfunction\s+([\w$]+)/g)].map(([, a, b]) => a ?? b!);
 /** A goal's code with the names spelled how the program spells them, so eyesize and eye_size work when it asks for eyeSize */
 export const theirNames = (goal: string, text: string) => {
   const code = noComments(text), used = new Set(code.match(/[\w$]+/g)), same = (name: string) => name.toLowerCase().replaceAll("_", "");
-  const made = new Map([...code.matchAll(/(?<![\w$.])([\w$]+)\s*=(?!=)|\bfunction\s+([\w$]+)/g)].map(([, a, b]) => [same(a ?? b!), a ?? b!]));
+  const made = new Map(namesIn(code).map(name => [same(name), name]));
   return goal.replace(/(?<![\w$.])[a-z][\w$]{2,}/gi, name => used.has(name) ? name : made.get(same(name)) ?? name);
 };
 /** The files, with something on the first line of the main one that tells the page what it does. It stays on that line so errors still say the right one */
 export const watch = (files: Files, goals: Goal[]): Files => {
   const main = mainOf(files);
   if (!main?.endsWith(".pjs")) return files; // ponytail: the other types can only be checked by what they print and their code
+  // counting in a loop isn't one of theirs
+  const code = noComments(files.get(main)!), loops = new Set([...code.matchAll(/\bfor\s*\(\s*(?:var|let)?\s*([\w$]+)/g)].map(m => m[1]!)), names = [...new Set(namesIn(code))].filter(name => !loops.has(name) && !events.includes(name));
   // while a goal's code runs, drawing only gets written down, so nothing extra shows up
   return new Map(files).set(main, `{const $all=[],$plain=v=>{try{return JSON.parse(JSON.stringify(v))}catch{return null}};let $in=0,$new=0,$frame=0,$trying,$tried;`
     + `const $watch=(name,f)=>function(...a){const call=[name,...a.map(v=>typeof v==="number"||typeof v==="string"?v:null)];if($trying){$trying.push(call);return}`
@@ -51,12 +55,16 @@ export const watch = (files: Files, goals: Goal[]): Files => {
     + watched.map(name => `typeof ${name}==="function"&&(${name}=$watch("${name}",${name}));`).join("")
     // runs the whole program another time with some variables changed, like again({ size: 100 }). Nothing it does shows up.
     // It can also play it: again({}, 60, "mouseX = i; score") runs that code before each of 60 frames, and gives back every answer
-    + `const again=(changes={},frames=1,each="")=>{const keep=[mouseX,mouseY,pmouseX,pmouseY,mouseIsPressed,keyIsPressed,keyCode,frameCount];let code=${JSON.stringify(files.get(main))};for(const name in changes)code=code.replace(new RegExp("(\\\\b(?:var|let|const)\\\\b[^;]*?\\\\b"+name+"\\\\s*=)[^;,\\\\n]+"),(all,start)=>start+" "+JSON.stringify(changes[name]));`
+    + `const again=(changes={},frames=1,each="")=>{const keep=[mouseX,mouseY,pmouseX,pmouseY,mouseIsPressed,keyIsPressed,keyCode,frameCount];$trying.push(["frame",-1]);let code=${JSON.stringify(files.get(main))};for(const name in changes)code=code.replace(new RegExp("(\\\\b(?:var|let|const)\\\\b[^;]*?\\\\b"+name+"\\\\s*=)[^;,\\\\n]+"),(all,start)=>start+" "+JSON.stringify(changes[name]));`
     + `code=joinFiles(new Map([["again.pjs",code]]),"again.pjs",jsParser).code;const quiet=()=>{};`
-    + `try{return eval("(function(print,println,debug,console,$each,$step,${events.join()}){"+code+"\\n{const $got=[];for(let i=0;i<"+frames+";i++){$step(i);$got.push(eval($each));if(draw)draw()}return $got}})")(quiet,quiet,quiet,{log:quiet,info:quiet,warn:quiet,error:quiet},each,i=>{frameCount=i+1;$trying.push(["frame",i])})}`
+    + `try{return eval("(function(print,println,debug,console,$each,$step,${events.join()}){"+code+"\\n{const $got=[];for(let i=0;i<"+frames+";i++){$step(i);$got.push(eval($each));if(draw)draw()}return $got}})")(quiet,quiet,quiet,{log:quiet,info:quiet,warn:quiet,error:quiet},each,i=>{frameCount=i+1;$trying.push(["frame",i])})}catch{return[]}`
     + `finally{[mouseX,mouseY,pmouseX,pmouseY,mouseIsPressed,keyIsPressed,keyCode,frameCount]=keep}};`
+    // everything the program made, by name. find("number", "food") gives back the names of its numbers, or only food if there's one called that
+    + `let mine={};const find=(type,name)=>{const all=Object.keys(mine).filter(n=>(Array.isArray(mine[n])?"list":typeof mine[n])===type);return all.includes(name)?[name]:all.slice(0,12)};`
+    // what something draws, by frame, without it counting as drawn
+    + `const drawing=f=>{const keep=$trying;$trying=[["frame",-1]];try{f()}catch{}const all=[];for(const call of $trying)if(call[0]==="frame")all.push([]);else all.at(-1).push(call);$trying=keep;return all.filter(frame=>frame.some(c=>${JSON.stringify([...drawn, "text"])}.includes(c[0])))};`
     + `const $try=code=>{$trying=[];let got;pushMatrix();pushStyle();try{got=$plain(eval(code))}catch{}finally{popStyle();popMatrix()}const drew=$trying;$trying=undefined;return{got,drew}};`
-    + `setTimeout(function $tell(){if($new||!$tried){$new=0;$tried??=${JSON.stringify(goals.map(g => theirNames(g[2] ?? "", files.get(main)!)))}.map($try);globalThis.parent.postMessage({type:"did",calls:$all,tried:$tried},"*")}setTimeout($tell,500)},100)}` + files.get(main));
+    + `setTimeout(function $tell(){if($new||!$tried){$new=0;if(!$tried)for(const name of ${JSON.stringify(names)})try{mine[name]=eval(name)}catch{}$tried??=${JSON.stringify(goals.map(g => theirNames(g[2] ?? "", files.get(main)!)))}.map($try);globalThis.parent.postMessage({type:"did",calls:$all,tried:$tried},"*")}setTimeout($tell,500)},100)}` + files.get(main));
 };
 
 /** Which goals are done */
