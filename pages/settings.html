@@ -98,7 +98,7 @@
       </div>
     </section>
 
-    <section class="settings-group" aria-labelledby="signing-in">
+    <section class="settings-group" aria-labelledby="signing-in" data-own>
       <h2 id="signing-in">Signing In</h2>
       <form class="setting" id="email">
         <div class="setting-top">
@@ -131,14 +131,29 @@
       </form>
     </section>
 
-    <section class="settings-group" aria-labelledby="plan">
+    <section class="settings-group" aria-labelledby="accounts" id="accounts-group" hidden>
+      <h2 id="accounts">Accounts</h2>
+      <div class="setting">
+        <h3>Your Other Accounts</h3>
+        <ul class="person-list" id="can-switch"></ul>
+      </div>
+      <div class="setting">
+        <div class="setting-top">
+          <h3>Who Can Switch In</h3>
+          <button type="button" class="btn btn-second" id="add-switcher" aria-label="Add People Who Can Switch In" aria-haspopup="dialog"><span>Add</span></button>
+        </div>
+        <ul class="person-list" id="switchers"></ul>
+      </div>
+    </section>
+
+    <section class="settings-group" aria-labelledby="plan" data-own>
       <h2 id="plan">Plan</h2>
       <div class="setting">
         <div class="setting-top"><div><h3 id="plan-now">Free</h3><p class="quiet" id="plan-next"></p></div><div class="setting-do" id="plan-do"></div></div>
       </div>
     </section>
 
-    <section class="settings-group is-danger" aria-labelledby="danger">
+    <section class="settings-group is-danger" aria-labelledby="danger" data-own>
       <h2 id="danger">Danger Zone</h2>
       <form class="setting" id="delete">
         <div class="setting-top">

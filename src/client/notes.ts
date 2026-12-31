@@ -23,6 +23,7 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
     "team-lead": () => [`${who} wants you to lead ${link(n.team ?? "", team)}`, team],
     "team-ask": () => [`${who} wants to join ${link(n.team ?? "", team + "#members")}`, team + "#members"],
     "team-in": () => [`${who} let you join ${link(n.team ?? "", team)}`, team],
+    switch: () => [`${who} invited you to switch into their account`, "/settings#accounts"],
     comment: () => [`${who} commented on ${n.program ? on() : "your post"}`, at],
     reply: () => [`${who} replied on ${n.program ? on() : n.lesson ? "a lesson" : "a post"}`, at],
     mention: () => n.comment ? [`${who} mentioned you on ${n.program ? on() : n.lesson ? "a lesson" : "a post"}`, at] : [`${who} mentioned you in a post`, "/#post-" + n.post],

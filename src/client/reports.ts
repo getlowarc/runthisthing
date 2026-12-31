@@ -29,6 +29,7 @@ export default async (swap: Swap) => {
     suggestion: () => `<a href="/program/${r.suggestedTo}/suggestions/${r.target}">Suggestion</a> by ${personLink(r.by, r.byNick)}`,
     site: () => `Let programs load from <b>${esc(r.target)}</b>`,
   }) as Record<string, () => string>)[r.kind]!();
+  const links = (names: string[]) => names.length ? " · Linked to " + names.map(name => "@" + esc(name)).join(", ") : "";
   const removeWord: Record<string, string> = { comment: "Delete", post: "Delete", program: "Delete", person: "Clear Profile", team: "Delete", suggestion: "Delete" };
 
   // what moderators say to each other, loaded when you open it
@@ -87,7 +88,7 @@ export default async (swap: Swap) => {
       const row = document.createElement("article");
       row.className = "comment";
       row.innerHTML = `<div class="comment-body">
-        <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}${s.blocked ? " · Connection blocked until " + date(s.blocked) : ""}</span></div>
+        <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}${links(s.links)}${s.blocked ? " · Connection blocked until " + date(s.blocked) : ""}</span></div>
         <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until lifted", s.forever) : ""}</div>
       </div>`;
       row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
@@ -121,7 +122,7 @@ export default async (swap: Swap) => {
     row.className = "comment";
     row.innerHTML = `<div class="comment-body">
       <div class="comment-top"><span>${r.gone || r.deleted ? `Already gone${r.by ? `, by ${personLink(r.by, r.byNick)}` : ""}` : what(r)}</span>
-        <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.held ? " · Hidden" : ""}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
+        <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.held ? " · Hidden" : ""}${links(r.links)}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
       <p class="said"></p>
       <ul class="quiet">${r.said.map((s: any) => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>
       <div class="program-do">

@@ -1,7 +1,7 @@
 // Comments on programs, posts and lessons: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { counts, effectOf, mention, report, talksAt, tooNew } from "../things.ts";
+import { counts, effectOf, mention, report, talksAt, tooNew, linked, yourOther } from "../things.ts";
 import { clean, typed } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
 import { moderators } from "./reports.ts";
@@ -87,6 +87,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         ? await run(`INSERT INTO muted_threads (person, comment) ${inside} ON CONFLICT DO UPDATE SET comment = excluded.comment`)
         : (await run(`DELETE FROM muted_threads WHERE (person, comment) IN (${inside})`), true);
     } else if (vote === 1 || vote === -1) {
+      if (await db.prepare(`SELECT 1 FROM comments c WHERE id = ?1 AND ${linked("c.author", "?2")}`).bind(id, person).first()) return void res.status(403).json({ error: yourOther });
       done = await run(`INSERT INTO comment_votes (comment, person, vote) SELECT id, ?3, ?4 FROM comments WHERE ${here} AND deleted = 0 AND author <> ?3 AND ${named}
         ON CONFLICT DO UPDATE SET vote = excluded.vote`, vote);
     } else if (vote === 0) {

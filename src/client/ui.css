@@ -264,7 +264,7 @@ option::checkmark { order: 1; margin-left: auto; color: var(--select); }
 .families { container-type: inline-size; display: flex; flex-wrap: wrap; gap: 24px 32px; }
 .families .cards { display: flex; flex-wrap: wrap; }
 .families .card { width: min(160px, (100cqw - 32px) / 3); }
-.card-empty { display: grid; place-items: center; color: var(--quiet); }
+.card-empty { display: grid; place-items: center; }
 /* a program or course without a picture gets its type's color, by its icon. Only the hue changes, so they all look like one set */
 [data-look] { background: linear-gradient(160deg, oklch(.56 .1 var(--hue)), oklch(.36 .075 var(--hue))); color: #fff; }
 [data-look="flame"] { --hue: 45; }
@@ -276,6 +276,7 @@ option::checkmark { order: 1; margin-left: auto; color: var(--select); }
 [data-look="cpp"] { --hue: 242; }
 [data-look="c"] { --hue: 222; }
 [data-look="database"] { --hue: 195; }
+[data-look="team"] { --hue: 178; }
 [data-look="csharp"] { --hue: 160; }
 [data-look="school"] { --hue: 130; }
 [data-look="python"] { --hue: 100; }
@@ -321,7 +322,6 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .side-close { display: none; }
 
 /* on top of a card's picture: [...] on the right and the dot you select it with on the left. White with a shadow shows on any picture */
-.card:has(> .card-empty:not([data-look])) { --on: var(--text); --on-shadow: none; }
 .card.preset { --on-shadow: none; }
 .card-dots { position: absolute; top: 2px; right: 2px; z-index: 3; width: 28px; min-height: 28px; height: 28px; color: var(--on); }
 .card-dots:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
@@ -888,8 +888,6 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 .post-pic { display: block; margin: 0 -16px; background: var(--card); }
 .post-thumb { display: block; width: 100%; max-height: 640px; aspect-ratio: auto 1; object-fit: contain; } /* square until it loads */
 .post-thumb.card-empty { display: grid; height: 160px; aspect-ratio: auto; }
-.site-avatar { --g: var(--select); }
-.site-avatar svg { width: 100%; height: 100%; stroke: none; }
 .welcome h2 { margin-top: 16px; }
 .welcome .program-do { margin-bottom: 8px; }
 .post-pic:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }

@@ -1,7 +1,7 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { counts, devProblem, effectOf, mention, report, talksAt, tooNew } from "../things.ts";
+import { counts, devProblem, effectOf, mention, report, talksAt, tooNew, linked, yourOther } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
@@ -9,7 +9,7 @@ import { img, type } from "./programs.ts";
 const canPost = (program: string, person: string, team: string) => `iif(${team} IS NULL, EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ${person}),
   EXISTS (SELECT 1 FROM team_programs WHERE team = ${team} AND program = ${program})) AND ${program} IN (SELECT id FROM programs WHERE private = 0)`;
 
-export function posts(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
+export function posts(db: D1Database, userId: (req: Request) => Promise<string | undefined>, really?: (req: Request) => Promise<string | undefined>) {
   const router = Router();
 
   // post and comment are for links to one that's too old to be in here
@@ -20,7 +20,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
       : `SELECT id FROM (SELECT id, created FROM posts WHERE from_site = 1 OR author IN (SELECT ?1 UNION ALL SELECT follows FROM follows WHERE person = ?1)
         OR team IN (SELECT team FROM team_members WHERE person = ?1 UNION ALL SELECT team FROM team_follows WHERE person = ?1) ORDER BY created DESC LIMIT 300)`;
     const { results } = await db.prepare(`
-      SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, ${effectOf("o")} AS byEffect, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
+      SELECT w.id, w.text, w.created, w.edited, o.name AS by, o.nick AS byNick, ${effectOf("o")} AS byEffect, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
         p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, ${type.replace("AS type", "AS programType")}, (SELECT name FROM people WHERE id = p.owner) AS programBy, (SELECT nick FROM people WHERE id = p.owner) AS programNick,
         (SELECT count(*) FROM comments WHERE post = w.id AND deleted = 0) AS count,
@@ -69,14 +69,12 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     if (!who) return void res.status(403).json({ error: "Pick a username first." });
     if (who.wait) return void res.status(403).json({ error: tooNew });
     if (who.lately >= 3) return void res.status(429).json({ error: "Too many posts. Wait a minute, then try again." });
-    const { team, official = false } = req.body;
-    if (!flag(official)) return void res.status(400).json({ error: "That request doesn't look right." });
-    const no = official && await devProblem(db, person);
-    if (no) return void res.status(403).json({ error: no === "none" ? "Only the site's developers can make official posts." : no });
+    const { team } = req.body;
     const as = team === undefined ? null : await db.prepare("SELECT t.id FROM teams t JOIN team_members m ON m.team = t.id WHERE t.name = ? AND m.person = ? AND m.role IN ('leader', 'captain')").bind(String(team), person).first<{ id: number }>();
     if (team !== undefined && !as) return void res.status(403).json({ error: "Only the leader and captains can post as the team." });
-    const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team, from_site) SELECT ?1, ?2, ?3, ?4, ?5, ?6
-      WHERE ?2 IS NULL OR ${canPost("?2", "?1", "?5")} RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null, +official).first();
+    // only the runthisthing account has the Dev page, so everything it posts is official
+    const made = await db.prepare(`INSERT INTO posts (author, program, text, created, team, from_site, wrote) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+      WHERE ?2 IS NULL OR ${canPost("?2", "?1", "?5")} RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = posts.author) AS byEffect`).bind(person, program, text, now, as?.id ?? null, +(!as && !await devProblem(db, person)), await really?.(req) ?? null).first();
     if (!made) return void res.status(403).json({ error: as ? "You can only add the team's programs." : "You can only add public programs you're a collaborator on." });
     await mention(db, "post", made.id, text);
     res.status(201).json({ ...made, text });
@@ -101,6 +99,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     } else if (flag(muted)) done = await put("muted_posts", muted);
     else if (flag(hidden)) done = await put("hidden_posts", hidden);
     else if (vote === 1 || vote === -1) {
+      if (await db.prepare(`SELECT 1 FROM posts w WHERE id = ?1 AND ${linked("w.author", "?2")}`).bind(req.params.id, person).first()) return void res.status(403).json({ error: yourOther });
       done = await run(`INSERT INTO post_votes (post, person, vote) SELECT w.id, o.id, ?3 ${real} AND w.author <> ?2 ON CONFLICT DO UPDATE SET vote = excluded.vote`, vote);
     } else if (vote === 0) {
       await run("DELETE FROM post_votes WHERE post = ?1 AND person = ?2");

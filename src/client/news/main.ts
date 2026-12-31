@@ -3,7 +3,7 @@ import type { Swap } from "../app.ts";
 import { $, getMe } from "../page.ts";
 import { profileOf, saveFollow } from "../people/bond.ts";
 import { loadPosts, openNews, type Post } from "./News.tsx";
-import { postTeams, site } from "./PostForm.tsx";
+import { postTeams } from "./PostForm.tsx";
 import { tell } from "../tell.ts";
 
 // index.html asks for this early, but a link to a post doesn't use it. This uses it up, or News would show it later when it's old
@@ -30,6 +30,6 @@ export default async (swap: Swap) => {
   if (error) tell(error);
   else openNews($("feed"), {
     user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.flatMap(p => p.bond ? [[p.by, p.bond]] : [])), follow: saveFollow,
-    programs: (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, saves: true, teams: me.dev ? [...teams, site] : teams,
+    programs: (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id })), start: posts, saves: true, teams,
   });
 };

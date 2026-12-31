@@ -11,9 +11,6 @@ import { tell } from "../tell.ts";
 
 type Props = { user: string; nick?: string; programs: CardInfo[]; teams?: string[]; as?: string; start?: string; onSend: (text: string, program?: CardInfo, team?: string) => Promise<string> };
 
-/** Official posts are from this. No person or team can have the name */
-export const site = "RunThisThing";
-
 /** The teams you can post as */
 export const postTeams = async (): Promise<string[]> => ((await api("/teams")).data?.teams ?? []).filter((t: any) => t.role !== "member").map((t: any) => t.name);
 
@@ -37,11 +34,11 @@ function PostForm({ user, nick, programs: own, teams = [], as = "", start = "", 
   const [url, setUrl] = useState(start);
   const [team, setTeam] = useState(as);
   const [theirs, setTheirs] = useState<{ team: string; programs: CardInfo[] }>();
-  const programs = as || !team || team === site ? own : theirs?.team === team ? theirs.programs : [];
+  const programs = as || !team ? own : theirs?.team === team ? theirs.programs : [];
   const program = programs.find(p => p.url === url);
   const pickTeam = (team: string) => {
     setTeam(team);
-    if (team && team !== site) void teamPrograms(team).then(programs => setTheirs({ team, programs }));
+    if (team) void teamPrograms(team).then(programs => setTheirs({ team, programs }));
   };
   return (
     <div className="post-form">

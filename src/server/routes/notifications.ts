@@ -26,7 +26,9 @@ export const notes = `
       UNION ALL
       SELECT 'team-ask', r.created, r.person, r.team FROM team_requests r JOIN team_members m ON m.team = r.team AND m.person = ?1 AND m.role <> 'member'
       UNION ALL
-      SELECT 'team-in', joined, let_in, team FROM team_members WHERE person = ?1 AND let_in IS NOT NULL)
+      SELECT 'team-in', joined, let_in, team FROM team_members WHERE person = ?1 AND let_in IS NOT NULL
+      UNION ALL
+      SELECT 'switch', created, account, NULL FROM switchers WHERE person = ?1 AND accepted = 0)
     UNION ALL
     SELECT iif(t.id IS NULL, 'comment', 'reply'), c.created, c.author, c.program, c.post, c.id FROM comments c LEFT JOIN comments t ON t.id = c.parent
       WHERE (c.program IN (SELECT program FROM developers WHERE person = ?1) OR c.post IN (SELECT id FROM posts WHERE author = ?1)

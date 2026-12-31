@@ -3,11 +3,11 @@ import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
 import { newsKinds, noteKinds } from "../noteKinds.ts";
 import { money } from "../promos.ts";
-import { $, avatar, esc, getMe, leave, personLink, picks, type Me } from "./page.ts";
+import { $, avatar, esc, getMe, leave, personLink, picks, switchTo, type Me } from "./page.ts";
 import { pickPeople } from "./pick.ts";
 import { profileOf, saveBlock } from "./people/bond.ts";
 import { showPresets } from "./presets.ts";
-import { ask, buttons, sure } from "./popup.ts";
+import { ask, askInvite, buttons, sure } from "./popup.ts";
 import { button, make } from "./program/parts.ts";
 import { goTo, onSend, send, type Get } from "./send.ts";
 import { tell } from "./tell.ts";
@@ -91,6 +91,33 @@ async function showHidden(me: Me) {
   };
 }
 
+/** The accounts you can switch into, and who can switch into this one */
+async function showAccounts(me: Me) {
+  const { data, error } = await api("/switch");
+  if (tell(error)) return;
+  type Account = { name: string; nick: string; img?: string; accepted: number; ready?: number };
+  const { people, accounts } = data as { people: Account[]; accounts: Account[] };
+  const list = (box: HTMLElement, all: Account[], quiet: (a: Account) => string, words: (a: Account) => string[], go: (word: string, a: Account, b: Element) => Promise<unknown>) => {
+    box.innerHTML = all.map(a => `<li>${avatar(a.nick || a.name, a.img, a.name)}<div>${personLink(a.name, a.nick)}${quiet(a) && `<p class="quiet">${quiet(a)}</p>`}</div>${words(a).map(word =>
+      `<button type="button" class="btn btn-second can-load" value="${word}" aria-label="${word} ${esc(a.nick || a.name)}"><span>${word}</span></button>`).join("")}</li>`).join("") || `<li class="none">Nobody yet.</li>`;
+    box.onclick = async e => {
+      const b = (e.target as Element).closest<HTMLButtonElement>("button[value]");
+      if (b && await go(b.value, all[[...box.children].indexOf(b.closest("li")!)]!, b)) reload();
+    };
+  };
+  const at = (a: Account) => "/switch/" + encodeURIComponent(a.name), who = (a: Account) => a.nick || a.name;
+  list($("can-switch"), accounts, a => a.accepted && !a.ready ? me.twoStep ? "Needs an upgrade" : "Needs two-step sign-in or an upgrade" : "", a => a.accepted ? a.ready ? ["Leave", "Switch"] : ["Leave"] : ["Answer"], async (word, a, b) => {
+    if (word === "Switch") return switchTo(b, a.name);
+    if (word === "Leave") return sure(`Stop switching into ${who(a)}?`, "Leave", { save: async () => (await api(at(a), undefined, "DELETE")).error });
+    return askInvite(`Switch into ${who(a)}'s account whenever you want?`, "Accept", async yes => (await api(at(a), undefined, yes ? "PUT" : "DELETE")).error);
+  });
+  list($("switchers"), people, a => a.accepted ? "" : "Invited", () => ["Remove"], async (_, a) =>
+    sure(`Stop ${who(a)} from switching into this account?`, "Remove", { save: async () => (await api("/switchers/" + encodeURIComponent(a.name), undefined, "DELETE")).error }));
+  $("add-switcher").onclick = async () => {
+    if (await pickPeople({ me: me.name!, taken: [{ name: me.name!, nick: "" }, ...people], title: "Add People", word: "Add", save: async names => (await api("/switchers", { names })).error })) await showAccounts(me);
+  };
+}
+
 declare const setTheme: () => void; // from theme.js
 
 export default async (swap: Swap) => {
@@ -112,6 +139,8 @@ export default async (swap: Swap) => {
   $("now").textContent = session.user.email;
   $("username").hidden = $("profile-group").hidden = $("notes-group").hidden = $("news-group").hidden = $("privacy-group").hidden = !me.name;
   $("username-now").textContent = "@" + me.name;
+  for (const part of document.querySelectorAll<HTMLElement>("[data-own]")) part.hidden = !!me.switched; // these take signing in to it
+  $("accounts-group").hidden = !me.name || !!me.switched;
   if (problem || oldLink) tell(problem || "That link doesn't work anymore.");
 
   $("plan-now").textContent = me.paid ? "Upgraded" : "Free";
@@ -156,6 +185,7 @@ export default async (swap: Swap) => {
   $("notes-open").onclick = () => askNotes(me);
   $("news-open").onclick = () => askNews(me);
   if (me.name) void showHidden(me);
+  if (me.name && !me.switched) void showAccounts(me).then(() => { if (location.hash === "#accounts") $("accounts").scrollIntoView(); });
 
   type Said = { error?: string; done?: string; next?: string };
   const form = (id: string, call: (get: Get) => Promise<Said | void>) => onSend<Said>($(id), async get => {

@@ -24,6 +24,9 @@ test("every program type has its own color", () => {
   const hues = types.map(type => css.match(`\\[data-look="${typeIcon(type)}"\\] \\{ --hue: (\\d+)`)?.[1]);
   assert.ok(hues.every(Boolean), types.filter((_, i) => !hues[i]).join());
   assert.equal(new Set(hues).size, types.length);
+  // and nothing that can be blank goes without one
+  for (const [f, text] of under("src/client")) for (const line of text.split("\n")) if (/["`][^"`]*card-empty/.test(line)) assert.match(line, /data-look=/, f);
+  for (const look of ["team", "school"]) assert.match(css, new RegExp(`\\[data-look="${look}"\\] \\{ --hue: \\d+`));
 });
 
 test("the small pieces are only made in one place", () => {

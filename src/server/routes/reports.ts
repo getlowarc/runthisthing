@@ -4,13 +4,13 @@ import { Router, type Request, type RequestHandler } from "express";
 import { urgent } from "../../reasons.ts";
 import { networks } from "../networks.ts";
 import { allFine, checkSoon, known, picturesIn, show } from "../pictures.ts";
-import { keepCopy, moderators, talksAt, things } from "../things.ts";
+import { keepCopy, linksOf, moderators, talksAt, things } from "../things.ts";
 import { vote, voters } from "../votes.ts";
 
 const day = 86400000;
 
 // all of it, since someone could name a team "block"
-const allowed = /^(POST (\/(programs|posts|lessons|people|teams))?\/[^/]+(\/(comments|suggestions)\/[^/]+)?\/report|PUT \/people\/[^/]+\/block|POST \/(notifications\/seen|me\/agree))\/?$/;
+const allowed = /^(POST (\/(programs|posts|lessons|people|teams))?\/[^/]+(\/(comments|suggestions)\/[^/]+)?\/report|PUT \/people\/[^/]+\/block|POST \/(notifications\/seen|me\/agree|switch))\/?$/;
 /** Suspended people can read, report, block, and delete their own things. Nothing else */
 export const suspended = (db: D1Database, userId: (req: Request) => Promise<string | undefined>): RequestHandler => async (req, res, next) => {
   if (["GET", "HEAD", "DELETE"].includes(req.method) || allowed.test(`${req.method} ${req.path}`)) return next();
@@ -32,12 +32,13 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
   router.get("/reports", async (req, res) => {
     const me = await moderator(req);
     if (!me) return void res.status(403).json({ error: "Only moderators can see this." });
-    const maker = (what: "name" | "nick") => `coalesce(${["c.author", "w.author", "p.owner", "s.person", "(SELECT person FROM team_members WHERE team = t.id AND role = 'leader')",
-      "(SELECT person FROM evidence WHERE kind = r.kind AND target = r.target ORDER BY id DESC LIMIT 1)"].map(id => `(SELECT ${what} FROM people WHERE id = ${id})`).join(", ")})`;
+    const makers = ["c.author", "w.author", "p.owner", "s.person", "(SELECT person FROM team_members WHERE team = t.id AND role = 'leader')",
+      "(SELECT person FROM evidence WHERE kind = r.kind AND target = r.target ORDER BY id DESC LIMIT 1)"];
+    const maker = (what: "name" | "nick") => `coalesce(${makers.map(id => `(SELECT ${what} FROM people WHERE id = ${id})`).join(", ")})`;
     const { results } = await db.prepare(`
       SELECT r.kind, r.target, count(*) AS count, max(r.created) AS last, json_group_array(json_object('reason', r.reason, 'details', r.details)) AS said,
         coalesce(c.text, w.text, iif(o.nick = '', o.bio, trim(o.nick || char(10) || o.bio, char(10))), t.bio, s.note) AS text, coalesce(p.name, o.name, t.name) AS name,
-        ${maker("name")} AS by, ${maker("nick")} AS byNick, o.nick,
+        ${linksOf(`coalesce(o.id, ${makers.join(", ")})`)} AS links, ${maker("name")} AS by, ${maker("nick")} AS byNick, o.nick,
         EXISTS (SELECT 1 FROM evidence WHERE kind = r.kind AND target = r.target) AS saved, (SELECT count(*) FROM notes WHERE kind = r.kind AND target = r.target) AS notes, ${voters("iif(r.kind = 'person', 'account', r.kind)", "r.target")} AS votes, s.program AS suggestedTo,
         c.program AS onProgram, c.post AS onPost, c.lesson AS onLesson, c.deleted, p.held, coalesce(p.picture, p.next_picture) IS NOT NULL OR coalesce(p.held, 0) AS pictures, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL AND t.id IS NULL AND s.id IS NULL) AS gone
       FROM reports r
@@ -47,9 +48,9 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         LEFT JOIN people o ON r.kind = 'person' AND o.id = r.target
         LEFT JOIN teams t ON r.kind = 'team' AND t.id = CAST(r.target AS INTEGER)
         LEFT JOIN suggestions s ON r.kind = 'suggestion' AND s.id = CAST(r.target AS INTEGER)
-      WHERE r.closed IS NULL GROUP BY r.kind, r.target ORDER BY max(r.reason IN (${urgent.map(() => "?")})) DESC, count DESC, last DESC LIMIT 100`).bind(...urgent).all<{ said: string; votes: string; kind: string; name: string; by: string | null }>();
+      WHERE r.closed IS NULL GROUP BY r.kind, r.target ORDER BY max(r.reason IN (${urgent.map(() => "?")})) DESC, count DESC, last DESC LIMIT 100`).bind(...urgent).all<{ said: string; votes: string; links: string; kind: string; name: string; by: string | null }>();
     const mine = (await db.prepare("SELECT name FROM people WHERE id = ?").bind(me).first<{ name: string }>())!.name;
-    res.json(results.filter(r => (r.kind === "person" ? r.name : r.by) !== mine).map(r => ({ ...r, said: JSON.parse(r.said), votes: JSON.parse(r.votes) })));
+    res.json(results.filter(r => (r.kind === "person" ? r.name : r.by) !== mine).map(r => ({ ...r, said: JSON.parse(r.said), links: JSON.parse(r.links), votes: JSON.parse(r.votes) })));
   });
 
   // a reported program's thumbnail, and any picture in its code that didn't pass the check
@@ -164,9 +165,9 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
 
   router.get("/suspensions", async (req, res) => {
     if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
-    const { results } = await db.prepare(`SELECT o.id, o.name, o.nick, s.until, (SELECT name FROM people WHERE id = s.by) AS by, (SELECT until FROM blocked_networks WHERE person = o.id AND until > ?1) AS blocked, ${voters("'lift'", "o.id")} AS lift, ${voters("'suspend'", "o.id")} AS forever,
-      (SELECT count(*) FROM notes WHERE kind = 'person' AND target = o.id) AS notes FROM suspensions s JOIN people o ON o.id = s.person WHERE s.until IS NULL OR s.until > ?1 ORDER BY s.created DESC`).bind(Date.now()).all<{ lift: string; forever: string }>();
-    res.json(results.map(r => ({ ...r, lift: JSON.parse(r.lift), forever: JSON.parse(r.forever) })));
+    const { results } = await db.prepare(`SELECT o.id, o.name, o.nick, ${linksOf("o.id")} AS links, s.until, (SELECT name FROM people WHERE id = s.by) AS by, (SELECT until FROM blocked_networks WHERE person = o.id AND until > ?1) AS blocked, ${voters("'lift'", "o.id")} AS lift, ${voters("'suspend'", "o.id")} AS forever,
+      (SELECT count(*) FROM notes WHERE kind = 'person' AND target = o.id) AS notes FROM suspensions s JOIN people o ON o.id = s.person WHERE s.until IS NULL OR s.until > ?1 ORDER BY s.created DESC`).bind(Date.now()).all<{ lift: string; forever: string; links: string }>();
+    res.json(results.map(r => ({ ...r, links: JSON.parse(r.links), lift: JSON.parse(r.lift), forever: JSON.parse(r.forever) })));
   });
 
   // lift ends it, forever makes it last until it's lifted. You can end one you gave by yourself, unless it's forever

@@ -212,6 +212,22 @@ test("two-step sign-in", async () => {
   assert.equal((await github()).headers.get("location"), "/account?next=/dev");
 });
 
+test("a sign-in can't say it's another account by itself", async () => {
+  const { auth, mail, call, database } = start("open"), jar = (res: Response) => res.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+  await call("/sign-up/email", someone);
+  await call(mail.at(-1)!.link);
+  const cookie = jar(await call("/sign-in/email", { ...someone, acting: "x" })), id = database.prepare('SELECT id FROM "user"').get()!.id as string;
+  const acting = async () => (await auth.api.getSession({ headers: new Headers({ cookie }) }))?.session.acting ?? null;
+  assert.equal(await acting(), null);
+  for (const path of ["/update-session", "/update-user"]) await call(path, { acting: "x" }, { cookie });
+  assert.equal(await acting(), null);
+  database.prepare("INSERT INTO people (id, name) VALUES (?, 'me'), ('x', 'alt')").run(id);
+  database.exec("UPDATE session SET acting = 'x'"); // only the server can
+  assert.equal(await acting(), "x");
+  database.exec("DELETE FROM people WHERE id = 'x'");
+  assert.equal(await acting(), null);
+});
+
 test("QR codes", () => {
   // this one was checked against another QR maker
   const squares = qr("otpauth://totp/orbitkid?secret=JBSWY3DPEHPK3PXP&issuer=RunThisThing").flat().map(Number).join("");
