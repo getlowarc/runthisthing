@@ -3,7 +3,7 @@ import { Icon } from "./editor/Icon.tsx";
 import * as icons from "./icons.ts";
 import { avatar, typeIcon } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
-import { colorOf, nickClass, splitNick } from "../effects.ts";
+import { drawNick } from "../effects.ts";
 
 export type CardInfo = { id?: string; name: string; by: string; byNick?: string; img: string; type?: string | null; url: string; likes?: number; forks?: number; developers?: number; private?: number };
 /** Without onPin it only shows that it's pinned */
@@ -26,9 +26,11 @@ export const Picks = <T extends string>({ label, words, now, onPick }: { label: 
   </div>
 );
 
-export const Nick = ({ text, effect }: { text: string; effect?: string }) => effect
-  ? <span className={nickClass(effect)} style={{ "--own": colorOf(effect) || undefined } as CSSProperties}>{splitNick(text, effect).map((part, i) => i % 2 ? <i key={i} style={{ "--n": String(i) } as CSSProperties}>{part}</i> : part)}</span>
-  : text;
+export const Nick = ({ text, effect }: { text: string; effect?: string }) => {
+  if (!effect) return text;
+  const { name, parts, style } = drawNick(text, effect);
+  return <span className={name} style={style as CSSProperties}>{parts.map((part, i) => i % 2 ? <i key={i} style={{ "--n": String((i - 1) / 2) } as CSSProperties}>{part}</i> : part)}</span>;
+};
 
 export const PersonLink = ({ name, nick, effect, className }: { name: string; nick?: string; effect?: string; className?: string }) => <>
   <a className={className} href={profileOf(name)} title={"@" + name}><Nick text={nick || name} effect={effect} /></a>

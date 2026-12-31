@@ -1,7 +1,7 @@
 // The header, sidebar and small helpers every page shares. Icons are from tabler/tabler-icons (MIT)
 
 import { isMenuOpen, withMenu } from "./menu.ts";
-import { colorOf, nickClass, splitNick } from "../effects.ts";
+import { drawNick } from "../effects.ts";
 import { api, call, showing } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { clearToasts, formatNotes, noteRow, watchNotes } from "./notes.ts";
@@ -90,7 +90,11 @@ export const avatar = (name: string, img?: string, who = "") => {
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
-export const nickname = (text: string, effect?: string) => effect ? `<span class="${nickClass(effect)}"${colorOf(effect) && ` style="--own: ${colorOf(effect)}"`}>${splitNick(text, effect).map((part, i) => i % 2 ? `<i style="--n: ${i}">${esc(part)}</i>` : esc(part)).join("")}</span>` : esc(text);
+export function nickname(text: string, effect?: string) {
+  if (!effect) return esc(text);
+  const { name, parts, style } = drawNick(text, effect);
+  return `<span class="${name}" style="${Object.entries(style).map(([key, value]) => `${key}: ${value}`).join("; ")}">${parts.map((part, i) => i % 2 ? `<i style="--n: ${(i - 1) / 2}">${esc(part)}</i>` : esc(part)).join("")}</span>`;
+}
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
 export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; accounts?: { name: string; nick: string }[]; switched?: boolean; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };

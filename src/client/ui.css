@@ -2,7 +2,6 @@
 
 :root {
   --down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E"); /* the chevron-down icon */
-  --shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a12 12 0 0 0 9 3a13 13 0 0 1 -9 17a13 13 0 0 1 -9 -17a12 12 0 0 0 9 -3'/%3E%3C/svg%3E");
   color-scheme: light dark;
   accent-color: var(--main);
   --bg: light-dark(#fff, #1c1c1c);
@@ -445,9 +444,10 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .ask fieldset { padding: 0; border: 0; }
 .ask legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
 .ask-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.ask-row.nick-row { grid-template-columns: minmax(0, 1fr) 48px 150px; gap: 8px; }
+.ask-row.nick-row { grid-template-columns: minmax(0, 1fr) 130px 48px 48px; gap: 8px; }
+.nick-row > label { white-space: nowrap; }
 input[type="color"]:disabled { opacity: .35; cursor: default; }
-@media (max-width: 479px) { .ask-row.nick-row { grid-template-columns: 48px 1fr; } .nick-row > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 479px) { .ask-row.nick-row { grid-template-columns: 1fr 48px 48px; } .nick-row > :first-child { grid-column: 1 / -1; } }
 .ask :is(fieldset label, label:has(> [type="checkbox"])) { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 400; }
 .ask fieldset select { width: auto; }
 
@@ -1315,57 +1315,84 @@ section:has(> .lessons) { margin-top: 24px; }
   .with-parts { display: block; }
 }
 
-/* nickname colors, then effects. The words stay readable on light and dark. They play a couple times, then again when you point at them */
-.nick { --ink: var(--text); --look: var(--ink), var(--ink); --glow: var(--ink); --shine: light-dark(#ffffffa0, #ffffffd0); font-weight: 600; background: linear-gradient(90deg, var(--look)) text; -webkit-text-fill-color: transparent; }
-.nick i { font-style: normal; -webkit-text-fill-color: currentColor; }
-.nick-own { --ink: light-dark(oklch(from var(--own) min(l, .52) c h), oklch(from var(--own) max(l, .74) c h)); --glow: var(--own); --near: light-dark(oklch(from var(--own) min(l, .5) max(c, .1) calc(h + 70)), oklch(from var(--own) max(l, .78) max(c, .1) calc(h + 70))); }
-.nick-rainbow { --look: light-dark(#c2201f, #ffb0b0), light-dark(#a34a00, #ffc78a), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #8aefb4), light-dark(#1759b8, #a3d2ff), light-dark(#8a2bb8, #e0bcff); }
-.nick-fire { --look: light-dark(#b3202c, #ffb0a3), light-dark(#b83a0a, #ffc27a), light-dark(#8f5600, #ffe066); --glow: light-dark(#ff9a5c, #ff5a1f); animation: nick-flicker 1.6s 3; }
-.nick-ocean { --look: light-dark(#1759b8, #a8ccff), light-dark(#00707a, #7deaea), light-dark(#1759b8, #a8ccff); --glow: light-dark(#6fc3ff, #1f8fff); }
-.nick-candy { --look: light-dark(#b8186f, #ffb3da), light-dark(#7a35c9, #d6b8ff), light-dark(#b8186f, #ffb3da); }
-.nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); }
-.nick-frost { --look: light-dark(#2f6f8f, #f4fbff), light-dark(#4d7f99, #a9d8ee), light-dark(#2f6f8f, #f4fbff); --glow: light-dark(#a9dcf2, #6fb9da); }
-.nick-beta { --ink: light-dark(#0b7a3e, #4cc985); }
-.nick-mod { --ink: light-dark(#b3202c, #ff8a93); }
-.nick:is(.nick-glow, .nick-fire, .nick-ocean, .nick-frost) { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 6px var(--glow)); }
-.cut:has(> :is(.nick-glow, .nick-fire, .nick-ocean, .nick-frost, .nick-lightning, .nick-ripple)) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
+/* nickname effects. --own and --own2 are the colors they picked, and --ink and --ink2 are those but always readable.
+   They play a couple times, then again when you point at them. One that types itself out needs a second name to start over */
+.nick { --ink: var(--text); --ink2: var(--text); font-weight: 600; }
+.nick-own {
+  --ink: light-dark(oklch(from var(--own) min(l, .52) c h), oklch(from var(--own) max(l, .74) c h));
+  --ink2: light-dark(oklch(from var(--own2) min(l, .55) c h), oklch(from var(--own2) max(l, .74) c h));
+  --bright: light-dark(oklch(from var(--own2) min(l, .7) c h), oklch(from var(--own2) max(l, .74) c h));
+  color: var(--ink);
+}
+.nick i { --at: calc(var(--n) / var(--of) * 100%); --mix: color-mix(in oklab, var(--own2) var(--at), var(--own)); position: relative; font-style: normal; -webkit-text-fill-color: currentColor; }
+.nick:is(.nick-fade, .nick-flow, .nick-shimmer, .nick-lava, .nick-rainbow) { background: linear-gradient(90deg in oklab, var(--ink), var(--ink2)) text; -webkit-text-fill-color: transparent; }
+.nick:is(.nick-glow, .nick-beta) i { color: color-mix(in oklab, var(--ink2) var(--at), var(--ink)); }
+.cut:has(> :is(.nick-glow, .nick-ripple, .nick-depth, .nick-glitch, .nick-typewriter, .nick-mod)) { padding: 9px; margin: -9px; } /* so a trimmed name keeps all of it */
+
+.nick-glow i { text-shadow: 0 0 5px var(--mix), 0 0 10px var(--mix); animation: nick-glow 2.4s calc(var(--n) * 70ms) ease-in-out 2; }
+@keyframes nick-glow { 50% { text-shadow: 0 0 3px var(--mix), 0 0 9px var(--mix), 0 0 18px var(--mix); } }
+
+.nick.nick-flow { background-image: linear-gradient(90deg in oklab, var(--ink), var(--ink2), var(--ink)); background-size: 200% 100%; animation: nick-flow 2.5s linear 2; }
+.nick.nick-rainbow { background-image: linear-gradient(90deg, light-dark(#c2201f, #ff9d9d), light-dark(#a34a00, #ffc078), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #7ceea9), light-dark(#1759b8, #8fc7ff), light-dark(#8a2bb8, #d9adff), light-dark(#c2201f, #ff9d9d)); background-size: 200% 100%; animation: nick-flow 4s linear 2; }
+@keyframes nick-flow { to { background-position: -200% 0; } }
+
+.nick.nick-shimmer { background: linear-gradient(110deg, transparent 38%, var(--bright) 48% 52%, transparent 62%) 100% 0 / 300% 100% text, linear-gradient(var(--ink), var(--ink)) text; animation: nick-shimmer 1.6s .4s ease-in-out 2; }
+@keyframes nick-shimmer { to { background-position: 0 0, 0 0; } }
+
+.nick.nick-lava { background: radial-gradient(circle, var(--bright) .46em, transparent .54em) 0 0 / 2.3em 2em text, radial-gradient(circle, var(--bright) .28em, transparent .36em) 1.3em 0 / 3.1em 1.5em text, linear-gradient(var(--ink), var(--ink)) text; animation: nick-lava 6s linear 2; }
+@keyframes nick-lava { to { background-position: 0 -4em, 1.3em -6em, 0 0; } }
+
+.nick-ripple i { animation: nick-ripple 1.8s calc(var(--n) * 45ms) ease-in-out 2; }
+@keyframes nick-ripple { 15% { top: -.28em; color: var(--ink2); } 30% { top: .1em; } 40% { top: 0; color: var(--ink); } }
+
+.nick-depth i { text-shadow: 1px 1px var(--own2), 2px 2px var(--own2); animation: nick-depth 1.6s calc(var(--n) * 60ms) ease-in-out 2; }
+@keyframes nick-depth { 30% { top: -2px; left: -2px; text-shadow: 1px 1px var(--own2), 2px 2px var(--own2), 3px 3px var(--own2), 4px 4px var(--own2); } 60% { top: 0; left: 0; } }
+
+.nick-typewriter i { --when: calc(var(--n) * 95ms + .2s); animation: nick-type 1ms var(--when) backwards; }
+.nick-typewriter i::after { content: ""; position: absolute; left: 100%; bottom: 0; width: 2px; height: 1.05em; background: var(--ink2); opacity: 0; animation: nick-cursor 95ms var(--when); }
+.nick-typewriter i:last-child::after { opacity: 1; animation: nick-type 1ms var(--when) backwards, nick-blink 1s var(--when) steps(1) 4; }
+@keyframes nick-type { from { opacity: 0; } }
+@keyframes nick-type-again { from { opacity: 0; } }
+@keyframes nick-cursor { from, to { opacity: 1; } }
+@keyframes nick-cursor-again { from, to { opacity: 1; } }
+@keyframes nick-blink { 50% { opacity: 0; } }
+
+.nick-glitch i { animation: nick-glitch 2.2s calc(mod(var(--n) * 7, 5) * 45ms) steps(1) 2; }
+@keyframes nick-glitch {
+  8%, 52% { top: -1px; left: 2px; text-shadow: -3px 0 var(--own2), 2px 1px var(--own); }
+  12%, 56% { top: 2px; left: -2px; color: var(--ink2); text-shadow: 3px 0 var(--own); }
+  16% { top: 0; left: 1px; color: var(--ink); text-shadow: 2px -1px var(--own2); }
+  20%, 60% { top: 0; left: 0; color: var(--ink); text-shadow: none; }
+}
+
+
+/* turns from code into a name, a letter at a time */
+.nick-beta i { --turns: calc(var(--n) + 3); animation: nick-hidden calc(var(--turns) * .16s) steps(1); }
+.nick-beta i::before { content: "0" / ""; position: absolute; inset: auto -1em .1em; color: var(--ink2); font-size: .8em; text-align: center; opacity: 0; animation: nick-code .16s calc(mod(var(--n), 3) * -.05s) steps(1) var(--turns); }
+@keyframes nick-hidden { from { color: transparent; } }
+@keyframes nick-hidden-again { from { color: transparent; } }
+@keyframes nick-code { 0% { content: "1" / ""; opacity: 1; } 34% { content: "0" / ""; opacity: 1; } 67% { content: "/" / ""; opacity: 1; } }
+@keyframes nick-code-again { 0% { content: "1" / ""; opacity: 1; } 34% { content: "0" / ""; opacity: 1; } 67% { content: "/" / ""; opacity: 1; } }
+
+/* on a plate, that sticks out so the name doesn't move */
+.nick.nick-mod { padding: 1px 5px; margin: 0 -5px; border-radius: 4px; box-decoration-break: clone; background: linear-gradient(110deg, transparent 38%, #ffffff80 48% 52%, transparent 62%) 100% 0 / 300% 100%, linear-gradient(90deg in oklab, var(--ink), var(--ink2)); color: light-dark(#fff, #16181a); animation: nick-shimmer 1.8s .4s ease-in-out 2; }
+
+:hover > :is(.nick-flow, .nick-rainbow, .nick-shimmer, .nick-lava, .nick-mod), :hover > :is(.nick-glow, .nick-ripple, .nick-depth, .nick-glitch) i { animation-iteration-count: infinite; }
+:hover > .nick-typewriter i { animation-name: nick-type-again; }
+:hover > .nick-typewriter i::after { animation-name: nick-cursor-again; }
+:hover > .nick-typewriter i:last-child::after { animation-name: nick-type-again, nick-blink; animation-iteration-count: 1, infinite; }
+:hover > .nick-beta i { animation-name: nick-hidden-again; }
+:hover > .nick-beta i::before { animation-name: nick-code-again; }
+
 .nick-box { display: grid; align-items: center; }
 .nick-box > * { grid-area: 1 / 1; }
-.nick-box > .nick { justify-self: start; overflow: hidden; max-width: calc(100% - 26px); margin-left: 13px; font-size: 16px; white-space: pre; pointer-events: none; }
+.nick-box > .nick { justify-self: start; overflow: hidden; max-width: calc(100% - 26px); padding: 9px; margin: -9px 4px; font-size: 16px; white-space: pre; pointer-events: none; }
+.nick-box > .nick.nick-mod { padding: 1px 5px; margin: 0 8px; }
 .nick-box > input:not(:only-child) { font-weight: 600; caret-color: var(--text); -webkit-text-fill-color: transparent; }
-.nick:is(.nick-rainbow, .nick-ocean, .nick-candy, .nick-frost) { background-size: 200% 100%; animation: nick-flow 3s ease-in-out 2; }
-.nick:is(.nick-shimmer, .nick-gold) { background: linear-gradient(90deg, transparent 40%, var(--shine) 50%, transparent 60%) 100% 0 / 300% 100% text, linear-gradient(90deg, var(--look)) text; animation: shimmer 1.5s .5s 2; }
-.nick-pulse { animation: nick-pulse 1.4s ease-in-out 3; }
-.nick-wave { --look: var(--ink), var(--near), var(--ink), var(--near), var(--ink); background-size: 200% 100%; animation: nick-wave 2.5s linear 2; }
-.nick-sparkle::after { content: "\2726" / ""; margin-left: .15em; font-size: .8em; -webkit-text-fill-color: var(--ink); animation: nick-twinkle 1.2s ease-in-out 3; }
-.nick-glitch { animation: nick-glitch 1.8s steps(1) 2; }
-.nick-lightning { animation: nick-lightning 2s 2; }
-.nick-typewriter { background-repeat: no-repeat; animation: nick-type 1.6s steps(14) 1; }
-.nick-lava { background: radial-gradient(circle at 50% 50%, var(--near) 0 30%, transparent 70%) 0 100% / 2.6em 200% text, linear-gradient(90deg, var(--look)) text; animation: nick-lava 4s ease-in-out 2; }
-.nick-ripple { background: none; color: var(--ink); }
-.nick-ripple i { position: relative; animation: nick-ripple 1.8s calc(var(--n) * 35ms) ease-in-out 2; }
-.nick-beta::after { content: "_" / ""; -webkit-text-fill-color: var(--ink); animation: nick-blink 1s steps(1) 4; }
-.nick-mod::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-right: .2em; background: var(--ink); mask: var(--shield) center / contain; vertical-align: -.1em; animation: nick-shield .9s ease-in-out 2; }
-:hover > :is(.nick-pulse, .nick-fire, .nick-wave, .nick-glitch, .nick-lightning, .nick-lava, .nick-rainbow, .nick-ocean, .nick-candy, .nick-frost), :hover > .nick-ripple i, :hover > :is(.nick-sparkle, .nick-beta)::after, :hover > .nick-mod::before { animation-iteration-count: infinite; }
-:hover > :is(.nick-shimmer, .nick-gold) { animation-name: shimmer-again; }
-:hover > .nick-typewriter { animation-name: nick-type-again; }
-@keyframes shimmer { to { background-position: 0 0, 0 0; } }
-@keyframes shimmer-again { to { background-position: 0 0, 0 0; } }
-@keyframes nick-flow { 50% { background-position: 100% 0; } }
-@keyframes nick-pulse { 50% { opacity: .45; } }
-@keyframes nick-flicker { 20%, 60% { filter: drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 3px var(--glow)); } 40%, 80% { filter: drop-shadow(0 0 4px var(--glow)) drop-shadow(0 -2px 8px var(--glow)); } }
-@keyframes nick-wave { to { background-position: -200% 0; } }
-@keyframes nick-twinkle { 50% { opacity: .15; } }
-@keyframes nick-glitch { 10%, 55% { filter: drop-shadow(2px 0 #ff2d78) drop-shadow(-2px 0 #1fd6ff); } 15%, 62% { filter: drop-shadow(-1px 1px #ff2d78) drop-shadow(1px -1px #1fd6ff); } 20%, 68% { filter: none; } }
-@keyframes nick-lightning { 0%, 8%, 16%, 60%, 100% { filter: none; } 4%, 12%, 56% { filter: brightness(1.7) drop-shadow(0 0 5px var(--glow)) drop-shadow(0 0 10px var(--glow)); } }
-@keyframes nick-type { from { background-size: 0 100%; } }
-@keyframes nick-type-again { from { background-size: 0 100%; } }
-@keyframes nick-lava { 50% { background-position: 1.3em 0, 0 0; } }
-@keyframes nick-ripple { 15% { top: -.25em; } 30% { top: .1em; } 40% { top: 0; } }
-@keyframes nick-blink { 50% { opacity: 0; } }
-@keyframes nick-shield { 50% { scale: 1.2; } }
-@media (prefers-reduced-motion: reduce) { .nick.nick.nick, .nick.nick::before, .nick.nick::after, .nick.nick i { animation: none; } }
-@media print { .nick.nick { filter: none; } }
+/* it would start over with every letter you type */
+.nick-box > input:focus + .nick.nick.nick, .nick-box > input:focus + .nick.nick.nick::before, .nick-box > input:focus + .nick.nick.nick i, .nick-box > input:focus + .nick.nick.nick i::before, .nick-box > input:focus + .nick.nick.nick i::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .nick.nick.nick.nick, .nick.nick.nick::before, .nick.nick.nick i, .nick.nick.nick i::before, .nick.nick.nick i::after { animation: none; } }
+@media print { .nick.nick i { text-shadow: none; } }
 
 /* private programs */
 .is-private svg { width: 1em; height: 1em; margin-right: 4px; vertical-align: -.125em; }
