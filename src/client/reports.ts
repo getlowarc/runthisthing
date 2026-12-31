@@ -60,7 +60,7 @@ export default async (swap: Swap) => {
     if (!Array.isArray(data)) return;
     $("usernames-box").hidden = !data.length;
     $("usernames").replaceChildren(...data.map((r: any) => {
-      const row = document.createElement("article"), mine = r.votes.find((v: any) => v.name === me.name)?.yes;
+      const row = document.createElement("article"), mine = r.votes.find((v: any) => v.name === me.moderator)?.yes;
       row.className = "comment";
       row.innerHTML = `<div class="comment-body">
         <div class="comment-top"><span>${personLink(r.by, r.byNick)} wants ${personLink(r.name, r.nick)}</span><span class="quiet">${ago(new Date(r.created))}</span></div>
@@ -78,7 +78,7 @@ export default async (swap: Swap) => {
   };
 
   /** A button for something that takes 2 moderators. Pressing it again takes your vote back */
-  const voteButton = (value: string, word: string, votes: string[], kind = "btn-second") => `<button class="btn ${kind} can-load" value="${value}" aria-pressed="${votes.includes(me.name!)}"${votes.length ? ` title="${votes.join(", ")}"` : ""}><span>${word}${votes.length ? ` (${votes.length} of 2)` : ""}</span></button>`;
+  const voteButton = (value: string, word: string, votes: string[], kind = "btn-second") => `<button class="btn ${kind} can-load" value="${value}" aria-pressed="${votes.includes(me.moderator!)}"${votes.length ? ` title="${votes.join(", ")}"` : ""}><span>${word}${votes.length ? ` (${votes.length} of 2)` : ""}</span></button>`;
 
   const suspended = async () => {
     const { data } = await api("/suspensions");

@@ -97,7 +97,7 @@ export function nickname(text: string, effect?: string) {
 }
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
-export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; accounts?: { name: string; nick: string }[]; switched?: boolean; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
+export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: string; modLook?: number; dev?: number; twoStep?: number; reports?: number; accounts?: { name: string; nick: string }[]; switched?: boolean; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>

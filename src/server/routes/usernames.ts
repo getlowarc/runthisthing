@@ -16,8 +16,8 @@ const count = (yes: 0 | 1) => `(SELECT count(*) FROM votes JOIN moderators USING
 
 type Setup = { site: string; send: (to: string, email: Email) => Promise<void> };
 
-export function usernames(db: D1Database, userId: (req: Request) => Promise<string | undefined>, { site, send }: Setup) {
-  const router = Router(), moderator = moderatorFrom(db, userId);
+export function usernames(db: D1Database, userId: (req: Request) => Promise<string | undefined>, { site, send }: Setup, real = userId) {
+  const router = Router(), moderator = moderatorFrom(db, real);
 
   router.get("/usernames/mine", async (req, res) => {
     res.json(await db.prepare("SELECT name, created, approved + ? AS ready FROM username_requests WHERE person = ? AND closed IS NULL").bind(wait, await userId(req) ?? "").first() ?? {});

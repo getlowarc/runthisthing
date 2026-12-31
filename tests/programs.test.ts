@@ -541,7 +541,7 @@ test("moderators and devs need two-step sign-in", async () => {
   db.exec(`UPDATE "user" SET twoFactorEnabled = 0`);
   assert.deepEqual(await all(), [403, 403, 403, 403, 404]);
   const me = (await call("GET", "/me", "b")).data;
-  assert.deepEqual([me.moderator, me.twoStep], [1, 0]);
+  assert.deepEqual([me.moderator, me.twoStep], ["mossy", 0]);
   close();
 });
 
@@ -995,7 +995,7 @@ test("moderators", async () => {
   await report("b", `/${program}/report`);
 
   const list = async (who = "c") => (await call("GET", "/reports", who));
-  assert.deepEqual([(await list("")).status, (await list("b")).status, (await call("GET", "/me", "c")).data.moderator, (await call("GET", "/me", "b")).data.moderator], [403, 403, 1, 0]);
+  assert.deepEqual([(await list("")).status, (await list("b")).status, (await call("GET", "/me", "c")).data.moderator, (await call("GET", "/me", "b")).data.moderator], [403, 403, "newperson", null]);
   const all = (await list()).data;
   assert.deepEqual([all[0].kind, all[0].count, all[0].text, all[0].by], ["comment", 2, "rude reply", "orbitkid"]);
   assert.deepEqual(all.map((r: any) => r.kind).sort(), ["comment", "person", "post", "program"]);
@@ -3026,4 +3026,36 @@ test("old nickname effects turn into two colors", () => {
   assert.deepEqual([once.slice(0, 4), once.slice(-3)], [["", "rainbow", "#abcdef", "#ff3b1f #ffc21a glow"], ["#c026ff #c026ff glow", "#c026ff #c026ff flow", "#c026ff"]]);
   db.exec(sql);
   assert.deepEqual(now(), once);
+});
+
+test("moderating goes by who's really signed in, even if they switched", async () => {
+  const { db, close } = await start(), d1 = fakeD1(db), as: Record<string, string> = {};
+  db.exec(`INSERT INTO people (id, name) VALUES ('d', 'other'), ('e', 'runthisthing'), ('f', 'troll'); INSERT INTO moderators (person) VALUES ('a'), ('b'), ('e');
+    INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('f', '', 'f@x', 1, 0, 0);
+    INSERT INTO reports (kind, target, person, reason, created) VALUES ('person', 'f', 'd', 'mean', 0); INSERT INTO comments (id, author, lesson, text) VALUES (1, 'd', 'x', 'hi')`);
+  const real = async (req: express.Request) => req.get("who") || undefined, userId = async (req: express.Request) => as[req.get("who")!] ?? await real(req);
+  const setup = { site: "http://x", send: async () => {}, real };
+  const server = express().use(express.json()).use("/lessons", comments(d1, userId, "lesson", async () => ["x"], real)).use("/programs", programs(d1, userId, 0, real)).use(people(d1, userId, setup), reports(d1, userId, real), usernames(d1, userId, setup, real)).listen(0);
+  const call = async (method: string, path: string, who: string, body?: object) => {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+    return { status: res.status, data: await res.json() as any };
+  };
+  const remove = (who: string) => call("POST", "/reports/person/f", who, { remove: "account" }), votes = () => db.prepare("SELECT person FROM votes ORDER BY person").all().map(v => v.person);
+  // voting, switching and voting again is still one person
+  assert.equal((await remove("a")).data.waiting, true);
+  as.a = as.c = "e";
+  assert.equal((await remove("a")).data.waiting, true);
+  assert.deepEqual([votes(), db.prepare("SELECT DISTINCT person FROM notes").all().map(n => n.person)], [["a"], ["a"]]);
+  // someone who isn't a moderator doesn't turn into one
+  db.exec("INSERT INTO programs (id, owner, name, private) VALUES ('0123456789ab', 'd', 'x', 1); INSERT INTO reports (kind, target, person, reason, created) VALUES ('program', '0123456789ab', 'b', 'mean', 0)");
+  const pin = async (who: string) => (await call("PATCH", "/lessons/x/comments/1", who, { pinned: true })).status;
+  const all = async (who: string) => [(await call("GET", "/reports", who)).status, (await remove(who)).status, (await call("GET", "/usernames", who)).status, (await call("GET", "/programs/0123456789ab/forks", who)).status, await pin(who) < 300];
+  assert.deepEqual(await all("c"), [403, 403, 403, 404, false]);
+  assert.deepEqual(await all("a"), [200, 200, 200, 200, true]);
+  const me = async (who: string) => { const { name, moderator, modLook, twoStep, reports } = (await call("GET", "/me", who)).data; return [name, moderator, !!modLook, !!twoStep, reports]; };
+  assert.deepEqual([await me("a"), await me("c")], [["runthisthing", "orbitkid", true, true, 2], ["runthisthing", null, true, false, 0]]);
+  // it's its own person when it's really signed in to
+  assert.deepEqual([(await remove("e")).data.waiting, db.prepare("SELECT 1 FROM people WHERE id = 'f'").get()], [false, undefined]);
+  server.close();
+  close();
 });

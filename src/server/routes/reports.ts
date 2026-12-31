@@ -21,13 +21,14 @@ export const suspended = (db: D1Database, userId: (req: Request) => Promise<stri
 };
 
 export { moderators };
-export const moderatorFrom = (db: D1Database, userId: (req: Request) => Promise<string | undefined>) => async (req: Request) => {
-  const me = await userId(req);
+/** real is who's really signed in, not the account they switched to */
+export const moderatorFrom = (db: D1Database, real: (req: Request) => Promise<string | undefined>) => async (req: Request) => {
+  const me = await real(req);
   return me && await db.prepare(`SELECT 1 WHERE ? IN ${moderators}`).bind(me).first() ? me : undefined;
 };
 
-export function reports(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
-  const router = Router(), moderator = moderatorFrom(db, userId);
+export function reports(db: D1Database, userId: (req: Request) => Promise<string | undefined>, real = userId) {
+  const router = Router(), moderator = moderatorFrom(db, real);
 
   // who reported stays private, even here. TODO: pages once there are more than 100 at a time
   router.get("/reports", async (req, res) => {
