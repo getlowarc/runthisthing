@@ -18,7 +18,7 @@ const kinds = {
   lesson: { from: "(SELECT ?1 AS id)", owner: "NULL", pins: `?3 IN ${moderators}`, team: "NULL", hears: "", develops: () => "0" },
 };
 
-export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds, lessons?: () => Promise<string[]>) {
+export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds, lessons?: () => Promise<string[]>, real = userId) {
   const router = Router();
   const { from, owner, pins, team, hears, develops } = kinds[on];
   // no comments while it's private, not even for its developers. There aren't any private messages on here
@@ -89,7 +89,8 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
       if (!textFrom(text)) return void res.status(400).json({ error: badText("Comments") });
       done = await run(`UPDATE comments SET text = ?4, edited = ?5 WHERE ${here} AND deleted = 0 AND author = ?3`, textFrom(text), Date.now());
     } else if (flag(pinned)) {
-      done = await run(`UPDATE comments SET pinned = ?4 WHERE ${top} AND ${pins}`, +pinned);
+      const pinner = on === "lesson" ? await real(req) ?? "" : person; // moderators do these
+      done = (await db.prepare(`UPDATE comments SET pinned = ?4 WHERE ${top} AND ${pins}`).bind(id, req.params.on, pinner, +pinned).run()).meta.changes > 0;
     } else if (flag(locked)) {
       done = await run(`UPDATE comments SET locked = ?4 WHERE ${top} AND ${develops("?2")}`, +locked);
     } else if (flag(muted)) {

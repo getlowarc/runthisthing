@@ -19,7 +19,7 @@ export default async (swap: Swap) => {
   if (location.pathname !== address) history.replaceState(null, "", address + location.hash);
   document.title = data.who.nick ? `${data.who.nick} (@${data.who.name})` : data.who.name;
   openProfile($("profile"), {
-    user: me.name, nick: me.nick, img: me.img, paid: !!me.paid, moderator: !!(me.moderator && me.twoStep),
+    user: me.name, nick: me.nick, img: me.img, paid: !!me.paid, moderator: !!me.modLook,
     who: { ...data.who, joined: new Date(data.who.joined) },
     programs: data.programs.map((p: any) => ({ ...p, url: "/program/" + p.id, at: new Date(p.updated), fork: !!p.isFork, pinned: !!p.pinned })),
     teams: data.teams, followedTeams: data.followedTeams, followTeam: saveTeamFollow, people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow, blocked: data.blocked, block: on => saveBlock(data.who.name, on),

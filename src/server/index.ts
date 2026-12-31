@@ -56,8 +56,10 @@ const seatOf = once<Seat | undefined>(async req => {
 const switched = once(async req => switchedTo(env.DB, await seatOf(req)));
 /** The account they're using, which isn't theirs if they switched */
 const userId = once(async req => await switched(req) ?? (await seatOf(req))?.person);
-/** Who it really is, if they switched */
-const really = async (req: Request) => await switched(req) && (await seatOf(req))!.person;
+/** Who's really signed in, even if they switched. Moderating goes by this, so nobody gets a second vote */
+const real = async (req: Request) => (await seatOf(req))?.person;
+/** The same, but only if they switched */
+const really = async (req: Request) => await switched(req) && await real(req);
 
 useFiles(env.FILES);
 usePictures(local || !env.AI ? undefined : (model, input) => env.AI!.run(model, input), waitUntil);
@@ -107,7 +109,7 @@ app.use("/api", (req, res, next) => {
 app.use("/api", sameAccount(env.DB, userId));
 app.use("/api/upgrade", signedIn, express.json(), payments(env.DB, userId, money())); // before suspended, so you can still cancel
 app.use("/api", suspended(env.DB, userId));
-app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests than the rest
+app.use("/api/programs", programs(env.DB, userId, undefined, real)); // reads bigger requests than the rest
 app.use(express.json());
 app.post("/api/sign-ups", async (req, res) => {
   const code = cleanInvite(req.body?.code);
@@ -117,8 +119,8 @@ app.post("/api/sign-ups", async (req, res) => {
 app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId, really), comments(env.DB, userId, "post"));
 let lessons: Promise<string[]> | undefined; // vite.config.ts makes the list
-app.use("/api/lessons", comments(env.DB, userId, "lesson", () => lessons ??= env.ASSETS.fetch(new URL("/lessons.json", env.SITE)).then(r => r.json() as Promise<string[]>).catch(error => { lessons = undefined; throw error; })));
-app.use("/api", switching(env.DB, seatOf, { site: env.SITE!, send }), people(env.DB, userId, { site: env.SITE!, send, accounts: async req => accounts(env.DB, await seatOf(req)) }), reports(env.DB, userId), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
+app.use("/api/lessons", comments(env.DB, userId, "lesson", () => lessons ??= env.ASSETS.fetch(new URL("/lessons.json", env.SITE)).then(r => r.json() as Promise<string[]>).catch(error => { lessons = undefined; throw error; }), real));
+app.use("/api", switching(env.DB, seatOf, { site: env.SITE!, send }), people(env.DB, userId, { site: env.SITE!, send, real, accounts: async req => accounts(env.DB, await seatOf(req)) }), reports(env.DB, userId, real), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }, real));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 // files from another version of the site, see keep in vite.config.ts

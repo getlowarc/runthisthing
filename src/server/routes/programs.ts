@@ -27,9 +27,9 @@ export const by = "(SELECT name FROM people WHERE id = p.owner) AS by, (SELECT n
 /** Whether someone can see p at all. me is SQL for their id. Anything that shows a program needs this, or p.private = 0 */
 export const canSee = (me: string) => `(p.private = 0 OR EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ${me}))`;
 /** For router.param, so a private program looks exactly like one that doesn't exist. Moderators get in while it's reported */
-export const onlyVisible = (db: D1Database, userId: (req: Request) => Promise<string | undefined>) => async (req: Request, res: Response, next: NextFunction, id: string) => {
-  const found = await db.prepare(`SELECT 1 FROM programs p WHERE p.id = ?1 AND (${canSee("?2")} OR ?2 IN ${moderators} AND EXISTS (SELECT 1 FROM reports r WHERE r.closed IS NULL
-    AND (r.kind = 'program' AND r.target = p.id OR r.kind = 'suggestion' AND r.target IN (SELECT CAST(id AS TEXT) FROM suggestions WHERE program = p.id))))`).bind(id, await userId(req) ?? "").first();
+export const onlyVisible = (db: D1Database, userId: (req: Request) => Promise<string | undefined>, real = userId) => async (req: Request, res: Response, next: NextFunction, id: string) => {
+  const found = await db.prepare(`SELECT 1 FROM programs p WHERE p.id = ?1 AND (${canSee("?2")} OR ?3 IN ${moderators} AND EXISTS (SELECT 1 FROM reports r WHERE r.closed IS NULL
+    AND (r.kind = 'program' AND r.target = p.id OR r.kind = 'suggestion' AND r.target IN (SELECT CAST(id AS TEXT) FROM suggestions WHERE program = p.id))))`).bind(id, await userId(req) ?? "", await real(req) ?? "").first();
   if (found) next();
   else res.status(404).json({ error: "There's no program here. It might have been deleted." });
 };
@@ -57,7 +57,7 @@ const isBanner = (id: string) => `(EXISTS (SELECT 1 FROM people WHERE banner = $
 const setThumb = (at: string, check: string, hash: string) => `unchecked = ${check}, thumb = iif(${hash} IS NULL OR ${check} AND NOT private, thumb, ${at}), picture = iif(${check} AND NOT private, picture, coalesce(${blobId(hash)}, picture)), next_picture = iif(${check} AND NOT private, coalesce(${blobId(hash)}, next_picture), NULL)`;
 
 /** wait is how long someone has to leave between saves, in milliseconds. Same for new programs and forks */
-export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>, wait = 1000) {
+export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>, wait = 1000, real = userId) {
   const router = Router();
   router.use(json({ limit: "11mb" }));
 
@@ -85,7 +85,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (!await takeOff(req.params.invite, await userId(req) ?? "")) return void res.status(403).json({ error: "You aren't a collaborator here." });
     res.json({});
   });
-  router.param("id", onlyVisible(db, userId));
+  router.param("id", onlyVisible(db, userId, real));
 
   const nameFrom = (body: any) => typed(body?.name, 100);
   const named = (person: string) => db.prepare("SELECT 1 FROM people WHERE id = ?").bind(person).first();
