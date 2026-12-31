@@ -7,7 +7,7 @@ import { api } from "../account/account.ts";
 import { Picks } from "../Card.tsx";
 import * as icons from "../icons.ts";
 import { mount } from "../mount.ts";
-import { sure } from "../popup.ts";
+import { sure, askSignIn } from "../popup.ts";
 import { createRunner } from "../runner.ts";
 import { goTo, send } from "../send.ts";
 import { Doc, Split, TabName, usePhone } from "./CodeScreen.tsx";
@@ -88,7 +88,7 @@ function Example({ id, name, start, first, signedIn, goals, onDone }: Props) {
     setFiles(start);
   };
   const fork = async (b: Element) => {
-    if (!signedIn) return void (await sure("You need to sign in first.", "Sign In", { kind: "btn-main" }) && (location.href = "/account?next=" + encodeURIComponent(location.pathname)));
+    if (!signedIn) return askSignIn();
     await send(b, async () => {
       const thumb = (await runner.current!.picture()).split("base64,")[1];
       const { data, error } = await api("/programs", { name, files: Object.fromEntries(files), thumb });

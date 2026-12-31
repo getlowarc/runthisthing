@@ -96,6 +96,8 @@ export function nickname(text: string, effect?: string) {
   return `<span class="${name}" style="${Object.entries(style).map(([key, value]) => `${key}: ${value}`).join("; ")}">${parts.map((part, i) => i % 2 ? `<i style="--n: ${(i - 1) / 2}">${esc(part)}</i>` : esc(part)).join("")}</span>`;
 }
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
+/** Someone in a list of people. more goes after their name, and buttons at the end */
+export const personRow = (p: { name: string; nick?: string; img?: string }, more = "", buttons = "") => `<li>${avatar(p.nick || p.name, p.img, p.name)}<div>${personLink(p.name, p.nick)}${more}</div>${buttons}</li>`;
 
 export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: string; modLook?: number; dev?: number; twoStep?: number; reports?: number; accounts?: { name: string; nick: string }[]; switched?: boolean; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
@@ -143,6 +145,14 @@ export const short = new Intl.NumberFormat("en", { notation: "compact" });
 export const leave = (to: string) => (location.replace(to), new Promise<never>(() => {}));
 export const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
+export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+/** Like December 31, 2026 */
+export const longDate = (at: string | number) => new Date(at).toLocaleDateString(undefined, { dateStyle: "long" });
+/** Like December 2026 */
+export const monthOf = (at: Date) => at.toLocaleDateString("en", { month: "long", year: "numeric" });
+/** Signing in brings you back here after */
+export const toSignIn = () => void (location.href = "/account?next=" + encodeURIComponent(location.pathname));
+
 export const ago = (date: Date) => `<time datetime="${date.toISOString()}" title="${date.toLocaleString()}">${words(date)}</time>`;
 
 const sidebar = (programs: Me["programs"], name = "") => `<div>
@@ -170,7 +180,8 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
 </div>`;
 
 const side = $("side");
-const small = matchMedia("(max-width: 768px), (max-height: 479px)");
+/** A phone, either way up */
+export const small = matchMedia("(max-width: 768px), (max-height: 479px)");
 /** Only when you press something, or it would slide in on every page */
 const slide = () => { side.classList.add("is-moving"); setTimeout(() => side.classList.remove("is-moving"), 300); };
 const sync = () => $("menu") && ($("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open);

@@ -1,12 +1,13 @@
 // One team, at /team/name
+import { withUrl } from "./Card.tsx";
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { card, cardMenu, toCard } from "./cards.ts";
 import { openMenu, type Item } from "./menu.ts";
-import { $, avatar, esc, getMe, icon, leave, personLink } from "./page.ts";
-import { saveFollow } from "./people/bond.ts";
+import { $, avatar, esc, getMe, icon, leave, personRow, plural, monthOf, toSignIn } from "./page.ts";
+import { saveFollow, answerTeam } from "./people/bond.ts";
 import { loadPosts, openNews } from "./news/News.tsx";
-import { askPost } from "./news/PostForm.tsx";
+import { askPost, postPrograms } from "./news/PostForm.tsx";
 import { pickImages, pickPeople, pickPrograms, programOf } from "./pick.ts";
 import { ask, askInvite, askReport, buttons, joinPicks, sure } from "./popup.ts";
 import { goTo, send } from "./send.ts";
@@ -38,9 +39,9 @@ export default async (swap: Swap) => {
   $("name").textContent = t.name;
   $("bio").textContent = t.bio;
   $("bio").hidden = !t.bio;
-  const made = new Date(t.created), many = (n: number, word: string) => `<b>${n}</b> ${word}${n === 1 ? "" : "s"}`;
+  const made = new Date(t.created), many = (n: number, word: string) => plural(n, word).replace(/\d+/, "<b>$&</b>");
   $("counts").innerHTML = `<span>${t.open ? "Open" : "Private"}</span><span>${many(t.members.length, "member")}</span><span>${many(t.programs.length, "program")}</span><span>${many(t.followers, "follower")}</span>
-    <span title="${made.toLocaleDateString()}">Made ${made.toLocaleDateString("en", { month: "long", year: "numeric" })}</span>`;
+    <span title="${made.toLocaleDateString()}">Made ${monthOf(made)}</span>`;
 
   // small screens only show the icon
   const button = (word: string, symbol: string, more: string, kind = "btn-second") => `<button class="btn ${kind} can-load" aria-label="${word}" title="${word}" ${more}><span>${icon(symbol)}<span class="word">${word}</span></span></button>`;
@@ -52,18 +53,18 @@ export default async (swap: Swap) => {
     const items: Item[] = [["Copy Link", () => copyLink(location.href.split("#")[0]!)]];
     if (rank && rank < 3) items.push(["Leave", async () => await sure(`Leave ${t.name}? Your programs come off the team too.`, "Leave", { save: async () => (await api(at + member(me.name!), {}, "DELETE")).error }) && again()]);
     if (rank < 3 && !t.reported) items.push(["Report", async () => {
-      if (!me.name) return location.href = "/account";
+      if (!me.name) return toSignIn();
       if (await askReport("team", t.name, async (reason, details) => (await api(at + "/report", { reason, details })).error)) { t.reported = true; tell("Reported.", "good"); }
     }]);
     if (rank === 3) items.push(["Delete Team", () => sure(`Delete ${t.name}? You can't undo this.`, "Delete", { save: async () => (await api(at, {}, "DELETE")).error || goTo("/teams") })]);
     dots($("options"), items);
   };
-  if ($("join")) $("join").onclick = () => me.name ? go($("join"), "/join", {}) : location.href = "/account";
-  if ($("follow")) $("follow").onclick = () => me.name ? go($("follow"), "/follow", {}, t.following ? "DELETE" : "PUT") : location.href = "/account";
+  if ($("join")) $("join").onclick = () => me.name ? go($("join"), "/join", {}) : toSignIn();
+  if ($("follow")) $("follow").onclick = () => me.name ? go($("follow"), "/follow", {}, t.following ? "DELETE" : "PUT") : toSignIn();
   if ($("undo")) $("undo").onclick = async () => await sure(`Cancel your request to join ${t.name}?`, "Cancel Request", { no: "Keep It", save: async () => (await api(`${at}/requests/${encodeURIComponent(me.name!)}`, {}, "DELETE")).error }) && again();
   if ($("answer")) $("answer").onclick = async () => {
     if (await askInvite(rank ? `Become the leader of ${t.name}?` : `Join ${t.name}?`, rank ? "Accept" : "Join",
-      async yes => (await (yes ? api(at + "/join", {}) : api(`${at}/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE"))).error)) again();
+      yes => answerTeam(t.name, me.name!, yes))) again();
   };
   if ($("edit")) $("edit").onclick = async () => {
     const images = pickImages(t.programs, t);
@@ -94,9 +95,8 @@ export default async (swap: Swap) => {
     if ((e.target as Element).closest<HTMLAnchorElement>("#notes-list a, .toast a")?.pathname === location.pathname) setTimeout(again);
   }, { signal: untilLeave() });
 
-  $("member-list").innerHTML = t.members.map((m: any, i: number) => `<li>${avatar(m.nick || m.name, m.img, m.name)}
-    <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""} ${m.offered || m.online ? `<span class="quiet">${[m.offered && "Asked to lead", m.online && "Online"].filter(Boolean).join(" · ")}</span>` : ""}</div>
-    ${rank >= 2 && rank > ranks[m.role]! ? `<button class="btn btn-icon" data-member="${i}" aria-label="Options for ${esc(m.nick || m.name)}" aria-haspopup="menu">${icon("dots")}</button>` : ""}</li>`).join("");
+  $("member-list").innerHTML = t.members.map((m: any, i: number) => personRow(m, ` ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""} ${m.offered || m.online ? `<span class="quiet">${[m.offered && "Asked to lead", m.online && "Online"].filter(Boolean).join(" · ")}</span>` : ""}`,
+    rank >= 2 && rank > ranks[m.role]! ? `<button class="btn btn-icon" data-member="${i}" aria-label="Options for ${esc(m.nick || m.name)}" aria-haspopup="menu">${icon("dots")}</button>` : "")).join("");
   $("member-list").onclick = (e: MouseEvent) => {
     const b = (e.target as Element).closest<HTMLElement>("[data-member]"), m = b && t.members[b.dataset.member!];
     if (!m) return;
@@ -107,8 +107,7 @@ export default async (swap: Swap) => {
     dots(b, items);
   };
 
-  const waiting = (list: any[], word: string, buttons: (name: string) => string) => list.map(p => `<li>${avatar(p.nick || p.name, p.img, p.name)}
-    <div>${personLink(p.name, p.nick)} <span class="quiet">${word}</span></div>${buttons(esc(p.name))}</li>`).join("");
+  const waiting = (list: any[], word: string, buttons: (name: string) => string) => list.map(p => personRow(p, ` <span class="quiet">${word}</span>`, buttons(esc(p.name)))).join("");
   $("asking").hidden = !t.requests.length;
   $("ask-list").innerHTML = waiting(t.requests, "", name => button("Accept", "check", `data-yes="${name}"`, "btn-main") + button("Deny", "x", `data-deny="${name}"`));
   $("ask-list").onclick = (e: MouseEvent) => {
@@ -129,13 +128,12 @@ export default async (swap: Swap) => {
   $("program-list").innerHTML = t.programs.map((p: any) => card({ ...toCard(p), dots: rank === 3 || p.by === me.name ? p.id : "" })).join("") || `<p class="none">No programs yet.</p>`;
   $("program-list").onclick = (e: MouseEvent) => { cardMenu(e, (id, b) => [["Take Off the Team", () => go(b, `/programs/${id}`, {}, "DELETE")]]); }; // handing back false would stop the links
 
-  const programs = (me.programs ?? []).filter(p => !p.private).map((p: any) => ({ ...p, url: "/program/" + p.id }));
   $("write").onclick = async () => {
-    if (await askPost({ user: me.name!, programs: t.programs.map((p: any) => ({ ...p, url: "/program/" + p.id })), as: t.name, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) again();
+    if (await askPost({ user: me.name!, programs: t.programs.map(withUrl), as: t.name, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) again();
   };
   if (broke) tell(broke);
   else openNews($("post-list"), {
     user: me.name, nick: me.nick, img: me.img, bonds: Object.fromEntries(posts.map(p => [p.by, p.bond!])), follow: saveFollow,
-    programs, start: posts, plain: true, saves: true,
+    programs: postPrograms(me), start: posts, plain: true, saves: true,
   });
 };

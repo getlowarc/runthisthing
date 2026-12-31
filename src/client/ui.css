@@ -305,11 +305,10 @@ option::checkmark { order: 1; margin-left: auto; color: var(--select); }
 .card-pin { position: relative; z-index: 1; display: grid; flex: none; place-items: center; width: 28px; height: 28px; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--quiet); font: inherit; }
 button.card-pin { cursor: pointer; }
 button.card-pin:hover { background: var(--press); }
-button.card-pin:focus-visible { outline: 2px solid var(--select); }
+:is(button.card-pin, .card-by, .pick-person):focus-visible { outline: 2px solid var(--select); }
 .card-pin svg { width: 18px; height: 18px; }
 .card-pin:not([aria-pressed="false"]) svg { fill: currentColor; }
 .card-by:hover { text-decoration: underline; }
-.card-by:focus-visible { outline: 2px solid var(--select); }
 
 .card-name:focus-visible { outline: none; }
 
@@ -600,7 +599,7 @@ input[type="color"]:disabled { opacity: .35; cursor: default; }
 .sidebar h2 { margin: 0 8px; font-size: 14px; }
 .sidebar .search { margin: 4px 0 8px; }
 main > .search.phone { width: 100%; margin-bottom: 8px; }
-.sidebar ul { margin: 0; padding: 0; list-style: none; }
+.sidebar ul, .parts ol, .person-list, .history { margin: 0; padding: 0; list-style: none; }
 .side-row { display: flex; align-items: center; justify-content: space-between; }
 .side-row .btn:not(.btn-icon) { width: auto; }
 
@@ -737,9 +736,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 }
 
 /* lists of people, teams and comments */
-.person-list, .history { margin: 0; padding: 0; list-style: none; }
 .person-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
-.person-list li + li, .history > li + li { border-top: 1px solid var(--press); }
+.person-list li + li, .history > li + li, .comment + .comment, .setting + .setting, :is(#ways, #promos) > .setting, #ways + .setting { border-top: 1px solid var(--press); }
 .person-list li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
 :is(.person-list, .who-name) a { color: inherit; font-size: 16px; font-weight: 600; text-decoration: none; }
 :is(.person-list, .who-name) a:hover { text-decoration: underline; }
@@ -761,7 +759,6 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .pick-list .none { grid-column: 1 / -1; }
 .pick-person { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pick-person:is(:hover, [aria-pressed="true"]) { background: var(--card); }
-.pick-person:focus-visible { outline: 2px solid var(--select); }
 
 /* what you picked, then the buttons to change it. See pickRow in pick.ts */
 .picked { display: flex; align-items: center; gap: 8px; }
@@ -796,7 +793,6 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 .discussion .avatar { --size: 36px; }
 .discussion p a { color: inherit; }
 .comment { display: flex; gap: 10px; padding: 12px 0 8px; scroll-margin: 16px; }
-.comment + .comment { border-top: 1px solid var(--press); }
 .comment.is-target { position: relative; }
 .comment.is-target::before { content: ""; position: absolute; inset: 8px auto 8px -8px; width: 3px; border-radius: 2px; background: var(--select); }
 .comment-body { flex: 1; min-width: 0; }
@@ -1141,7 +1137,6 @@ section:has(> .lessons) { margin-top: 24px; }
 .settings-group.is-danger { border-color: var(--danger-fill); }
 .settings-group.is-danger > h2 { border-color: var(--danger-fill); color: var(--danger); }
 .setting { padding: 14px 16px; }
-.setting + .setting, :is(#ways, #promos) > .setting, #ways + .setting { border-top: 1px solid var(--press); }
 .setting-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .setting-top > div { min-width: 0; }
 .setting h3 { margin: 0; font-size: 15px; }
@@ -1252,7 +1247,6 @@ section:has(> .lessons) { margin-top: 24px; }
 
 /* the list of headings on long pages */
 .parts summary { margin: 0 0 8px; color: var(--quiet); font-size: 13px; font-weight: 600; }
-.parts ol { margin: 0; padding: 0; list-style: none; }
 .parts a { display: block; padding: 5px 10px; border-left: 2px solid var(--press); color: var(--quiet); font-size: 14px; line-height: 1.4; text-decoration: none; transition: color .15s ease-out, border-color .15s ease-out; }
 .parts a:hover { color: inherit; }
 .parts a[aria-current] { border-color: var(--select); color: inherit; font-weight: 600; }

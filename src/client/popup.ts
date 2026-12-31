@@ -1,6 +1,6 @@
 // Every popup on the site
 import { urgent } from "../reasons.ts";
-import { esc, icon } from "./page.ts";
+import { esc, icon, toSignIn } from "./page.ts";
 import { onSend, send, type Get } from "./send.ts";
 import { gone } from "./tell.ts";
 import { onLeave } from "./visit.ts";
@@ -88,6 +88,8 @@ export async function ask(html: string, { fill, wide, save }: More = {}) {
 export const buttons = (word: string, kind = "btn-main", no = "Cancel", more = "") => `<button type="button" class="btn btn-second" onclick="this.closest('dialog').close()"><span>${no}</span></button>${more}<button class="btn ${kind} can-load" value="yes"><span>${word}</span></button>`;
 /** With save it does it before it closes */
 export const sure = (question: string, word: string, { kind = "btn-danger", no, save }: { kind?: string; no?: string; save?: More["save"] } = {}) => ask(`<p>${esc(question)}</p>${buttons(word, kind, no)}`, { save });
+
+export const askSignIn = async () => { if (await sure("You need to sign in first.", "Sign In", { kind: "btn-main" })) toSignIn(); };
 
 /** Saying yes or no to an invite. Later leaves it there. answer gives back what went wrong, and this gives back what they picked */
 export const askInvite = async (question: string, word: string, answer: (yes: boolean) => Promise<string | void>) => {

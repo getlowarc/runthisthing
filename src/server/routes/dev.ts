@@ -1,6 +1,7 @@
 // The dev page: things even moderators don't get to see
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { odd } from "../shared.ts";
 import { promoError } from "../../promos.ts";
 import { newInvite, usedBy } from "../invites.ts";
 import { devProblem } from "../things.ts";
@@ -22,7 +23,7 @@ export function dev(db: D1Database, userId: (req: Request) => Promise<string | u
 
   router.put("/dev/sign-ups", async (req, res) => {
     const { open } = req.body ?? {};
-    if (typeof open !== "boolean") return void res.status(400).json({ error: "That request doesn't look right." });
+    if (typeof open !== "boolean") return void res.status(400).json(odd);
     await db.prepare("UPDATE site SET sign_ups = ?").bind(open ? Date.now() : null).run();
     res.json({});
   });

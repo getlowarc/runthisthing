@@ -1,7 +1,7 @@
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { findPrograms, programGrid } from "./cards.ts";
-import { $, avatar, esc, getMe, icon, personLink } from "./page.ts";
+import { $, avatar, esc, getMe, icon, personRow } from "./page.ts";
 import { tell } from "./tell.ts";
 
 export default async (swap: Swap) => {
@@ -17,8 +17,7 @@ export default async (swap: Swap) => {
   $("people-box").hidden = !found.length;
   $("people").innerHTML = found.map((p: any) => p.team ? `<li>${avatar(p.name, p.img)}
     <div><a href="/team/${encodeURIComponent(p.name)}">${esc(p.name)}</a> <span class="quiet">Team</span>${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`
-    : `<li>${avatar(p.nick || p.name, p.img, p.name)}
-    <div>${personLink(p.name, p.nick)}${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
+    : personRow(p, p.bio && `<p class="quiet">${esc(p.bio)}</p>`)).join("");
   if (any) $("programs-top").style.display = "";
   else if (!found.length && !error) $("page").innerHTML = `<p class="none">Nothing found.</p>`;
 };

@@ -3,7 +3,7 @@ import { api, call } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { courses, filesOf, getProgress, goalsOf, kindOf, picture, textOf, type Course } from "./courses.ts";
 import { renderLesson } from "./docs.ts";
-import { $, esc, getMe, icon, show, type Me } from "./page.ts";
+import { $, esc, getMe, icon, show, type Me, longDate, toSignIn } from "./page.ts";
 import { bestText, showQuiz } from "./quiz.ts";
 import { tell } from "./tell.ts";
 import { here } from "./visit.ts";
@@ -20,7 +20,7 @@ export default async (swap: Swap) => {
   const done = finished(course);
   document.title = `${lesson ? lesson.name + " - " : ""}${course.name}`;
   if (!lesson) return void (box.innerHTML = `<div class="page-top"><h1>${esc(course.name)}</h1>${done.size ? `<span class="quiet">${done.size} of ${course.lessons.length} finished</span>` : ""}</div>
-    <p class="quiet">Version ${esc(course.version)}, updated ${new Date(course.updated + "T00:00").toLocaleDateString(undefined, { dateStyle: "long" })}</p>
+    <p class="quiet">Version ${esc(course.version)}, updated ${longDate(course.updated + "T00:00")}</p>
     ${course.units.map((u, i) => { const did = u.lessons.filter(l => done.has(l.id)).length; return `<section aria-labelledby="unit-${i + 1}"><div class="page-top"><h2 id="unit-${i + 1}">Unit ${i + 1}: ${esc(u.name)}</h2>${did ? `<span class="quiet">${did} of ${u.lessons.length}</span>` : ""}</div>
       <ol class="people lessons">${u.lessons.map(l => `<li><a class="btn" href="/course/${id}/${l.id}"><span>${icon(done.has(l.id) ? "circle-check" : kindOf(l)[0])}<span class="cut">${esc(l.name)}${done.has(l.id) ? `<span class="unseen">, finished</span>` : ""}</span><span class="quiet">${kindOf(l)[1]}</span></span></a></li>`).join("")}</ol></section>`; }).join("")}`);
 
@@ -51,7 +51,7 @@ export default async (swap: Swap) => {
   setFinished(done.has(lesson.id));
   let waiting = false;
   finish.onclick = async () => {
-    if (!me.name) return location.href = "/account";
+    if (!me.name) return toSignIn();
     if (waiting) return;
     waiting = true;
     const on = finish.ariaPressed !== "true";

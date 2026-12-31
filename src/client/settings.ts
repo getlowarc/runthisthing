@@ -3,7 +3,7 @@ import { wayNames, ways } from "./account/forms.ts";
 import type { Swap } from "./app.ts";
 import { newsKinds, noteKinds } from "../noteKinds.ts";
 import { money } from "../promos.ts";
-import { $, avatar, esc, getMe, leave, personLink, picks, switchTo, type Me } from "./page.ts";
+import { $, esc, getMe, leave, personLink, picks, switchTo, type Me, longDate, personRow } from "./page.ts";
 import { pickPeople } from "./pick.ts";
 import { profileOf, saveBlock } from "./people/bond.ts";
 import { showPresets } from "./presets.ts";
@@ -69,7 +69,7 @@ async function showHidden(me: Me) {
   if (tell(error)) return;
   const { people, posts } = data as { people: { name: string; nick: string; img?: string }[]; posts: { id: number; text: string; by: string; byNick: string }[] };
   const undo = (word: string, about: string, value: string | number) => `<button type="button" class="btn btn-second can-load" value="${value}" aria-label="${word} ${esc(about)}"><span>${word}</span></button>`;
-  $("blocked").innerHTML = people.map(p => `<li>${avatar(p.nick || p.name, p.img, p.name)}<div>${personLink(p.name, p.nick)}</div>${undo("Unblock", p.nick || p.name, p.name)}</li>`).join("") || `<li class="none">Nobody yet.</li>`;
+  $("blocked").innerHTML = people.map(p => personRow(p, "", undo("Unblock", p.nick || p.name, p.name))).join("") || `<li class="none">Nobody yet.</li>`;
   $("hidden-box").hidden = !posts.length;
   let line = esc;
   if (posts.length) try { line = (await import("./comments/format.ts")).brief; } catch {} // then it's plain
@@ -98,8 +98,8 @@ async function showAccounts(me: Me) {
   type Account = { name: string; nick: string; img?: string; accepted: number; ready?: number };
   const { people, accounts } = data as { people: Account[]; accounts: Account[] };
   const list = (box: HTMLElement, all: Account[], quiet: (a: Account) => string, words: (a: Account) => string[], go: (word: string, a: Account, b: Element) => Promise<unknown>) => {
-    box.innerHTML = all.map(a => `<li>${avatar(a.nick || a.name, a.img, a.name)}<div>${personLink(a.name, a.nick)}${quiet(a) && `<p class="quiet">${quiet(a)}</p>`}</div>${words(a).map(word =>
-      `<button type="button" class="btn btn-second can-load" value="${word}" aria-label="${word} ${esc(a.nick || a.name)}"><span>${word}</span></button>`).join("")}</li>`).join("") || `<li class="none">Nobody yet.</li>`;
+    box.innerHTML = all.map(a => personRow(a, quiet(a) && `<p class="quiet">${quiet(a)}</p>`, words(a).map(word =>
+      `<button type="button" class="btn btn-second can-load" value="${word}" aria-label="${word} ${esc(a.nick || a.name)}"><span>${word}</span></button>`).join(""))).join("") || `<li class="none">Nobody yet.</li>`;
     box.onclick = async e => {
       const b = (e.target as Element).closest<HTMLButtonElement>("button[value]");
       if (b && await go(b.value, all[[...box.children].indexOf(b.closest("li")!)]!, b)) reload();
@@ -163,7 +163,7 @@ export default async (swap: Swap) => {
   };
   const showPlan = async () => {
     const { data: plan, error } = me.billing ? await api("/upgrade/plan") : { data: {}, error: "" };
-    const ends = plan.until ?? me.until, until = ends && new Date(ends).toLocaleDateString(undefined, { dateStyle: "long" });
+    const ends = plan.until ?? me.until, until = ends && longDate(ends);
     if (error) tell(error);
     if (until) $("plan-next").textContent = !plan.until ? `Ends ${until}` : plan.failing ? "Your payment didn't go through." : plan.ending ? `Ends ${until}` : `${money(plan.cents)} a ${plan.every}. Renews ${until}`;
     if (me.billing) act(plan.failing ? "Fix Payment" : "Manage", "btn-second", "manage", {});
@@ -228,7 +228,7 @@ export default async (swap: Swap) => {
     box.hidden = !me.name;
     for (const label of box.querySelectorAll("label")) { label.hidden = asked; label.lastElementChild.disabled = asked; }
     $("request-now").hidden = !asked;
-    $("request-now").textContent = !asked ? "" : `@${data.name} · ` + (data.ready ? `Yours after ${new Date(data.ready).toLocaleDateString(undefined, { dateStyle: "long" })} unless they come back` : "Waiting for moderators");
+    $("request-now").textContent = !asked ? "" : `@${data.name} · ` + (data.ready ? `Yours after ${longDate(data.ready)} unless they come back` : "Waiting for moderators");
     box.querySelector(".can-load span").textContent = asked ? "Cancel Request" : "Request";
     box.dataset.asked = asked ? "yes" : "";
     // while you wait, the row just says what you asked for, with a way to cancel it

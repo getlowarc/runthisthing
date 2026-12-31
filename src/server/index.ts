@@ -3,6 +3,7 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { httpServerHandler } from "cloudflare:node";
 import { env, waitUntil } from "cloudflare:workers";
 import express, { type ErrorRequestHandler, type Request } from "express";
+import { odd } from "./shared.ts";
 import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
@@ -89,7 +90,7 @@ app.get("/api/sign-ups", async (_req, res) => { res.json({ open: await invites(e
 const signedIn = notSwitched(env.DB, seatOf);
 app.post("/api/password", signedIn, express.json(), async (req, res) => {
   const newPassword = req.body?.password;
-  if (typeof newPassword !== "string" || req.headers.origin !== env.SITE) return void res.status(400).json({ error: "That request doesn't look right." });
+  if (typeof newPassword !== "string" || req.headers.origin !== env.SITE) return void res.status(400).json(odd);
   try {
     await auth().api.setPassword({ body: { newPassword }, headers: fromNodeHeaders(req.headers) });
     res.json({});
@@ -136,7 +137,7 @@ app.use(async (_req, res) => { res.status(404).type("html").send(await (await en
 const onError: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) return next(error);
   if (error.status === 413) return void res.status(413).json({ error: "That's too big." });
-  if (error.status >= 400 && error.status < 500) return void res.status(error.status).json({ error: "That request doesn't look right." });
+  if (error.status >= 400 && error.status < 500) return void res.status(error.status).json(odd);
   console.error(error);
   res.status(500).json({ error: "Something broke on our end. Try again." });
 };

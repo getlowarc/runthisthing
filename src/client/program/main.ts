@@ -5,7 +5,7 @@ import type { Swap } from "../app.ts";
 import { card, cardGrid, sortHere, toCard } from "../cards.ts";
 import { keyFor, readDraft } from "../editor/draft.ts";
 import { isBlocks, mainKey } from "../editor/files.ts";
-import { $, esc, getMe, icon, personLink, show, typeIcon, typeNames, type Me } from "../page.ts";
+import { $, esc, getMe, icon, personLink, show, typeIcon, typeNames, type Me, toSignIn } from "../page.ts";
 import { listen } from "../live.ts";
 import { profileOf } from "../people/bond.ts";
 import { createRunner } from "../runner.ts";
@@ -176,7 +176,7 @@ function drawTop(p: any, me: Me, tab: string) {
   const id: string = p.id;
   const tabs: Tab[] = ["Code", "Run", "Docs", ...(p.private ? [] : ["Discussion" as const, "Forks" as const]), ...(p.everSuggested ? ["Suggestions" as const] : []), "Collaboration", ...(p.history ? ["History" as const] : [])];
   const onLike = async (on: boolean) => {
-    if (!me.name) return void (location.href = "/account");
+    if (!me.name) return toSignIn();
     return !tell((await call(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
   };
   const onPost = async () => {
@@ -191,7 +191,7 @@ function drawTop(p: any, me: Me, tab: string) {
     if (forking === turn()) return; // a double click would make two
     const changes = document.querySelector<HTMLElement>(".save.is-changed");
     if (changes && !p.canSave) return changes.click(); // takes your changes along
-    if (!me.name) return location.href = "/account";
+    if (!me.name) return toSignIn();
     forking = turn();
     const kept = dispatchEvent(new Event("beforeunload", { cancelable: true })), draft = readDraft(id); // the newest code, even if it isn't saved
     const { data, error } = changes && !kept ? { data: {}, error: "Your browser is out of space. Save first, then fork." } : await fork(id, draft && { files: draft.files, base: draft.from });
@@ -207,7 +207,7 @@ function drawTop(p: any, me: Me, tab: string) {
   });
   if (p.reported) reported();
   for (const b of document.querySelectorAll<HTMLElement>("#top .report")) b.onclick = async () => {
-    if (!me.name) return location.href = "/account";
+    if (!me.name) return toSignIn();
     if (await askReport("program", p.byNick || p.by, async (reason, details) => (await api(`/programs/${id}/report`, { reason, details })).error)) reported();
   };
   const unsaved = () => !!document.querySelector(".save.is-changed") || !!readDraft(id);

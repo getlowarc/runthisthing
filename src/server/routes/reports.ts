@@ -1,6 +1,7 @@
 // What moderators see: everything reported and not dealt with yet, grouped by what it is. And suspending people
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
-import { Router, type Request, type RequestHandler } from "express";
+import { Router, type Request, type RequestHandler, type Response } from "express";
+import { odd } from "../shared.ts";
 import { urgent } from "../../reasons.ts";
 import { poke, pokeTalk } from "../live.ts";
 import { networks } from "../networks.ts";
@@ -21,19 +22,21 @@ export const suspended = (db: D1Database, userId: (req: Request) => Promise<stri
 };
 
 export { moderators };
-/** real is who's really signed in, not the account they switched to */
-export const moderatorFrom = (db: D1Database, real: (req: Request) => Promise<string | undefined>) => async (req: Request) => {
-  const me = await real(req);
-  return me && await db.prepare(`SELECT 1 WHERE ? IN ${moderators}`).bind(me).first() ? me : undefined;
+/** real is who's really signed in, not the account they switched to. With res it answers for you when they aren't one, or when it's about them */
+export const moderatorFrom = (db: D1Database, real: (req: Request) => Promise<string | undefined>) => async (req: Request<any>, res?: Response, about?: string) => {
+  const me = await real(req), can = me && await db.prepare(`SELECT 1 WHERE ? IN ${moderators}`).bind(me).first();
+  if (!can) return void res?.status(403).json({ error: `Only moderators can ${req.method === "GET" ? "see this" : "do that"}.` });
+  if (me === about) return void res?.status(403).json({ error: "Another moderator has to handle this one." });
+  return me;
 };
 
 export function reports(db: D1Database, userId: (req: Request) => Promise<string | undefined>, real = userId) {
-  const router = Router(), moderator = moderatorFrom(db, real);
+  const router = Router(), moderator = moderatorFrom(db, real), handled = { error: "Someone already dealt with this." };
 
   // who reported stays private, even here. TODO: pages once there are more than 100 at a time
   router.get("/reports", async (req, res) => {
-    const me = await moderator(req);
-    if (!me) return void res.status(403).json({ error: "Only moderators can see this." });
+    const me = await moderator(req, res);
+    if (!me) return;
     const makers = ["c.author", "w.author", "p.owner", "s.person", "(SELECT person FROM team_members WHERE team = t.id AND role = 'leader')",
       "(SELECT person FROM evidence WHERE kind = r.kind AND target = r.target ORDER BY id DESC LIMIT 1)"];
     const maker = (what: "name" | "nick") => `coalesce(${makers.map(id => `(SELECT ${what} FROM people WHERE id = ${id})`).join(", ")})`;
@@ -58,8 +61,8 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
   // a reported program's thumbnail, and any picture in its code that didn't pass the check
   router.get("/reports/program/:id/pictures", async (req, res) => {
     const { id } = req.params;
-    if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
-    if (!await db.prepare("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND closed IS NULL").bind(id).first()) return void res.status(409).json({ error: "Someone already dealt with this." });
+    if (!await moderator(req, res)) return;
+    if (!await db.prepare("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND closed IS NULL").bind(id).first()) return void res.status(409).json(handled);
     const all = await picturesIn(db, id), said = await known(db, all);
     res.json(all.filter(p => p.thumb || said.get(p.hash) === 0).map(p => p.url));
   });
@@ -78,10 +81,10 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
 
   // once it has enough votes, someone still has to add it to sandbox/_headers
   router.post("/sites/:host/vote", async (req, res) => {
-    const me = await moderator(req), { host } = req.params, { yes } = req.body ?? {};
-    if (!me) return void res.status(403).json({ error: "Only moderators can do that." });
-    if (typeof yes !== "boolean") return void res.status(400).json({ error: "That request doesn't look right." });
-    if (!await db.prepare("SELECT 1 FROM reports WHERE kind = 'site' AND target = ? AND closed IS NULL").bind(host).first()) return void res.status(409).json({ error: "Someone already dealt with this." });
+    const me = await moderator(req, res), { host } = req.params, { yes } = req.body ?? {};
+    if (!me) return;
+    if (typeof yes !== "boolean") return void res.status(400).json(odd);
+    if (!await db.prepare("SELECT 1 FROM reports WHERE kind = 'site' AND target = ? AND closed IS NULL").bind(host).first()) return void res.status(409).json(handled);
     await vote(db, "site", host, me, yes);
     res.json({});
   });
@@ -89,12 +92,12 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
   // remove: true removes it, "account" votes to delete the whole account (or takes it back, with yes: false), "name" gives them a random username. A profile only gets cleared.
   // suspend: how many days, 0 is until someone lifts it. block: no new accounts from their connection either, for 30 days. copy: save a locked copy first
   router.post("/reports/:kind/:target", async (req, res) => {
-    const me = await moderator(req), { kind, target } = req.params, { remove = false, suspend, block = false, copy, yes = true } = req.body ?? {}, thing = things[kind], now = Date.now();
-    if (!me) return void res.status(403).json({ error: "Only moderators can do that." });
-    if ((!thing && kind !== "site") || ![false, true, ...kind === "person" ? ["account", "name"] : []].includes(remove) || ![undefined, 0, 1, 7, 30].includes(suspend) || typeof yes !== "boolean" || typeof block !== "boolean" || block && suspend === undefined || !yes && remove !== "account") return void res.status(400).json({ error: "That request doesn't look right." });
+    const me = await moderator(req, res), { kind, target } = req.params, { remove = false, suspend, block = false, copy, yes = true } = req.body ?? {}, thing = things[kind], now = Date.now();
+    if (!me) return;
+    if ((!thing && kind !== "site") || ![false, true, ...kind === "person" ? ["account", "name"] : []].includes(remove) || ![undefined, 0, 1, 7, 30].includes(suspend) || typeof yes !== "boolean" || typeof block !== "boolean" || block && suspend === undefined || !yes && remove !== "account") return void res.status(400).json(odd);
     // the reason most people gave
     const open = await db.prepare("SELECT reason FROM reports WHERE kind = ? AND target = ? AND closed IS NULL GROUP BY reason ORDER BY count(*) DESC LIMIT 1").bind(kind, target).first<{ reason: string }>();
-    if (!open) return void res.status(409).json({ error: "Someone already dealt with this." });
+    if (!open) return void res.status(409).json(handled);
 
     const found = thing && await db.prepare(`SELECT ${thing.who} AS who, ${remove === "name" ? "x.name" : thing.what} AS what FROM ${thing.table} x WHERE ${thing.where}`).bind(target).first<{ who: string | null; what: string | null }>();
     // if they already deleted it, the copy still knows who it was
@@ -154,21 +157,21 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
 
   // who can't comment or post yet
   router.get("/new-people", async (req, res) => {
-    if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
+    if (!await moderator(req, res)) return;
     const { results } = await db.prepare(`SELECT id, name, nick, joined, ${talksAt("?1")} AS talksAt, (SELECT count(*) FROM programs WHERE owner = people.id AND private = 0) AS programs FROM people
       WHERE ${talksAt("?1")} IS NOT NULL AND id NOT IN (SELECT person FROM suspensions WHERE until IS NULL OR until > ?1) ORDER BY joined DESC LIMIT 100`).bind(Date.now()).all();
     res.json(results);
   });
   router.post("/new-people/:id", async (req, res) => {
-    const me = await moderator(req), { id } = req.params;
-    if (!me || me === id) return void res.status(403).json({ error: me ? "Another moderator has to handle this one." : "Only moderators can do that." });
+    const { id } = req.params, me = await moderator(req, res, id);
+    if (!me) return;
     const { meta } = await db.prepare("UPDATE people SET approved = 1 WHERE id = ? AND approved = 0").bind(id).run();
-    if (!meta.changes) return void res.status(409).json({ error: "Someone already dealt with this." });
+    if (!meta.changes) return void res.status(409).json(handled);
     res.json({});
   });
 
   router.get("/suspensions", async (req, res) => {
-    if (!await moderator(req)) return void res.status(403).json({ error: "Only moderators can see this." });
+    if (!await moderator(req, res)) return;
     const { results } = await db.prepare(`SELECT o.id, o.name, o.nick, ${linksOf("o.id")} AS links, s.until, (SELECT name FROM people WHERE id = s.by) AS by, (SELECT until FROM blocked_networks WHERE person = o.id AND until > ?1) AS blocked, ${voters("'lift'", "o.id")} AS lift, ${voters("'suspend'", "o.id")} AS forever,
       (SELECT count(*) FROM notes WHERE kind = 'person' AND target = o.id) AS notes FROM suspensions s JOIN people o ON o.id = s.person WHERE s.until IS NULL OR s.until > ?1 ORDER BY s.created DESC`).bind(Date.now()).all<{ lift: string; forever: string; links: string }>();
     res.json(results.map(r => ({ ...r, links: JSON.parse(r.links), lift: JSON.parse(r.lift), forever: JSON.parse(r.forever) })));
@@ -176,12 +179,12 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
 
   // lift ends it, forever makes it last until it's lifted. You can end one you gave by yourself, unless it's forever
   router.post("/suspensions/:id", async (req, res) => {
-    const me = await moderator(req), { id } = req.params, { action, yes } = req.body ?? {};
-    if (!me || me === id) return void res.status(403).json({ error: me ? "Another moderator has to handle this one." : "Only moderators can do that." });
-    if (!["lift", "forever"].includes(action) || typeof yes !== "boolean") return void res.status(400).json({ error: "That request doesn't look right." });
+    const { id } = req.params, me = await moderator(req, res, id), { action, yes } = req.body ?? {};
+    if (!me) return;
+    if (!["lift", "forever"].includes(action) || typeof yes !== "boolean") return void res.status(400).json(odd);
     const now = Date.now(), lift = action === "lift";
     const s = await db.prepare("SELECT until, by FROM suspensions WHERE person = ? AND (until IS NULL OR until > ?)").bind(id, now).first<{ until: number | null; by: string | null }>();
-    if (!s || !lift && s.until === null) return void res.status(409).json({ error: "Someone already dealt with this." });
+    if (!s || !lift && s.until === null) return void res.status(409).json(handled);
     const enough = await vote(db, lift ? "lift" : "suspend", id, me, yes);
     if (yes && (enough || lift && s.until !== null && s.by === me)) await db.batch([
       ...lift ? [db.prepare("DELETE FROM suspensions WHERE person = ?").bind(id), db.prepare("DELETE FROM blocked_networks WHERE person = ?").bind(id)] : [

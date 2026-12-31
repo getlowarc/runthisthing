@@ -1,4 +1,5 @@
 // Your teams and the ones that invited you
+import { answerTeam } from "./people/bond.ts";
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { $, avatar, esc, getMe, leave } from "./page.ts";
@@ -25,9 +26,9 @@ export default async (swap: Swap) => {
   $("invites").innerHTML = data.invites.map((t: any) => `<li>${avatar(t.name, t.img)}<div>${link(t.name)}${t.bio ? `<p class="quiet">${esc(t.bio)}</p>` : ""}</div>
     <button class="btn btn-main" aria-label="Answer ${esc(t.name)}" aria-haspopup="dialog" data-team="${esc(t.name)}"><span>Answer</span></button></li>`).join("");
   $("invites").onclick = async (e: MouseEvent) => {
-    const team = (e.target as Element).closest<HTMLElement>("[data-team]")?.dataset.team, at = "/teams/" + encodeURIComponent(team!);
+    const team = (e.target as Element).closest<HTMLElement>("[data-team]")?.dataset.team;
     if (!team) return;
-    const said = await askInvite(`Join ${team}?`, "Join", async yes => (await (yes ? api(at + "/join", {}) : api(`${at}/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE"))).error);
+    const said = await askInvite(`Join ${team}?`, "Join", yes => answerTeam(team, me.name!, yes));
     if (said === "yes") await goTo("/team/" + encodeURIComponent(team));
     if (said) again();
   };

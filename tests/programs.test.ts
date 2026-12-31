@@ -1452,7 +1452,7 @@ test("nicknames, and changing your username by email", async () => {
   assert.deepEqual([(await call("PUT", "/me", "d", { name: "-no" })).status, (await call("PUT", "/me", "d", { name: "MOSSY" })).status, (await call("PUT", "/me", "d", { name: "dee" })).status], [400, 409, 200]);
 
   const ask = async (who: string, name: unknown) => (await call("POST", "/username", who, { name })).status, confirm = (token?: string) => call("POST", "/username/confirm", "", { token });
-  assert.deepEqual([await ask("", "new-name"), await ask("a", "-x"), await ask("a", "admin"), await ask("a", "Mossy"), await ask("a", "orbitkid")], [401, 400, 400, 409, 400]);
+  assert.deepEqual([await ask("", "new-name"), await ask("a", "-x"), await ask("a", "admin"), await ask("a", "Moderators"), await ask("a", "Mossy"), await ask("a", "orbitkid")], [401, 400, 400, 400, 409, 400]);
   assert.deepEqual([await ask("a", "kid-2"), (await call("GET", "/me", "a")).data.name, mail[0]!.to], [200, "orbitkid", "a@x"]);
   assert.deepEqual([(await confirm()).status, (await confirm("nope")).status], [403, 403]);
   assert.deepEqual((await confirm(mail[0]!.token)).data, { name: "kid-2" });

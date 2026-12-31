@@ -1,6 +1,7 @@
 // Upgrading. Stripe takes the money and tells us at /api/stripe, then people.paid says until when
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
+import { noName, signIn } from "../shared.ts";
 import { covers, prices, type Every, type Promo } from "../../promos.ts";
 
 type Setup = { site: string; key?: string; hook?: string };
@@ -86,10 +87,10 @@ export function payments(db: D1Database, userId: (req: Request) => Promise<strin
 
   router.post("/", async (req, res) => {
     const me = await userId(req);
-    if (!me) return void res.status(401).json({ error: "Sign in first." });
+    if (!me) return void res.status(401).json(signIn);
     if (!key) return void res.status(503).json({ error: "Upgrades aren't open yet." });
     const who = await db.prepare(`SELECT p.paid, p.customer, u.email FROM people p JOIN "user" u ON u.id = p.id WHERE p.id = ?`).bind(me).first<{ paid: number; customer: string | null; email: string }>();
-    if (!who) return void res.status(403).json({ error: "Pick a username first." });
+    if (!who) return void res.status(403).json(noName);
     if (who.paid > Date.now()) return void res.status(409).json({ error: "You're already upgraded." });
     const every = req.body?.every === "month" ? "month" : "year", code = req.body?.code ? String(req.body.code).trim() : "";
     const { promo, error } = code ? await promoFor(me, code) : {};
@@ -123,7 +124,7 @@ export function payments(db: D1Database, userId: (req: Request) => Promise<strin
   router.post("/promo", async (req, res) => {
     const me = await userId(req), code = String(req.body?.code).trim(), now = Date.now();
     const who = await db.prepare("SELECT paid > ? OR subscription IS NOT NULL AS has FROM people WHERE id = ?").bind(now, me ?? "").first<{ has: number }>();
-    if (!who) return void res.status(401).json({ error: "Sign in first." });
+    if (!who) return void res.status(401).json(signIn);
     if (who.has) return void res.status(409).json({ error: "You're already upgraded." });
     const { promo, error } = await promoFor(me!, code);
     if (!promo) return void res.status(404).json({ error });

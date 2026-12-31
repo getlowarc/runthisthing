@@ -5,7 +5,7 @@ import { colorsOf, effectIn, effects, isBeta } from "../../effects.ts";
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, Card, compact, Nick, PersonLink, Picks, type CardInfo, type TeamInfo } from "../Card.tsx";
+import { Avatar, Card, compact, Nick, PersonLink, Picks, type CardInfo, type TeamInfo, ShowMore } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
 import { Text } from "../comments/parts.tsx";
 import { ask, askReport, buttons, sure } from "../popup.ts";
@@ -20,7 +20,7 @@ import { loadPosts, News, type Post } from "../news/News.tsx";
 import { best, followItems, followWord, friends, status, strangers, toggle, type Bond } from "./bond.ts";
 import { mount } from "../mount.ts";
 import { TeamCards, teamSorts } from "./Teams.tsx";
-import { esc, nickname } from "../page.ts";
+import { esc, nickname, monthOf } from "../page.ts";
 
 export type Person = { name: string; nick?: string; bio: string; img?: string; banner?: string; effect?: string; online?: number };
 type FollowedTeam = { name: string; bio: string; img?: string; you: number };
@@ -172,7 +172,7 @@ export function Profile({ user, nick, img, paid, moderator, who: start, programs
       </nav>
       <p className="profile-stats quiet">
         {stats.map(([n, one, many]) => <span key={many} title={String(n)}><b>{compact(n)}</b> {n === 1 ? one : many}</span>)}
-        <span title={who.joined.toLocaleDateString()}>Joined {who.joined.toLocaleDateString("en", { month: "long", year: "numeric" })}</span>
+        <span title={who.joined.toLocaleDateString()}>Joined {monthOf(who.joined)}</span>
       </p>
     </header>
 
@@ -222,7 +222,7 @@ export function Profile({ user, nick, img, paid, moderator, who: start, programs
     : kind === "liked" ? <Liked sort={filter} /> : <>
       {!sorted.length && <p className="none">No {filter === "Private" ? "private programs" : filter === "Forks" || filter === "Collabs" ? filter.toLowerCase() : "programs"} yet.</p>}
       <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} onPin={mine ? () => setPin(p.id!, !p.pinned) : undefined} />)}</div>
-      {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
+      {sorted.length > max && <ShowMore go={() => setMax(max + step)} />}
     </>}
 
   </>;
@@ -243,7 +243,7 @@ function Liked({ sort }: { sort: string }) {
   return <>
     {!all.length && <p className="none">No liked programs yet.</p>}
     <div className="cards">{(sort === "Top" ? all.toSorted((a, b) => b.likes - a.likes) : all).slice(0, max).map(p => <Card key={p.url} {...p} />)}</div>
-    {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
+    {all.length > max && <ShowMore go={() => setMax(max + step)} />}
   </>;
 }
 
@@ -279,7 +279,7 @@ function Comments({ by, sort }: { by: string; sort: string }) {
         );
       })}
     </ul>
-    {more && <button className="btn btn-second show-more can-load" onClick={e => send(e.currentTarget, load)}><span>Show More</span></button>}
+    {more && <ShowMore go={b => send(b, load)} />}
   </>;
 }
 

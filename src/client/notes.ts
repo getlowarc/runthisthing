@@ -3,7 +3,7 @@ import { lessonAt } from "../address.ts";
 import { call } from "./account/account.ts";
 import { listen } from "./live.ts";
 import { isMenuOpen } from "./menu.ts";
-import { $, ago, esc, setUnread, type Me } from "./page.ts";
+import { $, ago, esc, setUnread, type Me, plural } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 import { tell } from "./tell.ts";
 
@@ -83,7 +83,7 @@ async function check(me?: Me) {
   const came = unread.filter(n => n.at > from && !off(n.kind)).reverse(), more = came.length - most;
   await formatNotes(came.slice(0, most));
   waiting.push(...came.slice(0, most).map(n => () => void tell(noteToast(n), "note")));
-  if (more > 0) waiting.push(() => void tell(`${more} more notification${more > 1 ? "s" : ""}`, "note", { word: "See All", go: () => $("notes")?.click() }));
+  if (more > 0) waiting.push(() => void tell(plural(more, "more notification"), "note", { word: "See All", go: () => $("notes")?.click() }));
   if (!timer) next();
 }
 

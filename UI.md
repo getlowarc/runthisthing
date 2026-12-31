@@ -27,6 +27,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | A popup with a form | `ask`, `buttons` | `src/client/popup.ts` |
 | "Are you sure?" | `sure` | `src/client/popup.ts` |
 | Saying yes or no to an invite | `askInvite` | `src/client/popup.ts` |
+| Asking someone to sign in | `askSignIn` | `src/client/popup.ts` |
 | Any other popup | `popup` | `src/client/popup.ts` |
 | Reporting | `askReport` | `src/client/popup.ts` |
 | Asking whose changes to keep | `askMerge` | `src/client/program/combine.ts` |
@@ -37,8 +38,12 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | Sending something | `send`, `onSend`, `goTo` | `src/client/send.ts` |
 | A row where one is picked | `picks` | `src/client/page.ts` |
 | The same row in React | `Picks` | `src/client/Card.tsx` |
+| A Show More button in React | `ShowMore` | `src/client/Card.tsx` |
 | Someone's picture | `avatar` | `src/client/page.ts` |
 | Someone's name | `personLink` | `src/client/page.ts` |
+| Someone in a list of people | `personRow` | `src/client/page.ts` |
+| A number and a word, like 3 programs | `plural` | `src/client/page.ts` |
+| A date | `ago`, `longDate`, `monthOf` | `src/client/page.ts` |
 | Code in an article | `openExample` | `src/client/editor/Example.tsx` |
 | Pictures that might be bad | `covered` | `src/client/covered.ts` |
 | A row of bars over time | `bars`, `barKey` | `src/client/bars.ts` |

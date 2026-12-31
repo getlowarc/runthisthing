@@ -2,7 +2,7 @@
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { forHow, type Promo } from "../promos.ts";
-import { $, getMe, leave } from "./page.ts";
+import { $, getMe, leave, longDate } from "./page.ts";
 import { ask, buttons, sure } from "./popup.ts";
 import { button, make } from "./program/parts.ts";
 import { copy, tell } from "./tell.ts";
@@ -10,7 +10,6 @@ import { needsTwoStep } from "./two-step.ts";
 import { again } from "./visit.ts";
 
 type Row = Promo & { code: string; created: number; used: number; ends: number | null; uses: number | null; fresh: number };
-const day = (at: number) => new Date(at).toLocaleDateString(undefined, { dateStyle: "long" });
 
 const newCode = () => ask(`<h2>New Promo Code</h2>
   <label>Code <input name="code" minlength="20" maxlength="200" pattern="\\S+" title="No spaces" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
@@ -74,14 +73,14 @@ export default async (swap: Swap) => {
     ...at === null ? [] : [flip(false, "Close sign-ups? New people will need an invite code.")], ...isOpen ? [] : [flip(true, "Open sign-ups? Anyone will be able to make an account.")]));
   $("invites").replaceChildren(...invites.data.map((i: { code: string; created: number; uses: number; used: number }) => {
     const words = make("div");
-    words.append(make("h3", "promo-code", i.code), make("p", "quiet", `${times(i.used, i.uses)} · Made ${day(i.created)}`));
+    words.append(make("h3", "promo-code", i.code), make("p", "quiet", `${times(i.used, i.uses)} · Made ${longDate(i.created)}`));
     return row(words, ...i.used < i.uses ? [button("Copy", "btn-second", () => void copy(i.code))] : [], takeDown("/dev/invites", i.code, "People who used it keep their accounts."));
   }));
   $("promos").replaceChildren(...data.map((p: Row) => {
     const words = make("div");
     words.append(make("h3", "promo-code", p.code), make("p", "", [p.percent === 100 ? "Free" : p.percent + "% off", forHow(p.months), p.every && p.every + "ly only", p.fresh && "only people who haven't upgraded before"].filter(Boolean).join(" · ")));
     if (p.note) words.append(make("p", "promo-note", p.note));
-    words.append(make("p", "quiet", [times(p.used, p.uses), "Up since " + day(p.created), p.ends && (p.ends < Date.now() ? "Ended " : "Until ") + day(p.ends)].filter(Boolean).join(" · ")));
+    words.append(make("p", "quiet", [times(p.used, p.uses), "Up since " + longDate(p.created), p.ends && (p.ends < Date.now() ? "Ended " : "Until ") + longDate(p.ends)].filter(Boolean).join(" · ")));
     return row(words, takeDown("/dev/promos", p.code, "People who used it keep what it gave them."));
   }));
 };

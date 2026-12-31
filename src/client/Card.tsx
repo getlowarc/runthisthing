@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "./editor/Icon.tsx";
 import * as icons from "./icons.ts";
-import { avatar, typeIcon } from "./page.ts";
+import { avatar, typeIcon, short } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
 import { drawNick } from "../effects.ts";
 
@@ -9,7 +9,6 @@ export type CardInfo = { id?: string; name: string; by: string; byNick?: string;
 /** Without onPin it only shows that it's pinned */
 type Pin = { pinned?: boolean; onPin?: () => void };
 
-const short = new Intl.NumberFormat("en", { notation: "compact" });
 export const compact = (n: number) => short.format(n);
 
 export const Picture = ({ img, type, kind }: { img: string; type?: string | null; kind: string }) => img
@@ -25,6 +24,11 @@ export const Picks = <T extends string>({ label, words, now, onPick }: { label: 
     {words.map(w => <button key={w} type="button" className="btn" aria-pressed={w === now} onClick={() => onPick(w)}><span>{w}</span></button>)}
   </div>
 );
+
+export const ShowMore = ({ go }: { go: (b: Element) => unknown }) => <button className="btn btn-second show-more can-load" onClick={e => go(e.currentTarget)}><span>Show More</span></button>;
+
+/** What a program needs for its card or to go on a post */
+export const withUrl = (p: any): CardInfo => ({ ...p, url: "/program/" + p.id });
 
 export const Nick = ({ text, effect }: { text: string; effect?: string }) => {
   if (!effect) return text;

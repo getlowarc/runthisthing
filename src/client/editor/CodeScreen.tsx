@@ -1,4 +1,5 @@
 // File tree, open files, editor and the running program
+import { small } from "../page.ts";
 import { Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
@@ -21,7 +22,6 @@ const addTo = (box: HTMLElement | null) => { if (box) addRunner(() => box.isConn
 const Blocks = lazy(() => import("./Blocks.tsx")); // only downloads once you open one
 type Pane = "files" | "code" | "program";
 
-const small = matchMedia("(max-width: 768px), (max-height: 479px)");
 const watchSmall = (change: () => void) => {
   small.addEventListener("change", change);
   return () => small.removeEventListener("change", change);

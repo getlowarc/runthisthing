@@ -2,6 +2,7 @@
 // and that gets checked on every request, so taking someone off the list works right away
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
+import { peopleFrom, signIn } from "../shared.ts";
 import type { Email } from "../email.ts";
 import { poke } from "../live.ts";
 import { img } from "./programs.ts";
@@ -46,7 +47,7 @@ export const accounts = async (db: D1Database, seat?: Seat) => {
 
 export function switching(db: D1Database, seatOf: SeatOf, { site, send }: { site: string; send: (to: string, email: Email) => Promise<void> }) {
   const router = Router();
-  const signIn = { error: "Sign in first." }, gone = { error: "That invite is gone." };
+  const gone = { error: "That invite is gone." };
 
   // who can switch into this account, and the ones you can switch into
   router.get("/switch", async (req, res) => {
@@ -104,14 +105,11 @@ export function switching(db: D1Database, seatOf: SeatOf, { site, send }: { site
   });
 
   router.post("/switchers", async (req, res) => {
-    const me = (await seatOf(req))?.person, names = req.body?.names;
+    const me = (await seatOf(req))?.person;
     if (!me) return void res.status(401).json(signIn);
-    if (!Array.isArray(names) || !names.length || names.some(n => typeof n !== "string")) return void res.status(400).json({ error: "That request doesn't look right." });
-    const { results: who } = await db.prepare(`SELECT id, name, id = ?2 OR EXISTS (SELECT 1 FROM blocks WHERE person IN (?2, people.id) AND blocked IN (?2, people.id)) AS blocked
-      FROM people WHERE name IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(names), me).all<{ id: string; name: string; blocked: number }>();
-    if (who.length < new Set(names.map(n => n.toLowerCase())).size) return void res.status(404).json({ error: "Nobody has that username." });
-    const blocked = who.find(p => p.blocked);
-    if (blocked) return void res.status(403).json({ error: `You can't add ${blocked.name}.` });
+    const who = await peopleFrom(db, res, req.body?.names, me, "add");
+    if (!who) return;
+    if (who.some(p => p.id === me)) return void res.status(403).json({ error: "You can't add yourself." });
     const { meta } = await db.prepare(`INSERT INTO switchers (account, person) SELECT o.id, value FROM json_each(?2) JOIN people o ON o.id = ?1
       WHERE (SELECT count(*) FROM (SELECT person FROM switchers WHERE account = ?1 UNION SELECT value FROM json_each(?2))) <= ${most} ON CONFLICT DO UPDATE SET person = excluded.person`).bind(me, JSON.stringify(who.map(p => p.id))).run();
     if (!meta.changes) return void res.status(403).json({ error: `You can add up to ${most} people.` });

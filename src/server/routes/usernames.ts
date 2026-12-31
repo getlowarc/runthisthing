@@ -2,6 +2,7 @@
 // src/server/chores.ts hands the username over
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { noName, nobody, odd, signIn } from "../shared.ts";
 import type { Email } from "../email.ts";
 import { pokeAll } from "../live.ts";
 import { things } from "../things.ts";
@@ -25,16 +26,16 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
 
   router.post("/usernames", async (req, res) => {
     const me = await userId(req), name = String(req.body?.name ?? ""), why = textFrom(req.body?.why), now = Date.now();
-    if (!me) return void res.status(401).json({ error: "Sign in first." });
+    if (!me) return void res.status(401).json(signIn);
     if (!why || why.length > 500) return void res.status(400).json({ error: "Say why, in 500 letters or less." });
     const owner = await db.prepare("SELECT id, name FROM people WHERE name = ?").bind(name).first<{ id: string; name: string }>();
-    if (!owner) return void res.status(404).json({ error: "Nobody has that username." });
+    if (!owner) return void res.status(404).json(nobody);
     if (owner.id === me) return void res.status(400).json({ error: "That's your username now." });
     const lately = await db.prepare("SELECT count(*) AS n, coalesce(sum(closed IS NULL), 0) AS open FROM username_requests WHERE person = ? AND (created > ? OR closed IS NULL)").bind(me, now - 30 * day).first<{ n: number; open: number }>();
     if (lately!.open) return void res.status(409).json({ error: "You already asked for one." });
     if (lately!.n >= 3) return void res.status(429).json({ error: "You can ask 3 times a month." });
     const { meta } = await db.prepare("INSERT INTO username_requests (person, owner, name, why, created) SELECT id, ?2, ?3, ?4, ?5 FROM people WHERE id = ?1 ON CONFLICT DO NOTHING").bind(me, owner.id, owner.name, why, now).run();
-    if (!meta.changes) return void res.status(403).json({ error: "Pick a username first." });
+    if (!meta.changes) return void res.status(403).json(noName);
     res.status(201).json({});
   });
 
@@ -45,8 +46,8 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
 
   // moderators don't see ones they're part of
   router.get("/usernames", async (req, res) => {
-    const me = await moderator(req);
-    if (!me) return void res.status(403).json({ error: "Only moderators can see this." });
+    const me = await moderator(req, res);
+    if (!me) return;
     const { results } = await db.prepare(`
       SELECT r.id, r.name, r.why, r.created, r.approved + ?2 AS ready, o.name AS by, o.nick AS byNick, w.nick, w.joined, coalesce(u.active, w.joined) AS used,
         (SELECT count(*) FROM programs WHERE owner = w.id) AS programs,
@@ -58,9 +59,9 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
   });
 
   router.post("/usernames/:id/vote", async (req, res) => {
-    const me = await moderator(req), { id } = req.params, yes = req.body?.yes, now = Date.now();
-    if (!me) return void res.status(403).json({ error: "Only moderators can do that." });
-    if (typeof yes !== "boolean") return void res.status(400).json({ error: "That request doesn't look right." });
+    const me = await moderator(req, res), { id } = req.params, yes = req.body?.yes, now = Date.now();
+    if (!me) return;
+    if (typeof yes !== "boolean") return void res.status(400).json(odd);
     const open = "r.id = ?1 AND r.closed IS NULL AND r.approved IS NULL";
     const [voted, approved, declined] = await db.batch([
       db.prepare(`INSERT INTO votes (kind, target, person, yes) SELECT 'username', CAST(r.id AS TEXT), ?2, ?3 FROM username_requests r
@@ -97,7 +98,7 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
     return [found ? found.who : (await db.prepare("SELECT person FROM evidence WHERE kind = ? AND target = ? ORDER BY id DESC LIMIT 1").bind(kind, target).first<{ person: string | null }>())?.person ?? null];
   };
   const allowed = async (req: Request<{ kind: string; target: string }>) => {
-    const me = await moderator(req as unknown as Request), { kind, target } = req.params;
+    const me = await moderator(req), { kind, target } = req.params;
     const real = me && await db.prepare("SELECT 1 FROM reports WHERE kind = ?1 AND target = ?2 UNION SELECT 1 FROM username_requests WHERE ?1 = 'username' AND CAST(id AS TEXT) = ?2 UNION SELECT 1 FROM suspensions WHERE ?1 = 'person' AND person = ?2").bind(kind, target).first();
     return real && !(await about(kind, target)).includes(me) ? me : undefined;
   };

@@ -1,10 +1,10 @@
 // The form for writing a post. askPost opens it
 import { useLayoutEffect, useRef, useState } from "react";
 import { api } from "../account/account.ts";
-import { Picture, type CardInfo } from "../Card.tsx";
+import { Picture, withUrl, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { mount } from "../mount.ts";
-import { talksAt } from "../page.ts";
+import { talksAt, type Me } from "../page.ts";
 import { pickRow } from "../pick.ts";
 import { popup } from "../popup.ts";
 import { tell } from "../tell.ts";
@@ -14,11 +14,14 @@ type Props = { user: string; nick?: string; programs: CardInfo[]; teams?: string
 /** The teams you can post as */
 export const postTeams = async (): Promise<string[]> => ((await api("/teams")).data?.teams ?? []).filter((t: any) => t.role !== "member").map((t: any) => t.name);
 
+/** The programs your posts can have */
+export const postPrograms = (me: Me) => (me.programs ?? []).filter(p => !p.private).map(withUrl);
+
 /** The programs a team's posts can have */
 export const teamPrograms = async (team: string): Promise<CardInfo[]> => {
   const { data, error } = await api("/teams/" + encodeURIComponent(team));
   tell(error);
-  return (data?.programs ?? []).map((p: any) => ({ ...p, url: "/program/" + p.id }));
+  return (data?.programs ?? []).map(withUrl);
 };
 
 /** The post's program, with buttons to add one, change it or take it off */

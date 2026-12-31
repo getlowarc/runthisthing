@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, call } from "../account/account.ts";
 import { askName, fork } from "../program/manage.ts";
-import { sure } from "../popup.ts";
+import { askSignIn } from "../popup.ts";
 import { tell } from "../tell.ts";
 import { again } from "../visit.ts";
 import { keyFor, readDraft, type Draft } from "./draft.ts";
@@ -77,10 +77,7 @@ export function useSaving(files: Files, start: Saved | undefined, draft: Draft |
   const save = async () => {
     if (!start) return;
     if (busy || cooling) return void (wanted.current = changed);
-    if (!start.signedIn) {
-      if (await sure("You need to sign in first.", "Sign In", { kind: "btn-main" })) location.href = "/account?next=" + encodeURIComponent(location.pathname);
-      return;
-    }
+    if (!start.signedIn) return askSignIn();
     setBusy(true);
     const thumb = (await picture()).split("base64,")[1];
     const named = start.id ? undefined : await askName("Name Your Program", "", undefined, { canHide: start.paid });

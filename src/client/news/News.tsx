@@ -2,7 +2,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../account/account.ts";
-import { Avatar, PersonLink, Picks, Picture, type CardInfo } from "../Card.tsx";
+import { ShowMore, Avatar, PersonLink, Picks, Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
 import { Activity, stopEditing, Text, Votes, When } from "../comments/parts.tsx";
@@ -13,6 +13,7 @@ import { copyLink } from "../tell.ts";
 import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
 import { askPost, PickProgram, teamPrograms } from "./PostForm.tsx";
+import { plural } from "../page.ts";
 import { askInvite, askReport, sure } from "../popup.ts";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
@@ -134,7 +135,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
             const error = await follow?.(p.by, b);
             if (error) { setBonds(all => ({ ...all, [p.by]: before })); tell(error); }
           }} ask={what => ask(what, p)} />)}
-      {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show More</span></button>}
+      {all.length > max && <ShowMore go={() => setMax(max + step)} />}
       {!plain && user && all.length <= max && <Welcome user={user} />}
     </div>
   );
@@ -295,7 +296,7 @@ function One({ post: p, hash, user, nick, img, programs, saves, bond, change: se
         <div className="comment-do">
           <Votes on={p} off={!user || mine} onVote={vote => change({ vote })} />
           <button className="btn" aria-expanded={open} onClick={toggle}>
-            <span><Icon svg={icons.comment} />{count ? `${count} ${count === 1 ? "comment" : "comments"}` : "Comment"}</span>
+            <span><Icon svg={icons.comment} />{count ? plural(count, "comment") : "Comment"}</span>
           </button>
         </div>
         {opened.current && (

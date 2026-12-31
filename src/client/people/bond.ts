@@ -26,6 +26,10 @@ export const followItems = (b: Bond, set: (b: Bond) => void): Item[] => [
 
 export const saveFollow = async (name: string, b: Bond) => (await api(`/people/${encodeURIComponent(name)}/follow`, { level: b.you }, "PUT")).error;
 export const saveTeamFollow = async (name: string, on: boolean) => (await api(`/teams/${encodeURIComponent(name)}/follow`, {}, on ? "PUT" : "DELETE")).error;
+/** Says yes or no to a team that invited you */
+export const answerTeam = async (team: string, me: string, yes: boolean) => (await (yes ? api(`/teams/${encodeURIComponent(team)}/join`, {}) : api(`/teams/${encodeURIComponent(team)}/invites/${encodeURIComponent(me)}`, {}, "DELETE"))).error;
+/** The same for a program, or for being its owner */
+export const answerProgram = async (id: string, yes: boolean, owning = false) => (await (!yes && owning ? api(`/programs/${id}/owner`, undefined, "DELETE") : api(`/programs/${id}/${yes ? "join" : "leave"}`, {}))).error;
 export const saveBlock = async (name: string, on: boolean) => (await api(`/people/${encodeURIComponent(name)}/block`, {}, on ? "PUT" : "DELETE")).error;
 export const saveReport = async (name: string, reason: string, details: string) => (await api(`/people/${encodeURIComponent(name)}/report`, { reason, details })).error;
 

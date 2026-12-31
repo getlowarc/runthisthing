@@ -1,6 +1,7 @@
 // Quizzes and tests. The answers stay here until you've picked yours
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type Response } from "express";
+import { odd } from "../shared.ts";
 import type { Question } from "../../quizzes.ts";
 
 export function quizzes(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
@@ -10,7 +11,7 @@ export function quizzes(db: D1Database, userId: (req: Request) => Promise<string
     if (!found) return void res.status(404).json({ error: "There aren't any questions here yet." });
     return { test: found.test, questions: JSON.parse(found.questions) as Question[] };
   };
-  const wrong = (res: Response) => void res.status(400).json({ error: "That request doesn't look right." });
+  const wrong = (res: Response) => void res.status(400).json(odd);
 
   router.get("/quizzes/:course/:lesson", async (req, res) => {
     const quiz = await find(req, res);

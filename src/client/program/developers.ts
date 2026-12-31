@@ -1,4 +1,5 @@
 // Who can change the code: the list, and inviting people
+import { answerProgram } from "../people/bond.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { avatar, icon } from "../page.ts";
@@ -68,7 +69,7 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
     words.append(person(owner.name, owner.nick, to.person(owner.name)), owning ? " wants you to be the owner" : " invited you");
     const b = button("Answer", "btn-main", async () => {
       if (await askInvite(owning ? `Become the owner of ${program.name}?` : `Join ${program.name}?`, owning ? "Accept" : "Join",
-        async yes => (await api(`/programs/${program.id}/${yes ? "join" : owning ? "owner" : "leave"}`, {}, !yes && owning ? "DELETE" : "POST")).error)) to.done();
+        yes => answerProgram(program.id, yes, owning))) to.done();
     });
     b.ariaHasPopup = "dialog";
     row.append(words, b);

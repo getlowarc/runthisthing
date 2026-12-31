@@ -1,7 +1,8 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { counts, devProblem, effectOf, mention, report, talksAt, tooNew, linked, yourOther } from "../things.ts";
+import { canTalk, odd } from "../shared.ts";
+import { blocked, counts, devProblem, effectOf, mention, report, linked, yourOther } from "../things.ts";
 import { badText, flag, textFrom } from "./comments.ts";
 import { img, type } from "./programs.ts";
 
@@ -48,7 +49,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
       FROM (
         SELECT iif(is_fork, 'fork', 'program') AS kind, created AS at, owner AS who, id AS program, NULL AS person, NULL AS team FROM programs WHERE private = 0 AND owner IN ${near}
         UNION ALL
-        SELECT 'follow', created, person, NULL, follows, NULL FROM follows WHERE person IN ${near} AND follows <> ?1 AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?1, follows) AND blocked IN (?1, follows))
+        SELECT 'follow', created, person, NULL, follows, NULL FROM follows WHERE person IN ${near} AND follows <> ?1 AND NOT ${blocked("?1", "follows")}
         UNION ALL
         SELECT 'team', joined, person, NULL, NULL, team FROM team_members WHERE person IN ${near}
         UNION ALL
@@ -65,10 +66,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     if (!person) return void res.status(401).json({ error: "Sign in to post." });
     const text = textFrom(req.body?.text), program = typeof req.body?.program === "string" ? req.body.program : null, now = Date.now();
     if (!text) return void res.status(400).json({ error: badText("Posts") });
-    const who = await db.prepare(`SELECT (SELECT count(*) FROM posts WHERE author = people.id AND created > ?2 - 60000) AS lately, ${talksAt("?2")} AS wait FROM people WHERE id = ?1`).bind(person, now).first<{ lately: number; wait: number | null }>();
-    if (!who) return void res.status(403).json({ error: "Pick a username first." });
-    if (who.wait) return void res.status(403).json({ error: tooNew });
-    if (who.lately >= 3) return void res.status(429).json({ error: "Too many posts. Wait a minute, then try again." });
+    if (!await canTalk(db, res, "posts", 3, person, now)) return;
     const { team } = req.body;
     const as = team === undefined ? null : await db.prepare("SELECT t.id FROM teams t JOIN team_members m ON m.team = t.id WHERE t.name = ? AND m.person = ? AND m.role IN ('leader', 'captain')").bind(String(team), person).first<{ id: number }>();
     if (team !== undefined && !as) return void res.status(403).json({ error: "Only the leader and captains can post as the team." });
@@ -92,7 +90,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     let done: boolean;
     if (text !== undefined) {
       if (!textFrom(text)) return void res.status(400).json({ error: badText("Posts") });
-      if (program !== undefined && program !== null && typeof program !== "string") return void res.status(400).json({ error: "That request doesn't look right." });
+      if (program !== undefined && program !== null && typeof program !== "string") return void res.status(400).json(odd);
       // null takes the program off. One that's already on it can stay, even if you aren't a developer on it anymore
       done = await run(`UPDATE posts SET text = ?3, edited = ?4, program = iif(?5, ?6, program) WHERE id = ?1 AND author = ?2
         AND (?6 IS NULL OR ?6 = program OR ${canPost("?6", "?2", "posts.team")})`, textFrom(text)!, Date.now(), +(program !== undefined), program ?? null);
@@ -104,7 +102,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     } else if (vote === 0) {
       await run("DELETE FROM post_votes WHERE post = ?1 AND person = ?2");
       done = true;
-    } else return void res.status(400).json({ error: "That request doesn't look right." });
+    } else return void res.status(400).json(odd);
 
     if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
     if (text !== undefined) await mention(db, "post", req.params.id, textFrom(text));

@@ -8,7 +8,7 @@ import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { listen } from "../live.ts";
 import { openMenu, type Item } from "../menu.ts";
-import { talksAt } from "../page.ts";
+import { talksAt, plural } from "../page.ts";
 import { askReport, sure } from "../popup.ts";
 import { copyLink, tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
@@ -245,7 +245,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
           {!hidden && canReply && !c.parent && <button className="btn" onClick={reply}><span><Icon svg={icons.reply} />Reply</span></button>}
           {replies.length > 0 && (
             <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-              <span><Icon svg={icons.comment} />{open ? "Hide" : "Show"} {replies.length} {replies.length === 1 ? "reply" : "replies"}</span>
+              <span><Icon svg={icons.comment} />{open ? "Hide" : "Show"} {plural(replies.length, "reply", "replies")}</span>
             </button>
           )}
         </div>

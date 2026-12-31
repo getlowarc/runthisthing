@@ -2,19 +2,21 @@
 import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type NextFunction, type Request, type Response } from "express";
+import { named, noName, odd, peopleFrom, signIn } from "../shared.ts";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { merge } from "../../client/program/merge.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { scan, onPage, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
 import { poke, pokeAll } from "../live.ts";
-import { counts, onlineTo, report, linked, yourOther } from "../things.ts";
+import { blocked, counts, onlineTo, report, linked, yourOther } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
 import { badName, clean, isBad, typed } from "../words.ts";
 import { readSettings } from "../../programSettings.ts";
 
 // biggest is for everyone, the server runs out of memory not far past it
-const biggest = 5_000_000, perDay = 60, mostCheckpoints = 10, slowDown = { error: "That was too fast. Wait a second, then try again." };
+const biggest = 5_000_000, perDay = 60, mostCheckpoints = 10, slowDown = { error: "That was too fast. Wait a second, then try again." }, noProgram = { error: "There's no program here. It might have been deleted." },
+  noSuggestion = { error: "There's no suggestion here. It might have been taken back." };
 
 /** The address of p's thumbnail, or nothing, like while it's held. It changes with each new one, so browsers can hold on to them */
 export const img = "iif(p.held, '', coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '')) AS img";
@@ -31,7 +33,7 @@ export const onlyVisible = (db: D1Database, userId: (req: Request) => Promise<st
   const found = await db.prepare(`SELECT 1 FROM programs p WHERE p.id = ?1 AND (${canSee("?2")} OR ?3 IN ${moderators} AND EXISTS (SELECT 1 FROM reports r WHERE r.closed IS NULL
     AND (r.kind = 'program' AND r.target = p.id OR r.kind = 'suggestion' AND r.target IN (SELECT CAST(id AS TEXT) FROM suggestions WHERE program = p.id))))`).bind(id, await userId(req) ?? "", await real(req) ?? "").first();
   if (found) next();
-  else res.status(404).json({ error: "There's no program here. It might have been deleted." });
+  else res.status(404).json(noProgram);
 };
 /** 1 when p is private, 2 when it's held for a moderator */
 export const hidden = "p.private + p.held AS private";
@@ -87,8 +89,13 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
   router.param("id", onlyVisible(db, userId, real));
 
-  const nameFrom = (body: any) => typed(body?.name, 100);
-  const named = (person: string) => db.prepare("SELECT 1 FROM people WHERE id = ?").bind(person).first();
+  const nameFrom = (req: Request, res: Response) => {
+    const name = typed(req.body?.name, 100);
+    if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
+    if (isBad(name)) return void res.status(400).json({ error: badName });
+    return name;
+  };
+  const owns = (program: string, person: string) => db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(program, person).first();
 
   const paid = (person: string) => db.prepare("SELECT 1 FROM people WHERE id = ? AND paid > ?").bind(person, Date.now()).first(), upgrade = { error: "Upgrade to make private programs." };
 
@@ -98,6 +105,14 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   // apart, so you can save and then fork right away
   const lastMade = "SELECT max(created) AS last FROM programs WHERE owner = ?", lastSaved = "SELECT max(d.updated) AS last FROM developers d JOIN programs p ON p.id = d.program WHERE d.person = ? AND d.updated > p.created";
   const tooSoon = async (sql: string, person: string) => Math.max(0, Date.now() - ((await db.prepare(sql).bind(person).first<{ last: number | null }>())!.last ?? 0)) < wait; // the database can be a millisecond ahead
+
+  const canMake = async (res: Response, person: string) => {
+    const [username, soon, tooMany] = await Promise.all([named(db, person), tooSoon(lastMade, person), full(person)]);
+    if (!username) return void res.status(403).json(noName);
+    if (soon) return void res.status(429).json(slowDown);
+    if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
+    return true;
+  };
 
   const read = (files: any): { files?: string; error?: string } => {
     if (!files || typeof files !== "object" || Array.isArray(files)) return { error: "There aren't any files." };
@@ -122,13 +137,9 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.post("/", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
-    const [username, soon, tooMany] = await Promise.all([named(person), tooSoon(lastMade, person), full(person)]);
-    if (!username) return void res.status(403).json({ error: "Pick a username first." });
-    if (soon) return void res.status(429).json(slowDown);
-    if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
-    const name = nameFrom(req.body);
-    if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
-    if (isBad(name)) return void res.status(400).json({ error: badName });
+    if (!await canMake(res, person)) return;
+    const name = nameFrom(req, res);
+    if (!name) return;
     const { files, error } = read(req.body?.files), hide = req.body?.private === true;
     if (error) return void res.status(400).json({ error });
     if (hide && !await paid(person)) return void res.status(403).json(upgrade);
@@ -184,7 +195,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       mine("SELECT 1 FROM likes WHERE program = ? AND person = ?"),
       mine("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND person = ? AND closed IS NULL"),
     ]);
-    if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
+    if (!program) return void res.status(404).json(noProgram);
     const isOwner = program.owner === await person;
     delete program.owner;
     res.json({ ...program, settings: readSettings(JSON.parse(program.settings ?? "{}")), runsAt: program.private ? privateName(id) : program.by, isOwner, canSave: !!developer, history: !!developer && !!program.history, liked: !!liked, reported: !!reported, files: JSON.parse(code?.text ?? "{}") });
@@ -201,8 +212,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   // a sharper picture for a banner. The code stays the same, so it doesn't count as a save
   router.put("/:id/thumb", async (req, res) => {
     const { id } = req.params, person = await userId(req), thumb = thumbFrom(req.body), now = Date.now();
-    if (!person) return void res.status(401).json({ error: "Sign in first." });
-    if (!thumb) return void res.status(400).json({ error: "That request doesn't look right." });
+    if (!person) return void res.status(401).json(signIn);
+    if (!thumb) return void res.status(400).json(odd);
     const can = "EXISTS (SELECT 1 FROM developers WHERE program = ?1 AND person = ?2)";
     const found = await db.prepare(`SELECT max(coalesce(thumb, 0), unchecked) AS last FROM programs WHERE id = ?1 AND ${can} AND ${isBanner("?1")}`).bind(id, person).first<{ last: number }>();
     if (!found) return void res.status(403).json({ error: "You can't save to this program." });
@@ -215,7 +226,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.put("/:id/like", async (req, res) => {
     const { id } = req.params, person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to give a thumbs-up." });
-    if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
+    if (!await named(db, person)) return void res.status(403).json(noName);
     if (await canSave(id, person)) return void res.status(403).json({ error: "You can't give your own program a thumbs-up." });
     if (await db.prepare(`SELECT 1 FROM developers d WHERE program = ?1 AND ${linked("d.person", "?2")}`).bind(id, person).first()) return void res.status(403).json({ error: yourOther });
     await db.prepare("INSERT INTO likes (program, person) SELECT id, ?2 FROM programs WHERE id = ?1 ON CONFLICT DO NOTHING").bind(id, person).run();
@@ -259,10 +270,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const from = req.params.id;
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to fork." });
-    const [username, soon, tooMany] = await Promise.all([named(person), tooSoon(lastMade, person), full(person)]);
-    if (!username) return void res.status(403).json({ error: "Pick a username first." });
-    if (soon) return void res.status(429).json(slowDown);
-    if (tooMany) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
+    if (!await canMake(res, person)) return;
     if (await db.prepare("SELECT 1 FROM programs WHERE id = ? AND private = 1").bind(from).first()) return void res.status(403).json({ error: "Private programs can't be forked." });
     const { files, error } = req.body?.files ? read(req.body.files) : {};
     const base = files && req.body.base ? read(req.body.base) : {};
@@ -284,7 +292,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     };
     // if the original was saved just now, the code this builds on might be gone, so then it goes in whole
     const made = await make(root).catch(error => { if (!root) throw error; return make(); });
-    if (!made.meta.changes) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
+    if (!made.meta.changes) return void res.status(404).json(noProgram);
     checkSoon(db, id);
     await pokeAll(db, "SELECT person FROM developers WHERE program = ? AND person <> ?", from, person);
     res.status(201).json({ id, updated: now });
@@ -293,7 +301,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.patch("/:id", async (req, res) => {
     if (typeof req.body?.private === "boolean") {
       const { id } = req.params, me = await userId(req) ?? "", hide = req.body.private as boolean;
-      if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can do that." });
+      if (!await owns(id, me)) return void res.status(403).json({ error: "Only the owner can do that." });
       if (await db.prepare("SELECT 1 FROM programs WHERE id = ? AND held = 1").bind(id).first()) return void res.status(403).json({ error: "A moderator has to look at this first." });
       if (hide && !await paid(me)) return void res.status(403).json(upgrade);
       const nowHidden = "?1 IN (SELECT id FROM programs WHERE private = 1)";
@@ -306,9 +314,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       if (!hide) checkSoon(db, id);
       return void res.json({});
     }
-    const name = nameFrom(req.body);
-    if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
-    if (isBad(name)) return void res.status(400).json({ error: badName });
+    const name = nameFrom(req, res);
+    if (!name) return;
     const { meta } = await db.prepare("UPDATE programs SET name = ? WHERE id = ? AND owner = ?").bind(name, req.params.id, await userId(req) ?? "").run();
     if (!meta.changes) return void res.status(403).json({ error: "Only the owner can rename this." });
     res.json({ name });
@@ -366,7 +373,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       SELECT s.id, s.note, s.updated, s.closed, s.accepted, s.person, o.name AS by, o.nick AS byNick, s.fork AS forkId
       FROM suggestions s JOIN people o ON o.id = s.person
       WHERE s.program = ? AND s.id = ?`).bind(id, n).first<{ person?: string; forkId: string; closed: number | null }>();
-    if (!found) return void res.status(404).json({ error: "There's no suggestion here. It might have been taken back." });
+    if (!found) return void res.status(404).json(noSuggestion);
     const me = await userId(req), isMine = found.person === me;
     const reported = !!await db.prepare("SELECT 1 FROM reports WHERE kind = 'suggestion' AND target = ? AND person = ? AND closed IS NULL").bind(n, me ?? "").first();
     delete found.person;
@@ -376,7 +383,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   router.post("/:id/suggestions/:n/report", async (req, res) => {
     const { id, n } = req.params;
-    if (!await db.prepare("SELECT 1 FROM suggestions WHERE program = ? AND id = ?").bind(id, n).first()) return void res.status(404).json({ error: "There's no suggestion here. It might have been taken back." });
+    if (!await db.prepare("SELECT 1 FROM suggestions WHERE program = ? AND id = ?").bind(id, n).first()) return void res.status(404).json(noSuggestion);
     await report(db, res, "suggestion", n, await userId(req), req.body);
   });
 
@@ -401,19 +408,13 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.post("/:id/developers", async (req, res) => {
     const { id } = req.params;
     const me = await userId(req) ?? "";
-    if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can invite people." });
-    const names = req.body?.names;
-    if (!Array.isArray(names) || !names.length || names.length > 50 || names.some(n => typeof n !== "string")) return void res.status(400).json({ error: "Invite 1 to 50 people at a time." });
-    const { results: who } = await db.prepare(`
-      SELECT id, name, id IN (SELECT person FROM developers WHERE program = ?1) AS already, id IN (SELECT person FROM invites WHERE program = ?1) AS invited,
-        EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) AS blocked,
-        (SELECT count(*) FROM (SELECT person FROM developers WHERE program = ?1 UNION SELECT person FROM invites WHERE program = ?1)) AS total
-      FROM people WHERE name IN (SELECT value FROM json_each(?2))`).bind(id, JSON.stringify(names), me).all<{ id: string; name: string; already: number; invited: number; blocked: number; total: number }>();
-    if (who.length < new Set(names.map(n => n.toLowerCase())).size) return void res.status(404).json({ error: "Nobody has that username." });
-    const blocked = who.find(p => p.blocked), already = who.find(p => p.already);
-    if (blocked) return void res.status(403).json({ error: `You can't invite ${blocked.name}.` });
+    if (!await owns(id, me)) return void res.status(403).json({ error: "Only the owner can invite people." });
+    const who = await peopleFrom(db, res, req.body?.names, me, "invite");
+    if (!who) return;
+    const { results: has } = await db.prepare("SELECT o.id, o.name, 1 AS joined FROM developers d JOIN people o ON o.id = d.person WHERE program = ?1 UNION SELECT o.id, o.name, 0 FROM invites i JOIN people o ON o.id = i.person WHERE program = ?1").bind(id).all<{ id: string; name: string; joined: number }>();
+    const already = has.find(p => p.joined && who.some(w => w.id === p.id));
     if (already) return void res.status(409).json({ error: `${already.name} is already a collaborator.` });
-    if (who[0]!.total + who.filter(p => !p.invited).length > 50) return void res.status(400).json({ error: "A program can have 50 collaborators." });
+    if (new Set([...has, ...who].map(p => p.id)).size > 50) return void res.status(400).json({ error: "A program can have 50 collaborators." });
     await db.prepare("INSERT INTO invites (program, person, created) SELECT ?1, value, ?3 FROM json_each(?2) WHERE value NOT IN (SELECT person FROM developers WHERE program = ?1) ON CONFLICT DO NOTHING").bind(id, JSON.stringify(who.map(p => p.id)), Date.now()).run();
     poke(...who.map(p => p.id));
     res.status(201).json({});
@@ -423,9 +424,9 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   const offers = "DELETE FROM invites WHERE program = ?1 AND person IN (SELECT person FROM developers WHERE program = ?1)";
   router.put("/:id/owner", async (req, res) => {
     const { id } = req.params, me = await userId(req) ?? "";
-    if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can do that." });
+    if (!await owns(id, me)) return void res.status(403).json({ error: "Only the owner can do that." });
     const who = await db.prepare(`SELECT o.id FROM developers d JOIN people o ON o.id = d.person WHERE d.program = ?1 AND o.name = ?2 AND o.id <> ?3
-      AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, o.id) AND blocked IN (?3, o.id))`).bind(id, String(req.body?.name ?? ""), me).first<{ id: string }>();
+      AND NOT ${blocked("?3", "o.id")}`).bind(id, String(req.body?.name ?? ""), me).first<{ id: string }>();
     if (!who) return void res.status(403).json({ error: "You can't make them the owner." });
     await db.batch([db.prepare(offers).bind(id), db.prepare("INSERT INTO invites (program, person, created) VALUES (?, ?, ?)").bind(id, who.id, Date.now())]);
     poke(who.id);
