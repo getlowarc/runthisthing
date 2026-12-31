@@ -1,7 +1,7 @@
 // Every popup on the site
 import { urgent } from "../reasons.ts";
 import { esc, icon } from "./page.ts";
-import { onSend, type Get } from "./send.ts";
+import { onSend, send, type Get } from "./send.ts";
 import { onLeave } from "./visit.ts";
 
 /** On phones they slide up from the bottom, with this on top. Drag it down to close, or press the X */
@@ -87,6 +87,19 @@ export async function ask(html: string, { fill, wide, save }: More = {}) {
 export const buttons = (word: string, kind = "btn-main", no = "Cancel", more = "") => `<button type="button" class="btn btn-second" onclick="this.closest('dialog').close()"><span>${no}</span></button>${more}<button class="btn ${kind} can-load" value="yes"><span>${word}</span></button>`;
 /** With save it does it before it closes */
 export const sure = (question: string, word: string, { kind = "btn-danger", no, save }: { kind?: string; no?: string; save?: More["save"] } = {}) => ask(`<p>${esc(question)}</p>${buttons(word, kind, no)}`, { save });
+
+/** Saying yes or no to an invite. Later leaves it there. answer gives back what went wrong, and this gives back what they picked */
+export const askInvite = async (question: string, word: string, answer: (yes: boolean) => Promise<string | void>) => {
+  let no = false;
+  const done = await ask(`<p>${esc(question)}</p>${buttons(word, "btn-main", "Later", `<button type="button" class="btn btn-second can-load" id="decline"><span>Decline</span></button>`)}`, {
+    save: () => answer(true),
+    fill: box => {
+      const b = box.querySelector<HTMLButtonElement>("#decline")!;
+      b.onclick = async () => { if (await send(b, async () => ({ error: await answer(false) || "" }))) { no = true; box.close("yes"); } };
+    },
+  });
+  return done && (no ? "no" : "yes");
+};
 
 /** Whether anyone can join a team, or they ask first */
 export const joinPicks = (open = false) => `<fieldset><legend>Who Can Join</legend>${["Open", "Private"].map((word, i) =>

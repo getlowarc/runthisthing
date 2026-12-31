@@ -26,6 +26,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | A popup where you pick anything else | `pickSome` | `src/client/pick.ts` |
 | A popup with a form | `ask`, `buttons` | `src/client/popup.ts` |
 | "Are you sure?" | `sure` | `src/client/popup.ts` |
+| Saying yes or no to an invite | `askInvite` | `src/client/popup.ts` |
 | Any other popup | `popup` | `src/client/popup.ts` |
 | Reporting | `askReport` | `src/client/popup.ts` |
 | Asking whose changes to keep | `askMerge` | `src/client/program/combine.ts` |
@@ -47,8 +48,9 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - **Top of a page:** title on the left. Sorts and the main button on the right, with the main button last.
 - **Under a header:** tabs on the left, that tab's button on the right.
-- **Profiles and teams:** picture and name on the left. Main button, then [...], on the right.
+- **Profiles and teams:** the banner is on top, with nothing on it and never dimmed. Under it, picture on the left and everything else beside it. Main button, then [...], on the right. On phones the bio and counts go under the picture, so they get the whole width.
 - **Popups:** title at the top. Cancel, then the main button, at the bottom right. Clicking outside closes the one on top, same as Escape.
+- **Invites:** one **Answer** button, which opens a popup with Later, Decline, then the main button. The same for joining, leading a team and owning a program.
 - **Popups on phones:** they slide up from the bottom and take the whole width. The title and an X stay at the top, and dragging that bar down closes it. They sit on top of the keyboard, and the keyboard only comes up when you tap a box. `popup` does all of it.
 - **Popups where you pick programs or people:** title and X at the top, then the search box with the main button beside it, then the list.
 - **Messages:** bottom right corner of the screen. Never inside a page or a popup.
@@ -66,7 +68,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - Programs and people get picked in a popup with a search, whether it's one or several. Never a dropdown.
 - For just one, the name is on the left and the buttons are on the right. It says "No program selected" with **Add Program**, then the name with **Change** and **Remove**.
-- Pictures and banners use the same row, with what they look like together at the top of the popup.
+- Pictures and banners use the same row, with what they look like together at the top of the popup and the best size under each one.
 - Dropdowns are only for short lists of words, like how long or which month. They're a plain `<select>`, and `ui.css` does the rest. The box shows what's picked, and the list is as wide as the box, so it never sticks out the side of a popup.
 
 ## Buttons

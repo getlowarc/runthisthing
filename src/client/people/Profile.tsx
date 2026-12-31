@@ -145,7 +145,7 @@ export function Profile({ user, nick, img, paid, moderator, who: start, programs
   );
 
   return <>
-    <header className={"profile-top" + (who.banner ? " has-banner" : "")}>
+    <header className="profile-top">
       {who.banner && <img className="profile-banner" src={who.banner} alt="" />}
       <div className="profile-who">
         <Avatar name={shown} img={who.img} />

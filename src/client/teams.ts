@@ -1,10 +1,10 @@
 // Your teams and the ones that invited you
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
-import { $, avatar, esc, getMe, icon, leave } from "./page.ts";
+import { $, avatar, esc, getMe, leave } from "./page.ts";
 import { openTeams } from "./people/Teams.tsx";
-import { ask, buttons, joinPicks } from "./popup.ts";
-import { goTo, send } from "./send.ts";
+import { ask, askInvite, buttons, joinPicks } from "./popup.ts";
+import { goTo } from "./send.ts";
 import { tell } from "./tell.ts";
 import { again } from "./visit.ts";
 
@@ -23,16 +23,13 @@ export default async (swap: Swap) => {
 
   $("invites-box").hidden = !data.invites.length;
   $("invites").innerHTML = data.invites.map((t: any) => `<li>${avatar(t.name, t.img)}<div>${link(t.name)}${t.bio ? `<p class="quiet">${esc(t.bio)}</p>` : ""}</div>
-    <button class="btn btn-main can-load" aria-label="Join ${esc(t.name)}" data-join="${esc(t.name)}"><span>${icon("check")}<span class="word">Join</span></span></button><button class="btn btn-second can-load" aria-label="Decline ${esc(t.name)}" data-no="${esc(t.name)}"><span>${icon("x")}<span class="word">Decline</span></span></button></li>`).join("");
+    <button class="btn btn-main" aria-label="Answer ${esc(t.name)}" aria-haspopup="dialog" data-team="${esc(t.name)}"><span>Answer</span></button></li>`).join("");
   $("invites").onclick = async (e: MouseEvent) => {
-    const b = (e.target as Element).closest<HTMLElement>(".btn");
-    if (!b) return;
-    const { join, no } = b.dataset;
-    if (await send(b, async () => {
-      if (no) return api(`/teams/${encodeURIComponent(no)}/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
-      const { error } = await api(`/teams/${encodeURIComponent(join!)}/join`, {});
-      return error ? { error } : goTo("/team/" + encodeURIComponent(join!));
-    })) again();
+    const team = (e.target as Element).closest<HTMLElement>("[data-team]")?.dataset.team, at = "/teams/" + encodeURIComponent(team!);
+    if (!team) return;
+    const said = await askInvite(`Join ${team}?`, "Join", async yes => (await (yes ? api(at + "/join", {}) : api(`${at}/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE"))).error);
+    if (said === "yes") await goTo("/team/" + encodeURIComponent(team));
+    if (said) again();
   };
   openTeams($("teams"), data.teams);
 };

@@ -678,18 +678,17 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .people .quiet:last-child { margin-left: auto; }
 
 /* profile */
-.profile-top { position: relative; isolation: isolate; overflow: hidden; margin-bottom: 16px; padding: 20px; border-radius: 12px; background: var(--card); }
-.profile-top.has-banner { color-scheme: dark; --quiet: #f0f0f0; background: #1c1c1c; color: var(--text); }
-.profile-banner { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
-.has-banner::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .6); } /* so the words show on any banner */
-.profile-who { display: flex; align-items: center; gap: 16px; }
-.profile-who .avatar { --size: 96px; }
-.profile-name { flex: 1; min-width: 0; }
+/* the banner, then the picture with everything else beside it */
+.profile-top { display: grid; grid-template: repeat(4, auto) 1fr / auto minmax(0, 1fr) auto; column-gap: 16px; margin-bottom: 16px; }
+.profile-banner { grid-area: 1 / 1 / 2 / -1; width: 100%; min-height: 96px; aspect-ratio: 6; margin-bottom: 16px; border-radius: 12px; object-fit: cover; }
+.profile-who { display: contents; }
+.profile-who .avatar { --size: 128px; grid-area: 2 / 1 / 6; }
+.profile-name { grid-area: 2 / 2; align-self: center; min-width: 0; }
 .profile-name .quiet { font-size: 14px; }
-.profile-do { display: flex; align-self: start; gap: 4px; }
-.profile-bio { max-width: 760px; margin: 12px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
-.profile-stats { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 12px 0 0; font-size: 14px; }
-.profile-stats + .profile-stats { margin-top: 4px; }
+.profile-do { display: flex; grid-area: 2 / 3; align-self: start; gap: 4px; }
+.profile-bio { grid-area: 3 / 2 / 4 / -1; max-width: 760px; margin: 12px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.profile-stats { display: flex; grid-area: 4 / 2 / 5 / -1; flex-wrap: wrap; gap: 2px 16px; margin: 12px 0 0; font-size: 14px; }
+.profile-stats + .profile-stats { grid-row: 5; margin-top: 4px; }
 .profile-stats a { color: inherit; text-decoration: none; }
 .profile-stats a:is(:hover, [aria-current]) { text-decoration: underline; }
 
@@ -700,9 +699,6 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   /* badges go to the next line before a name gets cut */
   .discussion .comment-top { position: relative; flex-wrap: wrap; row-gap: 0; min-height: 36px; padding-right: 40px; }
   .discussion .comment-top .btn-icon { position: absolute; top: 0; right: 0; }
-  /* the buttons go under a name that doesn't fit next to them */
-  .profile-who { flex-wrap: wrap; }
-  .profile-name { flex-basis: 96px; }
   .ask .preset-sides { gap: 8px; }
   .ask .preset-sides label { gap: 4px; }
   .ask .preset-sides input { width: 32px; }
@@ -744,8 +740,10 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .picked { display: flex; align-items: center; gap: 8px; }
 .picked .cut { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; }
 .picked .quiet { font-weight: 400; }
+.picked small { display: block; font-size: 13px; }
 .picked .btn { flex: none; }
-dialog.ask.ask :is(.profile-top, .post-pic) { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } /* edge to edge */
+dialog.ask.ask .profile-top { margin: 0; }
+dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } /* edge to edge */
 
 /* someone's comments, on their profile */
 .history > li { padding: 12px 0; }
@@ -1059,6 +1057,14 @@ section:has(> .lessons) { margin-top: 24px; }
 
 @media (max-width: 640px) {
   .program { padding: 12px 8px; }
+  .profile-top { column-gap: 12px; }
+  .profile-who .avatar { --size: 72px; grid-row: 2 / 4; }
+  /* who they are beside the picture, and the rest gets the whole width */
+  .profile-who:not(:has(~ nav)) .profile-name { grid-row: 2 / 4; }
+  .profile-bio { grid-area: 4 / 1 / 5 / -1; margin-top: 8px; }
+  .profile-stats { grid-area: 5 / 1 / 6 / -1; column-gap: 12px; margin-top: 8px; font-size: 13px; }
+  nav.profile-stats { grid-area: 3 / 2 / 4 / -1; margin-top: 0; }
+  .profile-stats + .profile-stats { margin-top: 8px; }
   .program h1 { display: -webkit-box; overflow: hidden; font-size: 20px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .program-top { flex-wrap: nowrap; }
   .program-name { display: block; }
@@ -1066,8 +1072,6 @@ section:has(> .lessons) { margin-top: 24px; }
   .program-do { flex: none; gap: 4px; }
   .program-do > .no-phone.no-phone { display: none; }
   .program-tabs { margin: 8px 0; }
-  .profile-who { gap: 12px; }
-  .profile-who .avatar { --size: 64px; }
 
   /* the box gets the whole width, with the sorts under it */
   .comment-box { display: flex; flex-direction: column; }
@@ -1172,8 +1176,8 @@ section:has(> .lessons) { margin-top: 24px; }
   .runner:has(.console:not([hidden])) { --room: max(200px, 100dvh - 62px); --fill-h: var(--room); }
   .console-lines { height: 110px; }
 
-  .profile-top { padding: 12px; }
-  .profile-who .avatar { --size: 64px; }
+  .profile-top { column-gap: 12px; }
+  .profile-who .avatar { --size: 72px; }
   .profile-bio, .profile-stats { margin-top: 8px; }
 }
 
@@ -1252,7 +1256,7 @@ section:has(> .lessons) { margin-top: 24px; }
   .with-parts { display: block; }
 }
 
-/* nickname colors, then effects. The words stay readable on light, dark and banners */
+/* nickname colors, then effects. The words stay readable on light and dark */
 .nick { --look: var(--text), var(--text); --glow: light-dark(#8a8a8a, #bdbdbd); --shine: light-dark(#ffffffa0, #ffffffd0); font-weight: 600; background: linear-gradient(90deg, var(--look)) text; -webkit-text-fill-color: transparent; }
 .nick i { font-style: normal; -webkit-text-fill-color: currentColor; }
 .nick-rainbow { --look: light-dark(#c2201f, #ffb0b0), light-dark(#a34a00, #ffc78a), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #8aefb4), light-dark(#1759b8, #a3d2ff), light-dark(#8a2bb8, #e0bcff); --glow: light-dark(#e08aff, #c026ff); }
@@ -1317,8 +1321,7 @@ section:has(> .lessons) { margin-top: 24px; }
 
 /* phones don't have room for a box around things, so these go edge to edge */
 @media (max-width: 640px) {
-  :is(.profile-top, .run-area, .settings-group, .video, .parts, .legal pre, .legal [id="parents"] li, .discussion.feed > :is(.comment, .comment-box, .box-row)) { margin-inline: -8px; border-inline: 0; border-radius: 0; }
-  .profile-top { margin-top: -12px; padding: 12px 8px; }
+  :is(.run-area, .settings-group, .video, .parts, .legal pre, .legal [id="parents"] li, .discussion.feed > :is(.comment, .comment-box, .box-row)) { margin-inline: -8px; border-inline: 0; border-radius: 0; }
   .bars { padding-bottom: 54px; } /* two lines of words */
   .uptime form { width: 100%; }
   .uptime [type="email"] { flex: 1; }
