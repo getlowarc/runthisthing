@@ -92,7 +92,7 @@ function Example({ id, name, start, first, signedIn, goals, onDone }: Props) {
     await send(b, async () => {
       const thumb = (await runner.current!.picture()).split("base64,")[1];
       const { data, error } = await api("/programs", { name, files: Object.fromEntries(files), thumb });
-      return error ? { error } : goTo(`/program/${data.id}/code`);
+      return error ? { error } : goTo(`/program/${data.id}`);
     });
   };
 

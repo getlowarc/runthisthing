@@ -60,7 +60,7 @@ test("colors and numbers under the cursor", () => {
   };
   for (const [code, want] of [
     ["x; fill(20,| 191, 150);", "args fill(20, 191, 150)"], ["p.stroke(1, 2, 3, 4|)", "args stroke(1, 2, 3, 4)"], ["fill(|0);", "args fill(0)"], ["background(9, 50|)", "args background(9, 50)"],
-    ["fill(300|, 1, 1)", "number 300"], ["fill(|x, 1, 1)", undefined], ["[].fill(0|)", "number 0"], ["refill(1|, 2, 3)", "number 1"], ["colorMode(HSB); fill(1|, 2, 3)", "number 1"],
+    ["fill(300|, 1, 1)", "number 300"], ["fill(|x, 1, 1)", undefined], ["[].fill(0|)", "number 0"], ["refill(1|, 2, 3)", "number 1"], ["colorMode(HSB); fill(1|, 2, 3)", "args fill(1, 2, 3)"], ["colorMode(HSB, 360, 100, 100); fill(300|, 1, 1)", "args fill(300, 1, 1)"], ["colorMode(RGB, 1); fill(1|, 0.5, 0)", "args fill(1, 0.5, 0)"], ["colorMode(RGB, 1); fill(2|, 0.5, 0)", "number 2"], ["colorMode(HSL); fill(1|, 2, 3)", "number 1"], ["colorMode(which); fill(1|, 2, 3)", "number 1"],
     ['a = "#ff|0000"', "hex #ff0000"], ['a = "#f0|f8"', "hex #f0f8"], ["class A { #add| }", undefined], ['a = "rgba(1, 2, 3, .5|)"', "rgb rgba(1, 2, 3, .5)"],
     ["x = -|5", "number -5"], ["f(-5|)", "number -5"], ["x - 5|", "number 5"], ["x-5|", "number 5"], ["return -5|", "number -5"], ["x = 1.25|", "number 1.25"], ["x1|", undefined], ["0x|ff", undefined], ["1e|5", undefined], ['"5|"', undefined], ["// 5|", undefined],
   ]) assert.equal(on(code!), want, code);

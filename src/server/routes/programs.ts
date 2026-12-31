@@ -49,7 +49,11 @@ const trending = `(SELECT count(*) FROM likes WHERE program = p.id AND created >
 const sorts = new Map<unknown, string>([["recent", ""], ["top", "likes DESC,"]]);
 
 // a bad picture just gets skipped, it's not worth losing a save over
-const thumbFrom = (body: any) => typeof body?.thumb === "string" && body.thumb.length < 400_000 && /^\/9j\/[\w+/]+=*$/.test(body.thumb) ? pictureBlob(body.thumb) : undefined;
+const thumbFrom = (body: any) => typeof body?.thumb === "string" && body.thumb.length < 1_000_000 && /^\/9j\/[\w+/]+=*$/.test(body.thumb) ? pictureBlob(body.thumb) : undefined;
+
+const isBanner = (id: string) => `(EXISTS (SELECT 1 FROM people WHERE banner = ${id}) OR EXISTS (SELECT 1 FROM teams WHERE banner = ${id}))`;
+/** SQL for a new thumbnail. at is when, check is what unchecked says, and hash is the picture's, or nothing to keep the old one. If it's public, the old one stays up until the new one is checked */
+const setThumb = (at: string, check: string, hash: string) => `unchecked = ${check}, thumb = iif(${hash} IS NULL OR ${check} AND NOT private, thumb, ${at}), picture = iif(${check} AND NOT private, picture, coalesce(${blobId(hash)}, picture)), next_picture = iif(${check} AND NOT private, coalesce(${blobId(hash)}, next_picture), NULL)`;
 
 /** wait is how long someone has to leave between saves, in milliseconds. Same for new programs and forks */
 export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>, wait = 1000) {
@@ -171,7 +175,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
         1 + (SELECT count(*) FROM likes WHERE program = p.id AND (person = ?2 OR ${counts("likes.person")})) AS likes,
         (SELECT count(*) FROM comments WHERE program = p.id AND deleted = 0) AS comments,
-        (SELECT count(*) FROM developers WHERE program = p.id) AS developers, (o.paid > ?3 OR EXISTS (SELECT 1 FROM versions WHERE program = p.id)) AS history
+        (SELECT count(*) FROM developers WHERE program = p.id) AS developers, ${isBanner("p.id")} AS banner, (o.paid > ?3 OR EXISTS (SELECT 1 FROM versions WHERE program = p.id)) AS history
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from AND (f.private = 0 OR EXISTS (SELECT 1 FROM developers WHERE program = f.id AND person = ?2)) LEFT JOIN people fo ON fo.id = f.owner
       WHERE p.id = ?1`).bind(id, await person ?? "", Date.now()).first<{ owner?: string; settings: string | null; private: number; by: string; history: number }>(),
       readCode(db, "SELECT code FROM programs WHERE id = ?", id),
@@ -191,6 +195,20 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       db.prepare(`SELECT hash FROM blobs WHERE id = (SELECT ${picture} FROM programs WHERE id = ? AND private = 0)`).bind(req.params.id).first<{ hash: string }>()]);
     if (!found || open && !await scan(open.hash, found)) return void res.sendStatus(404);
     res.set({ "Cache-Control": open && !isNew ? "public, max-age=86400" : "no-store", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(found);
+  });
+
+  // a sharper picture for a banner. The code stays the same, so it doesn't count as a save
+  router.put("/:id/thumb", async (req, res) => {
+    const { id } = req.params, person = await userId(req), thumb = thumbFrom(req.body), now = Date.now();
+    if (!person) return void res.status(401).json({ error: "Sign in first." });
+    if (!thumb) return void res.status(400).json({ error: "That request doesn't look right." });
+    const can = "EXISTS (SELECT 1 FROM developers WHERE program = ?1 AND person = ?2)";
+    const found = await db.prepare(`SELECT max(coalesce(thumb, 0), unchecked) AS last FROM programs WHERE id = ?1 AND ${can} AND ${isBanner("?1")}`).bind(id, person).first<{ last: number }>();
+    if (!found) return void res.status(403).json({ error: "You can't save to this program." });
+    if (now - found.last < wait) return void res.status(429).json(slowDown);
+    await upload(db, thumb);
+    await db.batch([addBlob(db, thumb, can, id, person), db.prepare(`UPDATE programs SET ${setThumb("?3", "?4", "?5")} WHERE id = ?1 AND ${can}`).bind(id, person, now, unchecked(now), thumb.hash)]);
+    res.json({});
   });
 
   router.put("/:id/like", async (req, res) => {
@@ -508,8 +526,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       ...original ? [
         db.prepare(`UPDATE programs SET forked_code = (SELECT code FROM programs WHERE id = (SELECT forked_from FROM programs WHERE id = ?1)) WHERE id = ?1 AND ${unchanged}`).bind(...all),
       ] : [],
-      db.prepare(`UPDATE programs SET updated = ?3, code = ${blobId("?9")}, unchecked = ?10,
-        thumb = iif(?8 IS NULL OR ?10 AND NOT private, thumb, ?3), picture = iif(?10 AND NOT private, picture, coalesce(${blobId("?8")}, picture)), next_picture = iif(?10 AND NOT private, coalesce(${blobId("?8")}, next_picture), NULL) WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb?.hash ?? null, code.hash, unchecked(at)),
+      db.prepare(`UPDATE programs SET updated = ?3, code = ${blobId("?9")}, ${setThumb("?3", "?10", "?8")} WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb?.hash ?? null, code.hash, unchecked(at)),
       db.prepare("UPDATE suggestions SET closed = ?1, accepted = 1, code = NULL WHERE id = ?2 AND changes() = 1").bind(at, suggestion), // only if the line above worked
     ]);
     if (!done.at(-2)!.meta.changes) return clash((await newest())?.updated ?? 0);

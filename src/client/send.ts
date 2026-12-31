@@ -28,8 +28,15 @@ export const onSend = <T extends Said>(form: HTMLFormElement, call: (get: Get) =
   };
 };
 
-/** Shift+Enter sends, and Enter is a new line. Phones only have the button, since they press Shift by themselves to start a sentence */
-export const sends = (e: KeyboardEvent) => e.key === "Enter" && e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches;
+/** Ctrl+Enter sends, Enter is a new line and Shift+Enter is two. Phones press Shift by themselves to start a sentence, so there it's only one */
+export const sends = (e: KeyboardEvent) => {
+  if (e.key !== "Enter" || e.isComposing) return false;
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !matchMedia("(pointer: coarse)").matches && e.target instanceof HTMLTextAreaElement) {
+    e.preventDefault();
+    document.execCommand("insertText", false, "\n\n"); // old, but the only way that keeps undo working
+  }
+  return e.ctrlKey || e.metaKey;
+};
 
 /** Goes to another page. It never finishes, so the button keeps loading until you're there */
 export const goTo = (to: string) => (location.href = to, new Promise<never>(() => {}));

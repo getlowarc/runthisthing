@@ -11,7 +11,7 @@ import { yourTeams } from "./teams.ts";
 import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
 import { colorsFrom } from "../../colors.ts";
-import { isBeta, looks } from "../../effects.ts";
+import { isBeta, isLook } from "../../effects.ts";
 import { badName, clean, isBad } from "../words.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
@@ -108,11 +108,11 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     if (problem) return void res.status(400).json({ error: problem });
     if (nick === undefined) return void res.status(400).json({ error: "That nickname doesn't work. Try another." });
     if (bio === undefined) return void res.status(400).json({ error: "That bio is too long." });
-    if (effect && !looks.includes(effect)) return void res.status(400).json({ error: "That request doesn't look right." });
+    if (effect && !isLook(effect)) return void res.status(400).json({ error: "That request doesn't look right." });
     const now = Date.now(), beta = isBeta(now), had = effect && await db.prepare("SELECT joined FROM people WHERE id = ? AND paid > ?").bind(id, now).first<{ joined: number }>();
     if (effect && !had) return void res.status(403).json({ error: "Upgrade to use nickname colors and effects." });
-    if (effect?.startsWith("beta") && !isBeta(had.joined)) return void res.status(403).json({ error: "Only beta testers can use that color." });
-    if (effect?.startsWith("mod") && !await db.prepare(`SELECT 1 WHERE ? IN ${moderators}`).bind(id).first()) return void res.status(403).json({ error: "Only moderators can use that color." });
+    if (effect === "beta" && !isBeta(had.joined)) return void res.status(403).json({ error: "Only beta testers can use that effect." });
+    if (effect === "mod" && !await db.prepare(`SELECT 1 WHERE ? IN ${moderators}`).bind(id).first()) return void res.status(403).json({ error: "Only moderators can use that effect." });
     if (first && await db.prepare("SELECT 1 FROM teams WHERE name = ?").bind(name).first()) return void res.status(409).json(taken);
     try {
       const { meta } = await db.prepare("UPDATE people SET nick = ?, bio = ? WHERE id = ?").bind(nick, bio, id).run();

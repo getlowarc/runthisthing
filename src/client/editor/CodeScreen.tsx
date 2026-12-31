@@ -40,7 +40,11 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   const latest = useRef(files);
   latest.current = files;
   const still = useRef(saved?.thumb ?? "");
-  const saving = useSaving(files, saved, draft, () => runner.current?.picture() ?? Promise.resolve(still.current), (...both) => onCombine(...both));
+  const picture = async () => await runner.current?.picture() ?? still.current;
+  const saving = useSaving(files, saved, draft, !saved?.banner ? picture : async () => {
+    const { drawBanner } = await import("../program/banner.ts");
+    return await drawBanner({ name, by: saved.by, owner: saved.owner, files: latest.current }) || picture();
+  }, (...both) => onCombine(...both));
   const [tabs, setTabs] = useState(() => {
     const main = mainOf(files);
     return main ? [main] : [];

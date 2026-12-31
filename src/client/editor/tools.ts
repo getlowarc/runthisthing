@@ -4,7 +4,7 @@ import { isolateHistory } from "@codemirror/commands";
 import { Annotation, EditorSelection, Prec, StateField, Transaction, type EditorState } from "@codemirror/state";
 import { EditorView, repositionTooltips, showTooltip, type Tooltip } from "@codemirror/view";
 import { createElement, type ComponentType } from "react";
-import { HexAlphaColorPicker, HexColorPicker, HslaColorPicker, HslColorPicker, RgbaColorPicker, RgbColorPicker } from "react-colorful";
+import { HexAlphaColorPicker, HexColorPicker, HslaColorPicker, HslColorPicker, HsvaColorPicker, HsvColorPicker, RgbaColorPicker, RgbColorPicker } from "react-colorful";
 import { createRoot } from "react-dom/client";
 import { slider } from "../icons.ts";
 import { numbersIn, slide, spotAt, starterAt, swap, type Spot } from "./spots.ts";
@@ -127,6 +127,12 @@ function colorTool(view: EditorView) {
   const read = () => {
     const { kind } = at, text = get();
     if (kind === "hex") return { color: text as any, css: text, alpha: [5, 9].includes(text.length) };
+    if (kind === "args" && at.mode) {
+      const { hsb, max } = at.mode, few = text.match(/\d*\.?\d+/g)!.length < 3, all = numbersIn(text), part = (i: number) => Math.min(1, all[i]! / max[i]!), a = all[3] === undefined ? 1 : part(3);
+      if (!hsb) { const [r, g, b] = [0, 1, 2].map(i => Math.round(part(i) * 255)); return { color: { r, g, b, a }, css: `rgb(${r} ${g} ${b} / ${a})`, alpha: all[3] !== undefined }; }
+      const [h, s, v] = few ? [0, 0, part(2)] : [part(0), part(1), part(2)] as const, l = v * (1 - s / 2);
+      return { color: { h: h * 360, s: s * 100, v: v * 100, a }, css: `hsl(${h * 360} ${l && l < 1 ? (v - l) / Math.min(l, 1 - l) * 100 : 0}% ${l * 100}% / ${a})`, alpha: all[3] !== undefined };
+    }
     const unit = kind === "unit" ? 255 : 1, [a = 0, b = 0, c = 0] = numbersIn(text).map(n => Math.round(n * unit)), last = numbersIn(text)[3], percent = /%\s*\)$/.test(text) && last !== undefined;
     const alpha = last === undefined ? 1 : kind === "args" ? last / 255 : percent ? last / 100 : last;
     return { color: kind === "hsl" ? { h: a, s: b, l: c, a: alpha } : { r: a, g: b, b: c, a: alpha }, css: kind === "hsl" ? `hsl(${a} ${b}% ${c}% / ${alpha})` : `rgb(${a} ${b} ${c} / ${alpha})`, alpha: last !== undefined };
@@ -135,13 +141,17 @@ function colorTool(view: EditorView) {
     const { kind } = at, old = get();
     if (kind === "hex") return put(/[A-F]/.test(old) ? color.toUpperCase() : color);
     const { a = 1 } = color, alpha = !long ? undefined : kind === "args" ? Math.round(a * 255) : /%\s*\)$/.test(old) ? Math.round(a * 100) : a;
+    if (at.mode) {
+      const { hsb, max } = at.mode, parts = hsb ? [color.h / 360, color.s / 100, color.v / 100] : [color.r / 255, color.g / 255, color.b / 255];
+      return put(swap(old, [...parts, ...long ? [a] : []].map((n, i) => +(n * max[i]!).toFixed(max[i]! > 1 ? 0 : 2))));
+    }
     if (kind === "unit") return put(swap(old, [color.r, color.g, color.b].map(n => +(n / 255).toFixed(2)).concat(long ? [+a.toFixed(2)] : [])));
     put(swap(old, kind === "hsl" ? [color.h, color.s, color.l, alpha] : [color.r, color.g, color.b, alpha]));
   };
   const paint = () => dom.style.setProperty("--color", read().css);
   const draw = () => {
     const { color } = read();
-    const Picker = { hex: long ? HexAlphaColorPicker : HexColorPicker, rgb: long ? RgbaColorPicker : RgbColorPicker, args: long ? RgbaColorPicker : RgbColorPicker, unit: long ? RgbaColorPicker : RgbColorPicker, hsl: long ? HslaColorPicker : HslColorPicker }[at.kind as "hex"] as ComponentType<any>;
+    const Picker = { hex: long ? HexAlphaColorPicker : HexColorPicker, rgb: long ? RgbaColorPicker : RgbColorPicker, args: at.mode?.hsb ? long ? HsvaColorPicker : HsvColorPicker : long ? RgbaColorPicker : RgbColorPicker, unit: long ? RgbaColorPicker : RgbColorPicker, hsl: long ? HslaColorPicker : HslColorPicker }[at.kind as "hex"] as ComponentType<any>;
     root.render(createElement(Picker, { key: at.from, color, onChange: change }));
   };
   const open = (on: boolean) => {

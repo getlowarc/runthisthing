@@ -1,4 +1,4 @@
-// One program: /program/id runs it, and /program/id/code, docs, discussion, forks, suggestions, collaboration and history are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
+// One program: /program/id is its code, and /program/id/run, docs, discussion, forks, suggestions, collaboration and history are its other tabs. /program/new asks what kind to make, and /program/new/kind makes it, with its docs at /program/new/kind/docs
 import type { Settings } from "../../programSettings.ts";
 import { api, call } from "../account/account.ts";
 import type { Swap } from "../app.ts";
@@ -14,13 +14,13 @@ import { again, change, changed, here, leavePage, onLeave, turn, untilLeave } fr
 import { askSettings, fork, hide, remove, rename, suggest, update } from "./manage.ts";
 import { docsTab, pickTab, programTop, tabList, type Tab } from "./top.ts";
 
-const address = (id: string, tab: Tab) => `/program/${id}${tab === "Run" ? "" : "/" + tab.toLowerCase()}`;
+const address = (id: string, tab: Tab) => `/program/${id}${tab === "Code" ? "" : "/" + tab.toLowerCase()}`;
 // if you press Back after this, the page starts over instead of showing what was already saved
 const open = (id: string) => {
   window.onpageshow = e => { if (e.persisted) location.reload(); };
   location.href = address(id, "Code");
 };
-const links = { suggestion: (id: string) => (n: number) => address(id, "Suggestions") + "/" + n, person: profileOf, program: (id: string) => address(id, "Run"), done: again };
+const links = { suggestion: (id: string) => (n: number) => address(id, "Suggestions") + "/" + n, person: profileOf, program: (id: string) => address(id, "Code"), done: again };
 const to = (id: string) => ({ ...links, suggestion: links.suggestion(id) });
 
 // so going between tabs doesn't load the whole program again, unless it changed or it's been a minute
@@ -53,7 +53,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
-      signedIn: !!me.name, paid: !!me.paid, open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.runsAt, owner: p.since, thumb: p.img }),
+      signedIn: !!me.name, paid: !!me.paid, open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.runsAt, owner: p.since, thumb: p.img, banner: p.canSave && !!p.banner }),
     });
   }],
   ["docs", async (box, id, path) => {
@@ -76,7 +76,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     return p => {
       if (error) return void tell(error);
       box.innerHTML = `
-        ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by ${personLink(p.fromBy, p.fromNick)}</p>` : p.isFork ? `<p class="quiet">Forked from a program that isn't here anymore</p>` : ""}
+        ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Code")}">${esc(p.fromName)}</a> by ${personLink(p.fromBy, p.fromNick)}</p>` : p.isFork ? `<p class="quiet">Forked from a program that isn't here anymore</p>` : ""}
         ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="none">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
       if (forks.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere((forks as any[]).map(toCard), { Top: (a, b) => b.likes - a.likes, Recent: () => 0 }, 12));
       else $("first-fork").onclick = () => document.querySelector<HTMLElement>(".fork")!.click();
@@ -131,7 +131,7 @@ const startNew = async (kind: string, starter?: typeof kinds.pjs) => ({
 let drawn = ""; // what the top was made from
 export default async (swap: Swap) => {
   const [, , id = "", asked = "", ...more] = location.pathname.replace(/^(\/program\/[^/]+)\/developers$/, "$1/collaboration").split("/"), starter = id === "new" && Object.hasOwn(kinds, asked) ? kinds[asked as keyof typeof kinds] : undefined;
-  const tab = id === "new" ? starter ? more[0] === "docs" ? "docs" : "code" : "new" : asked !== "new" && screens.has(asked) ? asked : "run";
+  const tab = id === "new" ? starter ? more[0] === "docs" ? "docs" : "code" : "new" : asked !== "new" && screens.has(asked) ? asked : "code";
   const staying = $("top")?.dataset.id === id;
   if (staying) pickTab(tab);
   const box = document.createElement("div");
@@ -163,18 +163,18 @@ export default async (swap: Swap) => {
 
 function drawTop(p: any, me: Me, tab: string) {
   const id: string = p.id;
-  const tabs: Tab[] = ["Run", "Code", "Docs", ...(p.private ? [] : ["Discussion" as const, "Forks" as const]), ...(p.everSuggested ? ["Suggestions" as const] : []), "Collaboration", ...(p.history ? ["History" as const] : [])];
+  const tabs: Tab[] = ["Code", "Run", "Docs", ...(p.private ? [] : ["Discussion" as const, "Forks" as const]), ...(p.everSuggested ? ["Suggestions" as const] : []), "Collaboration", ...(p.history ? ["History" as const] : [])];
   const onLike = async (on: boolean) => {
     if (!me.name) return void (location.href = "/account");
     return !tell((await call(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
   };
   const onPost = async () => {
-    const { askPost, postTeams } = await here(import("../news/PostForm.tsx")), url = address(id, "Run");
-    const programs = (me.programs ?? []).filter(o => !o.private).map((o: any) => ({ ...o, url: address(o.id, "Run") }));
+    const { askPost, postTeams } = await here(import("../news/PostForm.tsx")), url = address(id, "Code");
+    const programs = (me.programs ?? []).filter(o => !o.private).map((o: any) => ({ ...o, url: address(o.id, "Code") }));
     if (!programs.some((o: any) => o.id === id)) programs.unshift({ id, name: p.name, by: p.by, byNick: p.byNick, img: p.img, url });
     if (await askPost({ user: me.name!, nick: me.nick, programs, teams: await here(postTeams()), start: url, onSend: async (text, program, team) => (await api("/posts", { text, program: program?.id, team })).error })) tell("Posted.", "good");
   };
-  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Run") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Collaboration: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, held: p.private === 2, canSuggest: p.canSave && p.fromId, behind: !!p.behind });
+  programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, byNick: p.byNick, from: p.fromId && { name: p.fromName, to: address(p.fromId, "Code") }, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Collaboration: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, onPost, isOwner: p.isOwner, isPrivate: !!p.private, held: p.private === 2, canSuggest: p.canSave && p.fromId, behind: !!p.behind });
   let forking = -1;
   const forkIt = async () => {
     if (forking === turn()) return; // a double click would make two

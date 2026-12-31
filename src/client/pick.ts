@@ -71,7 +71,7 @@ export const pickRow = <P extends Program>(row: HTMLElement, { word, programs, n
 };
 
 /** Which program a thumbnail is from */
-export const programOf = (img = "") => img.split("/")[3] ?? "";
+export const programOf = (img?: string | null) => img?.split("/")[3] ?? "";
 /** A picture and a banner, for a form in ask: html goes in it, and fill starts it. They come from programs' thumbnails, so nobody can upload anything */
 export const pickImages = (all: Program[], who: { img?: string; banner?: string }) => {
   const programs = [...new Map(all.filter(p => p.img).map(p => [p.id, p])).values()], now = { img: who.img ?? "", banner: who.banner ?? "" };

@@ -5,6 +5,9 @@ import { brief, format } from "../src/client/comments/format.ts";
 const is = (text: string, html: string) => assert.equal(format(text).trim(), html);
 
 test("Discord style", () => {
+  is("a\n\nb", "<p>a</p>\n<p>b</p>");
+  is("a\n\n\n\nb", "<p>a</p>\n<p><br></p>\n<p><br></p>\n<p>b</p>");
+  is("a" + "\n".repeat(50) + "b", "<p>a</p>\n" + "<p><br></p>\n".repeat(4) + "<p>b</p>");
   is("**a** *b* ~~c~~ `d`", "<p><strong>a</strong> <em>b</em> <s>c</s> <code>d</code></p>");
   is("_a_ __b__ *_c_* my_var_name _**d**_", "<p><u>a</u> <u>b</u> <em><u>c</u></em> my_var_name <u><strong>d</strong></u></p>");
   is("one\ntwo", "<p>one<br>\ntwo</p>");

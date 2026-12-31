@@ -1,7 +1,7 @@
 // Someone's profile: who they are, their programs, posts and comments, and the people they know
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { lessonAt } from "../../address.ts";
-import { colors, effects, isBeta, lookOf } from "../../effects.ts";
+import { colorOf, effects, isBeta, sets } from "../../effects.ts";
 import { urgent } from "../../reasons.ts";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
@@ -284,20 +284,24 @@ function Comments({ by, sort }: { by: string; sort: string }) {
 }
 
 const edit = (who: Person & { joined: Date }, programs: CardInfo[], onSave: (to: Person) => Promise<string | undefined>, paid?: boolean, moderator?: boolean) => {
-  const now = (who.effect ?? "").split(" "), pick = (name: string, all: Record<string, string>) =>
-    `<label>${name} <select name="${name.toLowerCase()}"><button><selectedcontent></selectedcontent></button>${Object.entries({ "": "None", ...all }).map(([key, word]) => `<option value="${key}" ${now.includes(key) ? "selected" : ""}>${nickname(word, key)}</option>`).join("")}</select></label>`;
-  const { beta, mod, ...most } = colors, value = (box: HTMLElement, name: string) => box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value;
+  const was = who.effect ?? "", now = colorOf(was) ? was.slice(8) || "color" : was, color = colorOf(was) || "#1f8fff";
+  const { beta, mod, ...most } = sets, value = (box: HTMLElement, name: string) => box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value;
+  // color is only the color, and the rest of the first group goes on top of it
+  const plain = { color: "Color Only", ...effects }, lookFrom = (effect: string, color: string) => effect === "color" ? color : Object.hasOwn(effects, effect) ? `${color} ${effect}` : effect;
+  const all = { "": "None", ...plain, ...most, ...isBeta(who.joined) && { beta }, ...moderator && { mod } };
   const images = pickImages(programs, who);
   // the box shows the name in its color and effect, on top of what you type. A name too long for the box shows plain while you're in it, since it scrolls
   const showLook = (box: HTMLElement) => {
-    const input = box.querySelector<HTMLInputElement>("[name=nick]")!, look = lookOf(value(box, "color"), value(box, "effect"));
-    const plain = !look || input === document.activeElement && input.scrollWidth > input.clientWidth;
+    const input = box.querySelector<HTMLInputElement>("[name=nick]")!, effect = value(box, "effect"), look = lookFrom(effect, value(box, "color"));
+    box.querySelector<HTMLInputElement>("[name=color]")!.disabled = !Object.hasOwn(plain, effect); // the others have their own colors
+    const isPlain = !look || input === document.activeElement && input.scrollWidth > input.clientWidth;
     input.nextElementSibling?.remove();
-    if (!plain) input.insertAdjacentHTML("afterend", nickname(input.value || who.name, look));
+    if (!isPlain) input.insertAdjacentHTML("afterend", nickname(input.value || who.name, look));
   };
   const nick = `<label>Nickname <span class="nick-box"><input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></span></label>`;
   return ask(`<h2>Edit Your Profile</h2>${images.html}
-    ${paid ? `<div class="ask-row nick-row">${nick}${pick("Color", { ...most, ...isBeta(who.joined) && { beta }, ...moderator && { mod } })}${pick("Effect", effects)}</div>` : nick}
+    ${paid ? `<div class="ask-row nick-row">${nick}<label>Color <input type="color" name="color" value="${color}"></label>
+      <label>Effect <select name="effect"><button><selectedcontent></selectedcontent></button>${Object.entries(all).map(([key, word]) => `<option value="${key}" ${now === key ? "selected" : ""}>${nickname(word, lookFrom(key, color))}</option>`).join("")}</select></label></div>` : nick}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
     <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
     wide: true,
@@ -306,7 +310,7 @@ const edit = (who: Person & { joined: Date }, programs: CardInfo[], onSave: (to:
       if (paid) for (const on of ["input", "focusin", "focusout"]) box.addEventListener(on, () => requestAnimationFrame(() => showLook(box)));
       if (paid) showLook(box);
     },
-    save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner"), ...(paid && { effect: lookOf(get("color"), get("effect")) }) }),
+    save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner"), ...(paid && { effect: lookFrom(get("effect"), get("color") || color) }) }),
   });
 };
 

@@ -2,6 +2,7 @@
 
 :root {
   --down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E"); /* the chevron-down icon */
+  --shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a12 12 0 0 0 9 3a13 13 0 0 1 -9 17a13 13 0 0 1 -9 -17a12 12 0 0 0 9 -3'/%3E%3C/svg%3E");
   color-scheme: light dark;
   accent-color: var(--main);
   --bg: light-dark(#fff, #1c1c1c);
@@ -136,8 +137,8 @@ svg:has(> use), .icon-tabler {
   width: 100%;
   min-width: 0;
   min-height: var(--tall, 36px);
-  padding: 0 12px;
-  border: 1px solid var(--border);
+  padding: 0 11px;
+  border: 2px solid var(--border);
   border-radius: 4px;
   background: var(--bg);
   color: inherit;
@@ -145,7 +146,7 @@ svg:has(> use), .icon-tabler {
   font-size: 16px; /* iPhones zoom in on anything smaller */
   font-weight: 400;
 }
-:where(textarea:not([class])) { padding: 6px 12px; }
+:where(textarea:not([class])) { padding: 5px 11px; }
 :where(input, textarea, select):where(:focus-visible) { outline: 2px solid var(--second-line); outline-offset: 2px; }
 ::placeholder { color: var(--quiet); opacity: 1; }
 
@@ -180,7 +181,7 @@ select::picker-icon {
 option { box-sizing: border-box; align-items: center; min-height: 36px; padding: 0 8px; border-radius: 4px; }
 option:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
 option::checkmark { order: 1; margin-left: auto; color: var(--select); }
-:where(label:has(> :is(input:not([type="radio"], [type="checkbox"], [type="color"]), textarea, select, .nick-box))) { display: grid; gap: 4px; font-weight: 600; }
+:where(label:has(> :is(input:not([type="radio"], [type="checkbox"], [type="color"]), textarea, select, .nick-box)), .nick-row > label) { display: grid; gap: 4px; font-weight: 600; }
 
 /* can-load saves room for the longer text so the button never changes size */
 .can-load::after {
@@ -343,7 +344,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
   color: var(--second-text);
   font-size: 11px;
   line-height: 18px;
-  text-transform: lowercase;
+  text-transform: capitalize;
 }
 :is(.person-list, .comment-top, .run-bar, .card-who) .badge { position: static; }
 .badge.is-bad { background: var(--danger-fill); color: #fff; }
@@ -379,6 +380,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
   min-width: 160px;
   max-width: min(360px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
+  align-content: start;
   margin: 0;
   padding: 4px;
   overflow-y: auto;
@@ -390,6 +392,9 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 }
 .menu:popover-open { display: grid; }
 .menu .btn { justify-items: start; }
+.menu .btn[popovertarget] > span { width: 100%; }
+.menu .btn[popovertarget] svg:last-child { margin-left: auto; }
+.menu .btn:has(+ .menu:popover-open) { background: var(--hover); }
 
 /* every message. See tell.ts */
 .toast {
@@ -435,8 +440,9 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .ask fieldset { padding: 0; border: 0; }
 .ask legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
 .ask-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.ask-row.nick-row { grid-template-columns: minmax(0, 1fr) 118px 118px; gap: 8px; }
-@media (max-width: 479px) { .ask-row.nick-row { grid-template-columns: 1fr 1fr; } .nick-row > :first-child { grid-column: 1 / -1; } }
+.ask-row.nick-row { grid-template-columns: minmax(0, 1fr) 48px 150px; gap: 8px; }
+input[type="color"]:disabled { opacity: .35; cursor: default; }
+@media (max-width: 479px) { .ask-row.nick-row { grid-template-columns: 48px 1fr; } .nick-row > :first-child { grid-column: 1 / -1; } }
 .ask :is(fieldset label, label:has(> [type="checkbox"])) { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 400; }
 .ask fieldset select { width: auto; }
 
@@ -564,6 +570,7 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .sidebar {
   position: sticky;
   top: 0;
+  left: auto; /* dialogs start at 0, which would keep it from sliding */
   flex: none;
   align-self: start;
   box-sizing: border-box;
@@ -615,16 +622,29 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
     width: min(300px, 85vw);
     height: 100dvh;
     max-height: none;
-    transition: translate .15s;
     @starting-style { translate: -100%; }
   }
+  .sidebar.is-moving { position: fixed; inset: 0 auto 0 0; width: min(300px, 85vw); height: 100dvh; max-height: none; transition: translate .2s, overlay .2s allow-discrete, display .2s allow-discrete; }
+  .sidebar.is-moving:not(:modal) { translate: -100%; }
   .sidebar::backdrop { background: rgb(0 0 0 / .6); }
   .sidebar .side-close { display: inline-grid; align-self: start; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sidebar:modal { transition: none; }
+@media (min-width: 769px) and (min-height: 480px) {
+  .sidebar.is-moving { transition: margin-left .2s, display .2s allow-discrete; }
+  .sidebar.is-moving:not([open]) { margin-left: -250px; }
+  @starting-style { .sidebar.is-moving[open] { margin-left: -250px; } }
 }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.sidebar.is-moving { transition: none; }
+}
+
+/* the menu button squeezes while the sidebar is open */
+#menu path { transition: transform .2s; transform-origin: center; }
+#menu[aria-expanded="true"] path { transform: scaleX(.75); }
+#menu[aria-expanded="true"] path:first-child { transform: translateY(2px); }
+#menu[aria-expanded="true"] path:last-child { transform: translateY(-2px); }
+#notes > svg { width: 24px; height: 24px; }
 
 @media (max-width: 640px) {
   .header { grid-template-columns: auto 1fr; gap: 2px; padding: 8px; }
@@ -839,14 +859,31 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
   .vote-bar .score, .vote-bar .btn[aria-pressed="true"] svg { animation: none; }
 }
 
+/* icons move once when you point at their button */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:hover svg { animation: var(--move, none) .45s ease-in-out; }
+  svg:is(:has(> [href="#bell"]), .icon-tabler-bell) { --move: ring; transform-origin: 50% 10%; }
+  svg:is(:has(> [href="#settings"]), .icon-tabler-settings, :has(> [href="#refresh"]), .icon-tabler-refresh, :has(> [href="#switch-horizontal"]), .icon-tabler-switch-horizontal) { --move: turn; }
+  svg:is(:has(> [href="#trash"]), .icon-tabler-trash, :has(> [href="#pencil"]), .icon-tabler-pencil, :has(> [href="#flag"]), .icon-tabler-flag, :has(> [href="#palette"]), .icon-tabler-palette, :has(> [href="#star"]), .icon-tabler-star) { --move: wiggle; }
+  svg:is(:has(> [href="#download"]), .icon-tabler-download, :has(> [href="#device-floppy"]), .icon-tabler-device-floppy) { --move: drop; }
+  svg:is(:has(> [href="#share"]), .icon-tabler-share, :has(> [href="#player-play"]), .icon-tabler-player-play, :has(> [href="#logout"]), .icon-tabler-logout, :has(> [href="#git-pull-request"]), .icon-tabler-git-pull-request) { --move: nudge; }
+  svg:is(:has(> [href="#dots"]), .icon-tabler-dots, :has(> [href="#world"]), .icon-tabler-world, :has(> [href="#school"]), .icon-tabler-school, :has(> [href="#users"]), .icon-tabler-users, :has(> [href="#users-group"]), .icon-tabler-users-group, :has(> [href="#user-plus"]), .icon-tabler-user-plus, :has(> [href="#book"]), .icon-tabler-book, :has(> [href="#search"]), .icon-tabler-search, :has(> [href="#git-fork"]), .icon-tabler-git-fork, :has(> [href="#history"]), .icon-tabler-history) { --move: hop; }
+}
+@keyframes ring { 20% { rotate: 14deg; } 40% { rotate: -12deg; } 60% { rotate: 8deg; } 80% { rotate: -5deg; } }
+@keyframes turn { to { rotate: 180deg; } }
+@keyframes wiggle { 25% { rotate: -12deg; } 75% { rotate: 12deg; } }
+@keyframes drop { 50% { translate: 0 3px; } }
+@keyframes nudge { 50% { translate: 3px 0; } }
+@keyframes hop { 40% { translate: 0 -3px; } }
+
 /* the box you write comments and posts in */
 .comment-box { margin: 0 0 8px; }
 .box-row { display: flex; align-items: start; gap: 12px; }
 .box-row > :first-child { flex: 1; min-width: 0; }
 .box-row > p { margin: 9px 0; }
 .box-row .tabs { flex: none; flex-wrap: nowrap; margin: 3px 0 0; }
-.box-input { border: 1px solid var(--border); border-radius: 4px; }
-.box-input:focus-within { border-color: var(--second-line); box-shadow: 0 0 0 1px var(--second-line); }
+.box-input { border: 2px solid var(--border); border-radius: 4px; }
+.box-input:focus-within { border-color: var(--second-line); }
 .comment-box textarea { display: block; box-sizing: border-box; width: 100%; min-height: 40px; max-height: 40dvh; padding: 9px 12px; border: 0; outline: none; background: none; color: inherit; font: inherit; line-height: 1.4; resize: none; field-sizing: content; }
 .grip { display: grid; height: 14px; cursor: ns-resize; place-items: center; touch-action: none; }
 .grip::after { content: ""; width: 32px; height: 3px; border-radius: 2px; background: var(--border); }
@@ -877,7 +914,7 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 
 /* news */
 .feed, .page-top:has(+ #feed) { max-width: 600px; margin-inline: auto; }
-.discussion.feed > :is(.comment, .comment-box, .box-row) { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--press); border-radius: 8px; }
+.discussion.feed > :is(.comment, .comment-box, .box-row) { margin: 0 0 12px; padding: 12px 16px; border: 2px solid var(--press); border-radius: 8px; }
 .feed > .is-target { border-color: var(--select); }
 .feed > .is-target::before { content: none; }
 .post { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
@@ -973,6 +1010,10 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 .is-info { color: var(--info); }
 
 /* fills whatever it's in: its own tab, or the side of the Code screen */
+/* a banner being drawn. It has to be on the screen, or browsers stop its frames */
+.banner-shot { position: fixed; inset: 0 auto auto 0; z-index: -1; width: 1200px; opacity: 0; pointer-events: none; }
+.banner-shot iframe { width: 1200px !important; height: 200px !important; scale: 1 !important; }
+
 .runner.is-pane {
   display: flex;
   flex-direction: column;
@@ -1154,7 +1195,7 @@ section:has(> .lessons) { margin-top: 24px; }
 .preset-sides .preset-half { height: 130px; margin-bottom: 8px; border: 1px solid var(--press); }
 .preset-sides .preset-half svg { width: 96px; justify-self: center; }
 .ask .preset-sides label { justify-content: space-between; min-height: 40px; }
-.preset-sides input { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 4px; background: none; cursor: pointer; }
+:where(input[type="color"]) { box-sizing: border-box; width: 44px; height: 36px; padding: 2px; border: 2px solid var(--border); border-radius: 4px; background: none; cursor: pointer; }
 
 /* phones on their side. There's almost no height, so the name and tabs share a line */
 @media (max-height: 479px) {
@@ -1184,7 +1225,8 @@ section:has(> .lessons) { margin-top: 24px; }
 /* notifications */
 .notes { width: 360px; max-height: min(480px, 70dvh); }
 #notes-list > p { margin: 8px; }
-.note { display: grid; padding: 8px; border-radius: 4px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.note { display: grid; padding: 12px 10px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.note + .note { border-top: 2px solid var(--press); }
 .note:hover { background: var(--hover); }
 .note.new { box-shadow: inset 3px 0 var(--select); }
 .note .cut { white-space: nowrap; }
@@ -1256,30 +1298,54 @@ section:has(> .lessons) { margin-top: 24px; }
   .with-parts { display: block; }
 }
 
-/* nickname colors, then effects. The words stay readable on light and dark */
-.nick { --look: var(--text), var(--text); --glow: light-dark(#8a8a8a, #bdbdbd); --shine: light-dark(#ffffffa0, #ffffffd0); font-weight: 600; background: linear-gradient(90deg, var(--look)) text; -webkit-text-fill-color: transparent; }
+/* nickname colors, then effects. The words stay readable on light and dark. They play a couple times, then again when you point at them */
+.nick { --ink: var(--text); --look: var(--ink), var(--ink); --glow: var(--ink); --shine: light-dark(#ffffffa0, #ffffffd0); font-weight: 600; background: linear-gradient(90deg, var(--look)) text; -webkit-text-fill-color: transparent; }
 .nick i { font-style: normal; -webkit-text-fill-color: currentColor; }
-.nick-rainbow { --look: light-dark(#c2201f, #ffb0b0), light-dark(#a34a00, #ffc78a), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #8aefb4), light-dark(#1759b8, #a3d2ff), light-dark(#8a2bb8, #e0bcff); --glow: light-dark(#e08aff, #c026ff); }
-.nick-fire { --look: light-dark(#b3202c, #ffb0a3), light-dark(#b83a0a, #ffc27a), light-dark(#8f5600, #ffe066); --glow: light-dark(#ff9a5c, #ff5a1f); }
-.nick-ocean { --look: light-dark(#1759b8, #a8ccff), light-dark(#00707a, #7deaea); --glow: light-dark(#6fc3ff, #1f8fff); }
-.nick-candy { --look: light-dark(#b8186f, #ffb3da), light-dark(#7a35c9, #d6b8ff); --glow: light-dark(#ff9ad0, #ff3da5); }
-.nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); --glow: light-dark(#f0c040, #d99a00); }
-.nick-neon { --look: light-dark(#8a1fb8, #f0c2ff), light-dark(#8a1fb8, #f0c2ff); --glow: light-dark(#e08aff, #c026ff); }
-.nick-beta { --look: light-dark(#0b7a3e, #4cc985), light-dark(#0b7a3e, #4cc985); --glow: light-dark(#6fe0a0, #12b45c); }
-.nick-mod { --look: light-dark(#b3202c, #ff8a93), light-dark(#b3202c, #ff8a93); --glow: light-dark(#ff8f98, #e0303f); }
-.nick-glow { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 6px var(--glow)); }
-.cut:has(> .nick-glow) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
+.nick-own { --ink: light-dark(oklch(from var(--own) min(l, .52) c h), oklch(from var(--own) max(l, .74) c h)); --glow: var(--own); --near: light-dark(oklch(from var(--own) min(l, .5) max(c, .1) calc(h + 70)), oklch(from var(--own) max(l, .78) max(c, .1) calc(h + 70))); }
+.nick-rainbow { --look: light-dark(#c2201f, #ffb0b0), light-dark(#a34a00, #ffc78a), light-dark(#6b6100, #f0dc5a), light-dark(#0b7a3e, #8aefb4), light-dark(#1759b8, #a3d2ff), light-dark(#8a2bb8, #e0bcff); }
+.nick-fire { --look: light-dark(#b3202c, #ffb0a3), light-dark(#b83a0a, #ffc27a), light-dark(#8f5600, #ffe066); --glow: light-dark(#ff9a5c, #ff5a1f); animation: nick-flicker 1.6s 3; }
+.nick-ocean { --look: light-dark(#1759b8, #a8ccff), light-dark(#00707a, #7deaea), light-dark(#1759b8, #a8ccff); --glow: light-dark(#6fc3ff, #1f8fff); }
+.nick-candy { --look: light-dark(#b8186f, #ffb3da), light-dark(#7a35c9, #d6b8ff), light-dark(#b8186f, #ffb3da); }
+.nick-gold { --look: light-dark(#7a5200, #f2cf6e), light-dark(#946200, #ffedb8), light-dark(#7a5200, #f2cf6e); }
+.nick-frost { --look: light-dark(#2f6f8f, #f4fbff), light-dark(#4d7f99, #a9d8ee), light-dark(#2f6f8f, #f4fbff); --glow: light-dark(#a9dcf2, #6fb9da); }
+.nick-beta { --ink: light-dark(#0b7a3e, #4cc985); }
+.nick-mod { --ink: light-dark(#b3202c, #ff8a93); }
+.nick:is(.nick-glow, .nick-fire, .nick-ocean, .nick-frost) { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 6px var(--glow)); }
+.cut:has(> :is(.nick-glow, .nick-fire, .nick-ocean, .nick-frost, .nick-lightning)) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
 .nick-box { display: grid; align-items: center; }
 .nick-box > * { grid-area: 1 / 1; }
 .nick-box > .nick { justify-self: start; overflow: hidden; max-width: calc(100% - 26px); margin-left: 13px; font-size: 16px; white-space: pre; pointer-events: none; }
 .nick-box > input:not(:only-child) { font-weight: 600; caret-color: var(--text); -webkit-text-fill-color: transparent; }
-.nick-shimmer { background: linear-gradient(90deg, transparent 40%, var(--shine) 50%, transparent 60%) 100% 0 / 300% 100% text, linear-gradient(90deg, var(--look)) text; animation: shimmer 1.5s .5s 2; }
-.nick[class="nick nick-shimmer"] { --shine: light-dark(#767676, #c8c8c8); }
-:hover > .nick-shimmer { animation-name: shimmer-again; }
+.nick:is(.nick-rainbow, .nick-ocean, .nick-candy, .nick-frost) { background-size: 200% 100%; animation: nick-flow 3s ease-in-out 2; }
+.nick:is(.nick-shimmer, .nick-gold) { background: linear-gradient(90deg, transparent 40%, var(--shine) 50%, transparent 60%) 100% 0 / 300% 100% text, linear-gradient(90deg, var(--look)) text; animation: shimmer 1.5s .5s 2; }
+.nick-pulse { animation: nick-pulse 1.4s ease-in-out 3; }
+.nick-wave { --look: var(--ink), var(--near), var(--ink), var(--near), var(--ink); background-size: 200% 100%; animation: nick-wave 2.5s linear 2; }
+.nick-sparkle::after { content: "\2726" / ""; margin-left: .15em; font-size: .8em; -webkit-text-fill-color: var(--ink); animation: nick-twinkle 1.2s ease-in-out 3; }
+.nick-glitch { animation: nick-glitch 1.8s steps(1) 2; }
+.nick-lightning { animation: nick-lightning 2s 2; }
+.nick-typewriter { background-repeat: no-repeat; animation: nick-type 1.6s steps(14) 1; }
+.nick-lava { background: radial-gradient(circle at 50% 50%, var(--near) 0 30%, transparent 70%) 0 100% / 2.6em 200% text, linear-gradient(90deg, var(--look)) text; animation: nick-lava 4s ease-in-out 2; }
+.nick-beta::after { content: "_" / ""; -webkit-text-fill-color: var(--ink); animation: nick-blink 1s steps(1) 4; }
+.nick-mod::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-right: .2em; background: var(--ink); mask: var(--shield) center / contain; vertical-align: -.1em; animation: nick-shield .9s ease-in-out 2; }
+:hover > :is(.nick-pulse, .nick-fire, .nick-wave, .nick-glitch, .nick-lightning, .nick-lava, .nick-rainbow, .nick-ocean, .nick-candy, .nick-frost), :hover > :is(.nick-sparkle, .nick-beta)::after, :hover > .nick-mod::before { animation-iteration-count: infinite; }
+:hover > :is(.nick-shimmer, .nick-gold) { animation-name: shimmer-again; }
+:hover > .nick-typewriter { animation-name: nick-type-again; }
 @keyframes shimmer { to { background-position: 0 0, 0 0; } }
 @keyframes shimmer-again { to { background-position: 0 0, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .nick-shimmer { animation: none; } }
-@media print { .nick { filter: none; } }
+@keyframes nick-flow { 50% { background-position: 100% 0; } }
+@keyframes nick-pulse { 50% { opacity: .45; } }
+@keyframes nick-flicker { 20%, 60% { filter: drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 3px var(--glow)); } 40%, 80% { filter: drop-shadow(0 0 4px var(--glow)) drop-shadow(0 -2px 8px var(--glow)); } }
+@keyframes nick-wave { to { background-position: -200% 0; } }
+@keyframes nick-twinkle { 50% { opacity: .15; } }
+@keyframes nick-glitch { 10%, 55% { filter: drop-shadow(2px 0 #ff2d78) drop-shadow(-2px 0 #1fd6ff); } 15%, 62% { filter: drop-shadow(-1px 1px #ff2d78) drop-shadow(1px -1px #1fd6ff); } 20%, 68% { filter: none; } }
+@keyframes nick-lightning { 0%, 8%, 16%, 60%, 100% { filter: none; } 4%, 12%, 56% { filter: brightness(1.7) drop-shadow(0 0 5px var(--glow)) drop-shadow(0 0 10px var(--glow)); } }
+@keyframes nick-type { from { background-size: 0 100%; } }
+@keyframes nick-type-again { from { background-size: 0 100%; } }
+@keyframes nick-lava { 50% { background-position: 1.3em 0, 0 0; } }
+@keyframes nick-blink { 50% { opacity: 0; } }
+@keyframes nick-shield { 50% { scale: 1.2; } }
+@media (prefers-reduced-motion: reduce) { .nick.nick.nick, .nick.nick::before, .nick.nick::after { animation: none; } }
+@media print { .nick.nick { filter: none; } }
 
 /* private programs */
 .is-private svg { width: 1em; height: 1em; margin-right: 4px; vertical-align: -.125em; }

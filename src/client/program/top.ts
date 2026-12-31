@@ -33,7 +33,7 @@ export function programTop(selected: Tab | undefined, name: string, about: About
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes"></span></span></button>
       ${isPrivate ? "" : `<button class="btn btn-second no-phone fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>`}
       ${canSuggest ? `<button class="btn btn-second no-phone suggest">${send}</button>` : ""}
-      <div class="no-phone">${share}${!canReport ? "" : `<button class="btn btn-icon report" aria-label="Report" title="Report">${icon("flag")}</button>`}</div>
+      <div class="no-phone">${share}</div>
       ${canSave ? `<button class="btn btn-icon no-phone set-up" aria-label="Settings" title="Settings">${icon("settings")}</button>` : ""}
       ${withMenu("more-do", `class="btn btn-icon" aria-label="More">${icon("dots")}`, `
           ${isPrivate ? "" : `<button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>`}
