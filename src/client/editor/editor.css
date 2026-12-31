@@ -119,6 +119,10 @@
 .editor .cm-selectionBackground.cm-selectionBackground.cm-selectionBackground.cm-selectionBackground { background: light-dark(#add6ff, #264f78); }
 .editor .cm-matchingBracket.cm-matchingBracket.cm-matchingBracket { outline: 1px solid var(--border); background: none; }
 .editor :is(.cm-panels, .cm-tooltip) { border-color: var(--press); background: var(--card); color: var(--text); }
+/* the find bar. CodeMirror thinks it's always light */
+.editor .cm-editor .cm-panels :is(.cm-textfield, .cm-button) { border-color: var(--border); background: var(--bg); color: var(--text); }
+.editor .cm-editor .cm-panels .cm-button:hover { background: var(--press); }
+.editor .cm-editor .cm-panels :is(input, button):focus-visible { outline: 2px solid var(--select); }
 .editor .cm-tooltip.cm-tooltip-autocomplete ul li[aria-selected] { background: var(--main); color: var(--main-text); }
 
 /* the number slider and color picker, see tools.ts. They go away when you click out of the code */
