@@ -2,6 +2,7 @@
 import { urgent } from "../reasons.ts";
 import { esc, icon } from "./page.ts";
 import { onSend, send, type Get } from "./send.ts";
+import { gone } from "./tell.ts";
 import { onLeave } from "./visit.ts";
 
 /** On phones they slide up from the bottom, with this on top. Drag it down to close, or press the X */
@@ -65,7 +66,7 @@ export function popup(fill: (box: HTMLDialogElement) => void, wide = false) {
   return new Promise<boolean>(done => box.onclose = () => {
     box.id = ""; // so the next one doesn't think this is still open
     done(box.returnValue === "yes");
-    void Promise.allSettled(box.getAnimations().map(a => a.finished)).then(() => box.remove());
+    gone(box);
   });
 }
 

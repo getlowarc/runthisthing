@@ -50,11 +50,11 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 - **Top of a page:** title on the left. Sorts and the main button on the right, with the main button last.
 - **Under a header:** tabs on the left, that tab's button on the right.
 - **Profiles and teams:** the banner is on top, with nothing on it and never dimmed. Under it, picture on the left and everything else beside it. Main button, then [...], on the right. On phones the bio and counts go under the picture, so they get the whole width.
-- **Popups:** title at the top. Cancel, then the main button, at the bottom right. Clicking outside closes the one on top, same as Escape.
+- **Popups:** they slide up from the bottom of the screen, and back down when they close. Title at the top. Cancel, then the main button, at the bottom right. Clicking outside closes the one on top, same as Escape.
 - **Invites:** one **Answer** button, which opens a popup with Later, Decline, then the main button. The same for joining, leading a team and owning a program.
 - **Popups on phones:** they slide up from the bottom and take the whole width. The title and an X stay at the top, and dragging that bar down closes it. They sit on top of the keyboard, and the keyboard only comes up when you tap a box. `popup` does all of it.
 - **Popups where you pick programs or people:** title and X at the top, then the search box with the main button beside it, then the list.
-- **Messages:** bottom right corner of the screen. Never inside a page or a popup.
+- **Messages:** bottom right corner of the screen. They slide in from the right, and back out. Never inside a page or a popup.
 
 ## Cards
 

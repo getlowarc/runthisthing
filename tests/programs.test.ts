@@ -6,7 +6,7 @@ import { test } from "node:test";
 import express from "express";
 import { build } from "../src/client/editor/build.ts";
 import { filesError, list, mainOf, move, nameError, remove, sameFiles, setMain } from "../src/client/editor/files.ts";
-import { splitEmoji } from "../src/effects.ts";
+import { splitNick } from "../src/effects.ts";
 import { edits, merge } from "../src/client/program/merge.ts";
 import { nameRule, privateId, privateName } from "../src/address.ts";
 import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
@@ -2070,7 +2070,8 @@ test("people who join before 2027 are beta testers", async t => {
   close();
 });
 
-test("nickname effects leave emoji alone", () => assert.deepEqual(splitEmoji("a🚀👩‍🚀b7"), ["a", "🚀👩‍🚀", "b7"]));
+test("nickname effects leave emoji alone", () => assert.deepEqual(splitNick("a🚀👩‍🚀b7"), ["a", "🚀👩‍🚀", "b7"]));
+test("ripple moves each letter by itself, with its accents", () => assert.deepEqual(splitNick("ae\u0301 <👩‍🚀", "#ff0000 ripple").filter((_, i) => i % 2), ["a", "e\u0301", " ", "<", "👩‍🚀"]));
 
 test("version history", async () => {
   const { call, db, close } = await start();

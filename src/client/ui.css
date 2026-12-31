@@ -408,15 +408,18 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
   width: fit-content;
   max-width: min(400px, calc(100vw - 32px));
   margin: 0;
-  padding: 8px 8px 8px 16px;
-  border: 1px solid var(--tone);
+  padding: 12px 12px 12px 20px;
+  border: 2px solid var(--tone);
   border-radius: 8px;
   background: color-mix(in srgb, var(--tone), var(--bg) 88%);
   color: inherit;
   font-size: 16px;
   font-weight: 600;
   overflow-wrap: anywhere;
+  translate: calc(100% + 16px);
+  transition: translate .25s ease-out, overlay .25s allow-discrete;
 }
+.toast:popover-open { translate: none; @starting-style { translate: calc(100% + 16px); } }
 .toast-caution { --tone: var(--warning); }
 .toast-bad { --tone: var(--danger); }
 .toast > svg { flex: none; width: 24px; height: 24px; color: var(--tone); }
@@ -428,12 +431,14 @@ button.card-pin:focus-visible { outline: 2px solid var(--select); }
 .toast .said:hover { text-decoration: underline; }
 
 /* every popup. See popup.ts */
-.ask { box-sizing: border-box; width: min(400px, calc(100vw - 16px)); max-width: none; --pad: 20px; padding: var(--pad); border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; overflow-wrap: anywhere; }
+.ask { box-sizing: border-box; width: min(400px, calc(100vw - 16px)); max-width: none; --pad: 24px; padding: var(--pad); border: 2px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; overflow-wrap: anywhere; translate: 0 calc(50vh + 50%); transition: translate .25s ease-out, display .25s allow-discrete, overlay .25s allow-discrete; }
+.ask[open] { translate: none; @starting-style { translate: 0 calc(50vh + 50%); } }
 .ask.is-wide { width: min(480px, calc(100vw - 16px)); }
 .ask:has(.ask-diffs) { width: min(800px, calc(100vw - 16px)); }
 .ask-diffs { max-height: calc(100dvh - 230px); overflow-y: auto; }
 .ask-diffs > :first-child { margin-top: 0; }
-.ask::backdrop { background: rgb(0 0 0 / .6); }
+.ask::backdrop { background: rgb(0 0 0 / .6); opacity: 0; transition: opacity .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
+.ask[open]::backdrop { opacity: 1; @starting-style { opacity: 0; } }
 .ask h2 { margin: 0; font-size: 20px; }
 .ask > form { display: flex; flex-wrap: wrap; justify-content: end; gap: 16px 8px; }
 .ask > form > :not(.btn) { flex: 1 0 100%; box-sizing: border-box; min-width: 0; margin: 0; }
@@ -457,7 +462,7 @@ input[type="color"]:disabled { opacity: .35; cursor: default; }
     overscroll-behavior: contain;
     --pad: 16px;
     padding: 0 var(--pad) var(--pad);
-    border-width: 1px 0 0;
+    border-width: 2px 0 0;
     border-radius: 12px 12px 0 0;
     translate: 0 100%;
     transition: translate .2s ease-out, display .2s allow-discrete, overlay .2s allow-discrete;
@@ -475,7 +480,7 @@ input[type="color"]:disabled { opacity: .35; cursor: default; }
   .ask-diffs { max-height: calc(var(--room) - 190px); }
   html:has(.ask:modal) { overflow: hidden; } /* so the page behind doesn't scroll */
 }
-@media (prefers-reduced-motion: reduce) { dialog.ask.ask { transition: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.ask.ask, .ask.ask::backdrop, .toast.toast { transition: none; } }
 
 .note-kinds { border-collapse: collapse; }
 .note-kinds th { padding: 0; font-weight: 400; text-align: left; }
@@ -863,16 +868,23 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .btn:hover svg { animation: var(--move, hop) .45s ease-in-out; }
   svg:is(:has(> [href="#bell"]), .icon-tabler-bell) { --move: ring; transform-origin: 50% 10%; }
-  svg:is(:has(> [href="#settings"]), .icon-tabler-settings, :has(> [href="#refresh"]), .icon-tabler-refresh, :has(> [href="#switch-horizontal"]), .icon-tabler-switch-horizontal) { --move: turn; }
+  svg:is(:has(> [href="#settings"]), .icon-tabler-settings, :has(> [href="#switch-horizontal"]), .icon-tabler-switch-horizontal) { --move: turn; }
   svg:is(:has(> [href="#trash"]), .icon-tabler-trash, :has(> [href="#pencil"]), .icon-tabler-pencil, :has(> [href="#flag"]), .icon-tabler-flag, :has(> [href="#palette"]), .icon-tabler-palette, :has(> [href="#star"]), .icon-tabler-star) { --move: wiggle; }
   svg:is(:has(> [href="#download"]), .icon-tabler-download, :has(> [href="#device-floppy"]), .icon-tabler-device-floppy) { --move: drop; }
   svg:is(:has(> [href="#share"]), .icon-tabler-share, :has(> [href="#player-play"]), .icon-tabler-player-play, :has(> [href="#logout"]), .icon-tabler-logout, :has(> [href="#git-pull-request"]), .icon-tabler-git-pull-request) { --move: nudge; }
   #menu svg, svg.tiny-thumb, svg:is(:has(> :is([href="#plus"], [href^="#chevron"])), .icon-tabler-plus, .icon-tabler-chevron-right, .icon-tabler-corner-up-left, .icon-tabler-message-circle) { --move: none; }
   .program-tabs svg:has(> [href="#message-circle"]) { --move: text-in; transform-origin: 12% 84%; } /* from its tail */
   svg:has(> [href="#code"]) { --move: pop-open; }
+  svg:is(:has(> [href="#refresh"]), .icon-tabler-refresh) { --move: turn-back; } /* the way its arrows point */
+  .icon-tabler-maximize { --move: none; --x: -2px; --y: -2px; overflow: visible; }
+  .btn:hover .icon-tabler-maximize path { animation: corner .5s ease-in-out; }
+  .icon-tabler-maximize path:nth-child(n + 4) { --x: 2px; }
+  .icon-tabler-maximize path:nth-child(odd) { --y: 2px; }
 }
 @keyframes ring { 20% { rotate: 14deg; } 40% { rotate: -12deg; } 60% { rotate: 8deg; } 80% { rotate: -5deg; } }
 @keyframes turn { to { rotate: 180deg; } }
+@keyframes turn-back { to { rotate: -180deg; } }
+@keyframes corner { 35% { translate: var(--x) var(--y); } 70% { translate: calc(var(--x) * -.75) calc(var(--y) * -.75); } }
 @keyframes text-in { 0% { scale: 0; } 45% { scale: 1.25; } 70% { scale: .92; } }
 @keyframes pop-open { 25% { scale: .45 .9; } 65% { scale: 1.3 1.1; } }
 @keyframes wiggle { 25% { rotate: -12deg; } 75% { rotate: 12deg; } }
@@ -1315,7 +1327,7 @@ section:has(> .lessons) { margin-top: 24px; }
 .nick-beta { --ink: light-dark(#0b7a3e, #4cc985); }
 .nick-mod { --ink: light-dark(#b3202c, #ff8a93); }
 .nick:is(.nick-glow, .nick-fire, .nick-ocean, .nick-frost) { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 6px var(--glow)); }
-.cut:has(> :is(.nick-glow, .nick-fire, .nick-ocean, .nick-frost, .nick-lightning)) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
+.cut:has(> :is(.nick-glow, .nick-fire, .nick-ocean, .nick-frost, .nick-lightning, .nick-ripple)) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
 .nick-box { display: grid; align-items: center; }
 .nick-box > * { grid-area: 1 / 1; }
 .nick-box > .nick { justify-self: start; overflow: hidden; max-width: calc(100% - 26px); margin-left: 13px; font-size: 16px; white-space: pre; pointer-events: none; }
@@ -1329,9 +1341,11 @@ section:has(> .lessons) { margin-top: 24px; }
 .nick-lightning { animation: nick-lightning 2s 2; }
 .nick-typewriter { background-repeat: no-repeat; animation: nick-type 1.6s steps(14) 1; }
 .nick-lava { background: radial-gradient(circle at 50% 50%, var(--near) 0 30%, transparent 70%) 0 100% / 2.6em 200% text, linear-gradient(90deg, var(--look)) text; animation: nick-lava 4s ease-in-out 2; }
+.nick-ripple { background: none; color: var(--ink); }
+.nick-ripple i { position: relative; animation: nick-ripple 1.8s calc(var(--n) * 35ms) ease-in-out 2; }
 .nick-beta::after { content: "_" / ""; -webkit-text-fill-color: var(--ink); animation: nick-blink 1s steps(1) 4; }
 .nick-mod::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-right: .2em; background: var(--ink); mask: var(--shield) center / contain; vertical-align: -.1em; animation: nick-shield .9s ease-in-out 2; }
-:hover > :is(.nick-pulse, .nick-fire, .nick-wave, .nick-glitch, .nick-lightning, .nick-lava, .nick-rainbow, .nick-ocean, .nick-candy, .nick-frost), :hover > :is(.nick-sparkle, .nick-beta)::after, :hover > .nick-mod::before { animation-iteration-count: infinite; }
+:hover > :is(.nick-pulse, .nick-fire, .nick-wave, .nick-glitch, .nick-lightning, .nick-lava, .nick-rainbow, .nick-ocean, .nick-candy, .nick-frost), :hover > .nick-ripple i, :hover > :is(.nick-sparkle, .nick-beta)::after, :hover > .nick-mod::before { animation-iteration-count: infinite; }
 :hover > :is(.nick-shimmer, .nick-gold) { animation-name: shimmer-again; }
 :hover > .nick-typewriter { animation-name: nick-type-again; }
 @keyframes shimmer { to { background-position: 0 0, 0 0; } }
@@ -1346,9 +1360,10 @@ section:has(> .lessons) { margin-top: 24px; }
 @keyframes nick-type { from { background-size: 0 100%; } }
 @keyframes nick-type-again { from { background-size: 0 100%; } }
 @keyframes nick-lava { 50% { background-position: 1.3em 0, 0 0; } }
+@keyframes nick-ripple { 15% { top: -.25em; } 30% { top: .1em; } 40% { top: 0; } }
 @keyframes nick-blink { 50% { opacity: 0; } }
 @keyframes nick-shield { 50% { scale: 1.2; } }
-@media (prefers-reduced-motion: reduce) { .nick.nick.nick, .nick.nick::before, .nick.nick::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .nick.nick.nick, .nick.nick::before, .nick.nick::after, .nick.nick i { animation: none; } }
 @media print { .nick.nick { filter: none; } }
 
 /* private programs */

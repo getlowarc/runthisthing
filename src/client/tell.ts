@@ -6,12 +6,15 @@ import { onLeave } from "./visit.ts";
 const kinds = { good: [check, 5], info: [info, 10], caution: [warning, 0], bad: [circleX, 0], note: [bell, 8] } as const;
 type More = { seconds?: number; word?: string; go?: () => void };
 
+/** Takes something down once it's done sliding away */
+export const gone = (box: Element) => void Promise.allSettled(box.getAnimations().map(a => a.finished)).then(() => box.remove());
+
 /** Gives back true if there was something to say. Nothing to say takes down the last one of that kind. word and go add a button.
  *  A note's words are html, see notes.ts */
 export function tell(words = "", kind: keyof typeof kinds = "bad", { seconds = kinds[kind][1], word = "", go }: More = {}) {
   document.querySelector(words ? ".toast" : ".toast-" + kind)?.remove();
   if (!words) return false;
-  const box = document.createElement("div"), close = () => box.remove();
+  const box = document.createElement("div"), close = () => { if (box.matches(":popover-open")) box.hidePopover(); gone(box); };
   box.className = "toast toast-" + kind;
   box.popover = "manual"; // shows above everything
   box.role = kind === "bad" || kind === "caution" ? "alert" : "status";
