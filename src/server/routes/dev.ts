@@ -16,6 +16,17 @@ export function dev(db: D1Database, userId: (req: Request) => Promise<string | u
     res.status(403).json({ error: no });
   });
 
+  router.get("/dev/sign-ups", async (_req, res) => {
+    res.json(await db.prepare("SELECT sign_ups AS at FROM site").first());
+  });
+
+  router.put("/dev/sign-ups", async (req, res) => {
+    const { open } = req.body ?? {};
+    if (typeof open !== "boolean") return void res.status(400).json({ error: "That request doesn't look right." });
+    await db.prepare("UPDATE site SET sign_ups = ?").bind(open ? Date.now() : null).run();
+    res.json({});
+  });
+
   router.get("/dev/promos", async (_req, res) => {
     res.json((await db.prepare("SELECT p.*, (SELECT count(*) FROM promo_uses WHERE code = p.code) AS used FROM promos p ORDER BY created DESC").all()).results);
   });

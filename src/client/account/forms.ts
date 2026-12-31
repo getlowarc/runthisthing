@@ -72,7 +72,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const orWays = `<div class="account-ways" hidden><p class="account-or">or</p></div>`;
 
   const signUp = async () => /(^|; )invite=./.test(document.cookie) || (await api("/sign-ups")).data.open !== false ? askAge() : show({
-    title: "Sign-Ups Aren't Open Yet",
+    title: "Sign-Ups Aren't Open Right Now",
     inside: field("Invite Code", 'name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="50"'),
     button: "Next",
     links: [["I Already Have an Account", signIn]],

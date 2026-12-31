@@ -1,4 +1,4 @@
-// Invite codes, for signing up before sign-ups open. They get made on the dev page
+// Whether sign-ups are open, and invite codes for when they aren't. The dev page has both
 import type { D1Database } from "@cloudflare/workers-types";
 import { randomInt } from "node:crypto";
 
@@ -15,6 +15,8 @@ export const invites = (db: D1Database) => {
   const works = async (code: string) => !!code && !!await db.prepare(`SELECT 1 FROM invite_codes i WHERE code = ? AND uses > ${usedBy}`).bind(code).first();
   return {
     works,
+    /** Whether anyone can sign up right now. Without its row, they can't */
+    open: async () => !!await db.prepare("SELECT 1 FROM site WHERE sign_ups <= ?").bind(Date.now()).first(),
     /** Right before the account gets made. The oldest unconfirmed one makes room, so there are never more accounts than uses */
     async use(code: string) {
       if (!await works(code)) return false;

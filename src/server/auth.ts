@@ -17,8 +17,7 @@ type Setup = {
   secret?: string;
   botSecret?: string; // Cloudflare's half of the bot check. Without it nobody can sign up
   ways?: Partial<Record<Way, { clientId?: string; clientSecret?: string }>>; // Google and GitHub. Each only shows up once both halves are set
-  open: boolean; // or it takes an invite code
-  invites: ReturnType<typeof invites>;
+  invites: ReturnType<typeof invites>; // for when sign-ups are closed
   networks: ReturnType<typeof networks>;
   send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
@@ -35,12 +34,12 @@ const twoSteps = { ...twoStep, hooks: { after: [asks, { matcher: cameBack, handl
   }),
 }] } };
 
-export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, open, invites, networks, send, later }: Setup) => {
+export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, invites, networks, send, later }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
   // it's in a cookie, so it's still there after going to Google or GitHub and back
   const headersOf = (ctx?: { headers?: Headers; request?: Request } | null) => ctx?.headers ?? ctx?.request?.headers;
   const inviteFrom = (ctx: Parameters<typeof headersOf>[0]) => cleanInvite(/(?:^|; ?)invite=([^;]*)/.exec(headersOf(ctx)?.get("cookie") ?? "")?.[1]);
-  const closed = (code: string) => new APIError("FORBIDDEN", { message: code ? "That invite code doesn't work." : "Sign-ups aren't open yet.", code: "closed" });
+  const closed = (code: string) => new APIError("FORBIDDEN", { message: code ? "That invite code doesn't work." : "Sign-ups aren't open right now.", code: "closed" });
   const hasRoom = async (ctx: Parameters<typeof headersOf>[0], make: boolean) => {
     const problem = await networks.signUp(headersOf(ctx)?.get("cf-connecting-ip"), make), many = problem === "many";
     // FORBIDDEN would tell them to check their email
@@ -106,7 +105,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, op
         create: {
           // every way of signing up ends up here, so this is where closed sign-ups and the Terms get checked for Google and GitHub
           before: async (user, ctx) => {
-            const invite = open ? "" : inviteFrom(ctx);
+            const open = await invites.open(), invite = open ? "" : inviteFrom(ctx);
             if (!open && !await invites.works(invite)) throw closed(invite);
             await hasRoom(ctx, true);
             if (!open && !await invites.use(invite)) throw closed(invite);
@@ -136,7 +135,7 @@ export const makeAuth = ({ database, site, secret, botSecret = "", ways = {}, op
       before: createAuthMiddleware(async ctx => {
         if (ctx.path === "/sign-in/social" && ctx.body?.idToken) throw no("Use the button."); // it skips everything below
         const up = ctx.path === "/sign-up/email" || ctx.path === "/sign-in/social" && ctx.body?.requestSignUp;
-        if (ctx.path === "/sign-up/email" && !open && !await invites.works(inviteFrom(ctx))) throw closed(inviteFrom(ctx));
+        if (ctx.path === "/sign-up/email" && !await invites.open() && !await invites.works(inviteFrom(ctx))) throw closed(inviteFrom(ctx));
         if (up && !oldEnough(ctx.body?.born)) throw no("You can't make an account right now.");
         if (up && ctx.body?.terms !== terms) throw new APIError("BAD_REQUEST", { message: "Agree to the Terms to make an account." });
         if (up) await hasRoom(ctx, false); // here too, so it's the same for emails that already have an account

@@ -59,13 +59,19 @@ const takeDown = (path: string, code: string, about: string) => button("Take Dow
 export default async (swap: Swap) => {
   const me = await getMe();
   if (!me.dev) await leave("/404");
-  const [{ data, error }, invites] = await Promise.all([api("/dev/promos"), api("/dev/invites")]);
+  const [{ data, error }, invites, signUps] = await Promise.all([api("/dev/promos"), api("/dev/invites"), api("/dev/sign-ups")]);
   swap(me);
   if (!me.twoStep) return needsTwoStep();
 
   $("add").onclick = async () => { if (await newCode()) again(); };
   $("add-invites").onclick = async () => { if (await newInvites()) again(); };
-  if (tell(error || invites.error)) return;
+  if (tell(error || invites.error || signUps.error)) return;
+  const at: number | null = signUps.data.at, isOpen = at !== null && at <= Date.now();
+  const flip = (open: boolean, question: string) => button(open ? "Open" : "Close", open ? "btn-main" : "btn-second", async () => {
+    if (await sure(question, open ? "Open" : "Close", { kind: open ? "btn-main" : "btn-danger", save: async () => (await api("/dev/sign-ups", { open }, "PUT")).error })) again();
+  });
+  $("sign-ups").replaceChildren(row(make("h3", "", isOpen ? "Open" : at ? "Opens " + new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "Closed"),
+    ...at === null ? [] : [flip(false, "Close sign-ups? New people will need an invite code.")], ...isOpen ? [] : [flip(true, "Open sign-ups? Anyone will be able to make an account.")]));
   $("invites").replaceChildren(...invites.data.map((i: { code: string; created: number; uses: number; used: number }) => {
     const words = make("div");
     words.append(make("h3", "promo-code", i.code), make("p", "quiet", `${times(i.used, i.uses)} · Made ${day(i.created)}`));

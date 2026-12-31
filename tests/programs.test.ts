@@ -562,6 +562,14 @@ test("the dev page is only for devs", async () => {
   await call("DELETE", "/dev/promos", "a", { code });
   assert.deepEqual(await list(), []);
 
+  for (const who of ["", "b", "c"]) for (const method of ["GET", "PUT"]) assert.equal((await call(method, "/dev/sign-ups", who, method === "GET" ? undefined : { open: true })).status, 404);
+  const at = async () => (await call("GET", "/dev/sign-ups", "a")).data.at;
+  assert.equal(await at(), Date.UTC(2027, 0, 1, 5));
+  assert.equal((await call("PUT", "/dev/sign-ups", "a", { open: "yes" })).status, 400);
+  await call("PUT", "/dev/sign-ups", "a", { open: false });
+  assert.equal(await at(), null);
+  await call("PUT", "/dev/sign-ups", "a", { open: true });
+  assert.ok(await at() <= Date.now());
   for (const who of ["", "b", "c"]) for (const method of ["GET", "POST", "DELETE"]) assert.equal((await call(method, "/dev/invites", who, method === "GET" ? undefined : {})).status, 404);
   for (const bad of [{ codes: 0 }, { codes: 51 }, { codes: 1.5 }, { codes: "2" }, { uses: 0 }, { uses: 1001 }, { uses: null }]) assert.equal((await call("POST", "/dev/invites", "a", bad)).status, 400, JSON.stringify(bad));
   assert.equal((await call("POST", "/dev/invites", "a", { codes: 3, uses: 2 })).status, 200);
@@ -1830,7 +1838,7 @@ test("private programs don't show up anywhere", async () => {
     "people.ts": ["/me", "/me/hidden", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
     "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
     "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", "/new-people", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
-    "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/promos", "/dev/invites"],
+    "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/sign-ups", "/dev/promos", "/dev/invites"],
   };
   // a new GET route has to be added above before this passes
   const routes = new URL("../src/server/routes/", import.meta.url);
