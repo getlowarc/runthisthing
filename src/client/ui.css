@@ -180,7 +180,7 @@ select::picker-icon {
 option { box-sizing: border-box; align-items: center; min-height: 36px; padding: 0 8px; border-radius: 4px; }
 option:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
 option::checkmark { order: 1; margin-left: auto; color: var(--select); }
-:where(label:has(> :is(input:not([type="radio"], [type="checkbox"], [type="color"]), textarea, select))) { display: grid; gap: 4px; font-weight: 600; }
+:where(label:has(> :is(input:not([type="radio"], [type="checkbox"], [type="color"]), textarea, select, .nick-box))) { display: grid; gap: 4px; font-weight: 600; }
 
 /* can-load saves room for the longer text so the button never changes size */
 .can-load::after {
@@ -740,9 +740,13 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .picked { display: flex; align-items: center; gap: 8px; }
 .picked .cut { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; }
 .picked .quiet { font-weight: 400; }
-.picked small { display: block; font-size: 13px; }
+.picked small { display: block; font-size: 13px; white-space: normal; }
 .picked .btn { flex: none; }
-dialog.ask.ask .profile-top { margin: 0; }
+/* the picture and banner you picked. See pickImages in pick.ts */
+.looks { display: flex; align-items: center; gap: 12px; }
+.looks .avatar { --size: 64px; }
+.looks .profile-banner { display: grid; flex: 1; place-items: center; min-width: 0; min-height: 0; margin: 0; border-radius: 8px; background: var(--press); }
+.looks svg { width: 24px; height: 24px; color: var(--quiet); }
 dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } /* edge to edge */
 
 /* someone's comments, on their profile */
@@ -1269,6 +1273,10 @@ section:has(> .lessons) { margin-top: 24px; }
 .nick-mod { --look: light-dark(#b3202c, #ff8a93), light-dark(#b3202c, #ff8a93); --glow: light-dark(#ff8f98, #e0303f); }
 .nick-glow { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 6px var(--glow)); }
 .cut:has(> .nick-glow) { padding: 9px; margin: -9px; } /* so a trimmed name keeps its whole glow */
+.nick-box { display: grid; align-items: center; }
+.nick-box > * { grid-area: 1 / 1; }
+.nick-box > .nick { justify-self: start; overflow: hidden; max-width: calc(100% - 26px); margin-left: 13px; font-size: 16px; white-space: pre; pointer-events: none; }
+.nick-box > input:not(:only-child) { font-weight: 600; caret-color: var(--text); -webkit-text-fill-color: transparent; }
 .nick-shimmer { background: linear-gradient(90deg, transparent 40%, var(--shine) 50%, transparent 60%) 100% 0 / 300% 100% text, linear-gradient(90deg, var(--look)) text; animation: shimmer 1.5s .5s 2; }
 .nick[class="nick nick-shimmer"] { --shine: light-dark(#767676, #c8c8c8); }
 :hover > .nick-shimmer { animation-name: shimmer-again; }
