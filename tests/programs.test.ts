@@ -2302,7 +2302,7 @@ test("reported programs hide until a moderator looks", async () => {
 
 test("bad pictures hide a program until a moderator looks", async () => {
   // the first letters after the start say what the pretend AI answers
-  const { call, db, close } = await start(), jobs: Promise<unknown>[] = [], asked: string[] = [];
+  const { call, db, close, address } = await start(), jobs: Promise<unknown>[] = [], asked: string[] = [];
   let down = false, gate: Promise<unknown> | undefined;
   usePictures(async (_model, input: any) => {
     await gate;
@@ -2339,6 +2339,34 @@ test("bad pictures hide a program until a moderator looks", async () => {
     assert.deepEqual([asked.length, (await call("GET", "/" + good)).data.img, row(good).waiting], [0, first, 1]);
     await timer();
     assert.deepEqual([asked.map(a => a.slice(23, 32)), (await call("GET", "/" + good)).data.img === first, row(good).waiting], [["/9j/SAVE9"], false, 0]);
+    // a profile and a team show the new one while it waits. Nowhere else does, and it's still one check
+    const at = async (url: string) => (await call("GET", url)).data;
+    const look = async (url: string) => { const r = await fetch(`http://127.0.0.1:${address().port}${url.replace("/api/programs", "")}`); return r.ok ? Buffer.from(await r.arrayBuffer()).toString("base64").slice(4, 10) + (r.headers.get("cache-control") === "no-store" ? " not kept" : "") : r.status; };
+    const shown = await make(pic("GOOD"));
+    await done();
+    const old = (await at("/" + shown)).img;
+    asked.length = 0;
+    await save(shown, pic("SHOWN1"), { "index.html": "1" });
+    assert.equal(await look(`/${shown}/thumb?new`), "GOODAA not kept"); // it isn't on one yet
+    db.prepare("UPDATE people SET banner = ? WHERE id = 'a'").run(shown);
+    db.prepare("INSERT INTO teams (id, name, created, picture) VALUES (99, 'Shown', 1, ?)").run(shown);
+    const banner = (await at("/people/orbitkid")).who.banner, team = (await at("/teams/Shown")).img;
+    assert.match(banner, /thumb\?new=\d+$/);
+    assert.deepEqual([team, (await at("/" + shown)).img, asked.length], [banner, old, 0]);
+    assert.deepEqual([await look(banner), await look(old)], ["SHOWN1 not kept", "GOODAA"]);
+    // saving again and again can't put it off
+    for (let i = 2; i < 5; i++) await save(shown, pic("SHOWN" + i), { "index.html": String(i) });
+    await done();
+    assert.equal(asked.length, 0);
+    await checkRest(fakeD1(db));
+    assert.deepEqual([asked.map(a => a.slice(23, 34)).filter(a => a.includes("SHOWN")), (await at("/people/orbitkid")).who.banner], [["/9j/SHOWN4A"], (await at("/" + shown)).img]);
+    // a bad one goes away once the check sees it
+    await save(shown, pic("SEXUALSHOWN"), { "index.html": "5" });
+    await checkRest(fakeD1(db));
+    assert.deepEqual([await seen(shown), (await at("/people/orbitkid")).who.banner], ["hidden", ""]);
+    assert.notEqual(await look(`/${shown}/thumb?new`), "SEXUAL not kept");
+    db.exec("UPDATE people SET banner = NULL; DELETE FROM teams WHERE id = 99; DELETE FROM reports; DELETE FROM evidence");
+    db.prepare("DELETE FROM programs WHERE id = ?").run(shown);
     // but a new picture in the code doesn't wait, and only that gets checked
     const swapped = await make(pic("GOOD"));
     await done();

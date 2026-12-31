@@ -3,7 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type Response } from "express";
 import { onlineTo, report } from "../things.ts";
 import { badName, clean, isBad } from "../words.ts";
-import { card, img } from "./programs.ts";
+import { card, img, newImg } from "./programs.ts";
 
 const rank = { leader: 3, captain: 2, member: 1 } as Record<string, number>;
 const reserved = /^(admin|administrator|mod|moderator|moderators|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
@@ -65,7 +65,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     const team = await where(req);
     if (!team) return void res.status(404).json({ error: "There's no team with that name." });
     const [info, members, programs, invited, invites, reported, asked, requests] = await Promise.all([
-      db.prepare(`SELECT t.name, t.bio, t.created, t.open, (SELECT ${img} FROM programs p WHERE p.id = t.picture) AS img, (SELECT ${img} FROM programs p WHERE p.id = t.banner) AS banner,
+      db.prepare(`SELECT t.name, t.bio, t.created, t.open, (SELECT ${newImg} FROM programs p WHERE p.id = t.picture) AS img, (SELECT ${newImg} FROM programs p WHERE p.id = t.banner) AS banner,
         (SELECT count(*) FROM team_follows WHERE team = t.id) AS followers, EXISTS (SELECT 1 FROM team_follows WHERE team = t.id AND person = ?2) AS following FROM teams t WHERE t.id = ?1`).bind(team.id, team.me).all(),
       db.prepare(`SELECT o.name, o.nick, m.role, ${onlineTo("o", "?2")} AS online, ?3 = 3 AND EXISTS (SELECT 1 FROM team_invites WHERE team = m.team AND person = o.id) AS offered, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_members m JOIN people o ON o.id = m.person
         WHERE m.team = ?1 ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'captain' THEN 1 ELSE 2 END, m.joined`).bind(team.id, team.me, team.rank).all(),

@@ -5,7 +5,7 @@ import { json, Router, type NextFunction, type Request, type Response } from "ex
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { merge } from "../../client/program/merge.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
-import { scan, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
+import { scan, onPage, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
 import { counts, onlineTo, report } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
@@ -17,6 +17,8 @@ const biggest = 5_000_000, perDay = 60, mostCheckpoints = 10, slowDown = { error
 
 /** The address of p's thumbnail, or nothing, like while it's held. It changes with each new one, so browsers can hold on to them */
 export const img = "iif(p.held, '', coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '')) AS img";
+/** The same for a picture or banner on a profile or team, which can be one that hasn't been checked yet */
+export const newImg = `iif(p.next_picture IS NULL OR p.held, ${img.replace(" AS img", "")}, '/api/programs/' || p.id || '/thumb?new=' || p.unchecked)`;
 /** What kind of program p is, like pjs. Nothing on webpages */
 export const type = "(SELECT type FROM blobs WHERE id = p.code) AS type";
 /** Who made p: their username, and the nickname people see */
@@ -184,10 +186,11 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.get("/:id/thumb", async (req, res) => {
-    const [found, open] = await Promise.all([readPicture(db, "SELECT picture FROM programs WHERE id = ?", req.params.id),
-      db.prepare("SELECT hash FROM blobs WHERE id = (SELECT picture FROM programs WHERE id = ? AND private = 0)").bind(req.params.id).first<{ hash: string }>()]);
+    const isNew = req.query.new !== undefined, picture = isNew ? `iif(private = 0 AND ${onPage("programs.id")}, coalesce(next_picture, picture), picture)` : "picture";
+    const [found, open] = await Promise.all([readPicture(db, `SELECT ${picture} FROM programs WHERE id = ?`, req.params.id),
+      db.prepare(`SELECT hash FROM blobs WHERE id = (SELECT ${picture} FROM programs WHERE id = ? AND private = 0)`).bind(req.params.id).first<{ hash: string }>()]);
     if (!found || open && !await scan(open.hash, found)) return void res.sendStatus(404);
-    res.set({ "Cache-Control": open ? "public, max-age=86400" : "no-store", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(found);
+    res.set({ "Cache-Control": open && !isNew ? "public, max-age=86400" : "no-store", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(found);
   });
 
   router.put("/:id/like", async (req, res) => {
