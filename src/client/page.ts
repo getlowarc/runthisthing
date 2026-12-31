@@ -1,7 +1,7 @@
 // The header, sidebar and small helpers every page shares. Icons are from tabler/tabler-icons (MIT)
 
 import { isMenuOpen, withMenu } from "./menu.ts";
-import { nickClass, splitEmoji } from "../effects.ts";
+import { colorOf, nickClass, splitEmoji } from "../effects.ts";
 import { api, call, showing } from "./account/account.ts";
 import { ago as words } from "./ago.ts";
 import { clearToasts, formatNotes, noteRow, watchNotes } from "./notes.ts";
@@ -29,7 +29,6 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="git-fork" viewBox="0 0 24 24"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/></symbol>
   <symbol id="thumb-up" viewBox="0 0 24 24"><path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/></symbol>
   <symbol id="users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
-  <symbol id="menu-2" viewBox="0 0 24 24"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></symbol>
   <symbol id="search" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></symbol>
   <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
   <symbol id="bell" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
@@ -53,6 +52,7 @@ document.body.insertAdjacentHTML("afterbegin", `<p id="said" role="status"></p><
   <symbol id="share" viewBox="0 0 24 24"><path d="M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.7 10.7l6.6 -3.4"/><path d="M8.7 13.3l6.6 3.4"/></symbol>
   <symbol id="flag" viewBox="0 0 24 24"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"/><path d="M5 21v-7"/></symbol>
   <symbol id="terminal-2" viewBox="0 0 24 24"><path d="M8 9l3 3l-3 3"/><path d="M13 15l3 0"/><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12"/></symbol>
+  <symbol id="chevron-left" viewBox="0 0 24 24"><path d="M15 6l-6 6l6 6"/></symbol>
   <symbol id="chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6l6 -6"/></symbol>
   <symbol id="code" viewBox="0 0 24 24"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></symbol>
   <symbol id="book" viewBox="0 0 24 24"><path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/></symbol>
@@ -90,14 +90,14 @@ export const avatar = (name: string, img?: string, who = "") => {
 /** Their username, for next to a nickname. Phones hide it where it's tight */
 export const handle = (name: string, nick?: string) => nick && nick !== name ? ` <span class="handle quiet">@${esc(name)}</span>` : "";
 /** A link to someone. Cards (the ones with a kind) only have room for the nickname, so the username is in the tooltip */
-export const nickname = (text: string, effect?: string) => effect ? `<span class="${nickClass(effect)}">${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
+export const nickname = (text: string, effect?: string) => effect ? `<span class="${nickClass(effect)}"${colorOf(effect) && ` style="--own: ${colorOf(effect)}"`}>${splitEmoji(text).map((part, i) => i % 2 ? `<i>${part}</i>` : esc(part)).join("")}</span>` : esc(text);
 export const personLink = (name: string, nick?: string, kind = "", effect = "") => `<a${kind && ` class="${kind}"`} href="${profileOf(name)}" title="@${esc(name)}">${nickname(nick || name, effect)}</a>${kind ? "" : handle(name, nick)}`;
 
 export type Me = { name?: string; colors?: string; agree?: boolean; nick?: string; paid?: number; until?: number; billing?: number; img?: string; unread?: number; notesOff?: string; newsOff?: string; showsOnline?: number; talksAt?: number | null; moderator?: number; dev?: number; twoStep?: number; reports?: number; accounts?: { name: string; nick: string }[]; switched?: boolean; programs?: { id?: string; name: string; img?: string; type?: string | null; private?: number }[] };
 
 const header = (user?: Me) => `<header class="header">
   <div>
-    <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side">${icon("menu-2")}</button>
+    <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side"><svg class="icon-tabler" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
     <a class="logo" href="/" aria-label="RunThisThing"><svg viewBox="14 4 770 186" aria-hidden="true"><use href="/logo.svg#logo"/></svg><svg class="rtt" viewBox="0 0 400 186" aria-hidden="true"><use href="/logo.svg#rtt"/></svg></a>
   </div>
   <form class="search" role="search" action="/search">
@@ -110,7 +110,8 @@ const header = (user?: Me) => `<header class="header">
     ${withMenu("notes", `class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${Math.min(user.unread, 99)}</span>` : ""}`, `<div id="notes-list" aria-live="polite"></div>`, "notes")}
     ${withMenu("you", `class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${avatar(user.nick || user.name!, user.img, user.name)}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}`, `
         <a class="btn" href="${profileOf(user.name!)}"><span>${icon("user")}<span class="cut">${esc(user.nick || user.name!)}</span>${handle(user.name!, user.nick)}</span></a>
-        ${(user.accounts ?? []).map(a => `<button class="btn switch-to" value="${esc(a.name)}"><span>${icon("switch-horizontal")}<span class="cut">Switch to ${esc(a.nick || a.name)}</span>${handle(a.name, a.nick)}</span></button>`).join("")}
+        ${user.accounts?.length ? withMenu("switch", `class="btn"><span>${icon("switch-horizontal")}Switch Account${icon("chevron-left")}</span>`,
+          user.accounts.map(a => `<button class="btn switch-to" value="${esc(a.name)}"><span>${icon("user")}<span class="cut">${esc(a.nick || a.name)}</span>${handle(a.name, a.nick)}</span></button>`).join("")) : ""}
         <a class="btn" href="/teams"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="/settings"><span>${icon("settings")}Settings</span></a>
         <a class="btn" href="/upgrade"><span>${icon("star")}Upgrade</span></a>
@@ -166,6 +167,8 @@ const sidebar = (programs: Me["programs"], name = "") => `<div>
 
 const side = $("side");
 const small = matchMedia("(max-width: 768px), (max-height: 479px)");
+/** Only when you press something, or it would slide in on every page */
+const slide = () => { side.classList.add("is-moving"); setTimeout(() => side.classList.remove("is-moving"), 300); };
 const sync = () => $("menu") && ($("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open);
 
 let known: Me | undefined, asOf = -1, askedAt = 0, asking: Promise<Me> | undefined;
@@ -258,11 +261,12 @@ const draw = (me: Me) => {
   });
 
   $("menu").onclick = () => {
+    slide();
     if (small.matches) { side.close(); side.showModal(); }
     else side.open = !side.open;
     sync();
   };
-  $("close").onclick = () => side.close();
+  $("close").onclick = () => { slide(); side.close(); };
   sync();
   if (!programs) return;
 
@@ -282,6 +286,6 @@ const draw = (me: Me) => {
 };
 
 side.onclose = sync;
-side.onclick = (e: Event) => { if (side.matches(":modal") && (e.target === side || (e.target as Element).closest("a"))) side.close(); }; // without the braces it gives back false, which stops links
+side.onclick = (e: Event) => { if (side.matches(":modal") && (e.target === side || (e.target as Element).closest("a"))) { slide(); side.close(); } }; // without the braces it gives back false, which stops links
 const fitSide = small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };
 watchNotes(() => known);

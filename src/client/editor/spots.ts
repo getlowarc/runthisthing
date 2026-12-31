@@ -2,8 +2,9 @@
 import { language, syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 
-/** How a color is written. Args is red, green, blue and maybe alpha, all up to 255, like fill(255, 0, 0). Or just gray, like fill(0). Unit is LÖVE's, from 0 to 1 */
-export type Spot = { kind: "number" | "hex" | "rgb" | "hsl" | "args" | "unit"; from: number; to: number };
+/** How a color is written. Args is red, green, blue and maybe alpha, all up to 255, like fill(255, 0, 0). Or just gray, like fill(0). Unit is LÖVE's, from 0 to 1. Mode is there when colorMode changed what args mean */
+export type Spot = { kind: "number" | "hex" | "rgb" | "hsl" | "args" | "unit"; from: number; to: number; mode?: Mode };
+export type Mode = { hsb: boolean; max: number[] };
 
 const n = String.raw`\s*\d*\.?\d+\s*`;
 const colors: [Spot["kind"], RegExp][] = [
@@ -20,6 +21,17 @@ export const numbersIn = (text: string) => {
   return all.length > 2 ? all : alpha === undefined ? [gray, gray, gray] : [gray, gray, gray, alpha];
 };
 
+/** What the last colorMode before here said, or the first one when they're all after. Nothing if it's one the picker can't do */
+function modeAt(text: string, at: number): Mode | undefined | false {
+  const all = [...text.matchAll(/\bcolorMode\(\s*(?:\w+\.)?(\w+)\s*((?:,\s*[\d.]+\s*)*)\)/g)], found = all.findLast(m => m.index < at) ?? all[0];
+  if (!found) return /\bcolorMode\(/.test(text) ? false : undefined;
+  const hsb = found[1] === "HSB", most = found[2]!.match(/[\d.]+/g)?.map(Number) ?? [], one = most.length === 1 ? most[0] : undefined;
+  if (!hsb && found[1] !== "RGB" || most.includes(0)) return false;
+  const usual = hsb && /\bcreateCanvas\(/.test(text) ? [360, 100, 100, 1] : [255, 255, 255, 255]; // p5.js and PJS don't agree
+  return { hsb, max: usual.map((n, i) => one ?? most[i] ?? n) };
+}
+const colorsAt = (text: string, at: number) => { const mode = modeAt(text, at); return mode && !mode.hsb && mode.max.every(n => n === 255) ? undefined : mode; };
+
 export function spotAt(state: EditorState, at = state.selection.main.head): Spot | undefined {
   const line = state.doc.lineAt(at), named = state.facet(language)?.name;
   for (const [kind, words] of named === "python" ? [...colors, ["args", tuple] as const] : named === "lua" ? [["unit", love] as const, ...colors] : colors) for (const found of line.text.matchAll(words)) {
@@ -28,8 +40,11 @@ export function spotAt(state: EditorState, at = state.selection.main.head): Spot
     // #add can be an id or a link too
     if (kind === "hex" && (!/Color|String|Attribute/.test(syntaxTree(state).resolveInner(from + 1, 1).name) || /href=["']?$/i.test(line.text.slice(0, found.index)))) continue;
     if (kind === "unit" && numbersIn(found[0]).some(n => n > 1)) continue;
-    if (kind === "args" && (numbersIn(found[0]).some(n => n > 255) || /colorMode\([^)]*HSB/.test(state.doc.toString()))) continue;
-    return { kind, from, to };
+    if (kind !== "args") return { kind, from, to };
+    const mode = colorsAt(state.doc.toString(), from), few = found[0].match(/\d*\.?\d+/g)!.length < 3;
+    // too much hue or brightness just counts as the most
+    if (mode === false || numbersIn(found[0]).some((n, i) => n > (mode ? mode.hsb ? Math.max(255, mode.max[i]!) : mode.max[few && i < 3 ? 0 : i]! : 255))) continue;
+    return { kind, from, to, ...mode && { mode } };
   }
 
   for (const side of [-1, 1] as const) {
@@ -58,7 +73,8 @@ export function starterAt(state: EditorState, at = state.selection.main.head): [
   if (!/^(java|type)script$/.test(named ?? "") || node.name !== "VariableName" || !/(?<![\w$.])(?:fill|stroke|background|tint|color)$/.test(before)) return;
   let around = node.parent;
   while (around && !/^(ArgList|ParenthesizedExpression|ArrayExpression|ObjectExpression|Block|Script)$/.test(around.name)) around = around.parent;
-  return ["255, 0, 0", isEnd && /^(Block|Script)$/.test(around?.name ?? "") ? ";" : ""];
+  const mode = colorsAt(state.doc.toString(), at);
+  return [!mode ? "255, 0, 0" : mode.hsb ? `0, ${mode.max[1]}, ${mode.max[2]}` : `${mode.max[0]}, 0, 0`, isEnd && /^(Block|Script)$/.test(around?.name ?? "") ? ";" : ""];
 }
 
 /** Number text, after dragging it that many steps */

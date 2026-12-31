@@ -15,6 +15,7 @@ export type Saved = {
   owner?: number;
   updated: number;
   thumb?: string;
+  banner?: boolean; // someone has it as their banner
   files: Files;
   signedIn: boolean;
   canSave: boolean;

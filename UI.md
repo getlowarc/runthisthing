@@ -31,6 +31,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | Reporting | `askReport` | `src/client/popup.ts` |
 | Asking whose changes to keep | `askMerge` | `src/client/program/combine.ts` |
 | A menu | `openMenu`, `withMenu` | `src/client/menu.ts` |
+| A menu inside a menu | `withMenu` in another one's items | `src/client/menu.ts` |
 | A message | `tell` | `src/client/tell.ts` |
 | Sending something | `send`, `onSend`, `goTo` | `src/client/send.ts` |
 | A row where one is picked | `picks` | `src/client/page.ts` |
@@ -105,7 +106,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 - On phones, fit more by dropping words. Don't shrink things.
 - No boxes around content on phones. It goes edge to edge, with a line between things. New ones go in the list at the end of `ui.css`.
 - Everything works with the keyboard, and shows where you are.
-- **Writing something:** Enter is a new line and Shift+Enter sends it, for comments, posts and anything like them. `sends` in `send.ts` does it.
+- **Writing something:** Enter is a new line, Shift+Enter is two, and Ctrl+Enter sends it, for comments, posts and anything like them. `sends` in `send.ts` does it.
 - Check it in light and dark.
 
 `npm test` checks that these pieces are only made in one place, and that everything in the table is real.

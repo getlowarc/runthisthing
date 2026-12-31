@@ -15,7 +15,7 @@ You can do more than one. If someone is bullying you, report it and then block t
 
 You need to be signed in. Then look here:
 
-- **Programs** have a flag at the top. On a phone, it's in the **...** menu.
+- **Programs** have it in the **...** menu at the top.
 - **Comments, posts and profiles** have **Report** in their **...** menu.
 
 ![The report popup](report.png)

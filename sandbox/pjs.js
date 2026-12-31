@@ -78,6 +78,26 @@ const addressOf = (main, file) => {
 };
 
 // blocks is which block each line came from, when there are any
+/** Gives a canvas twice the pixels without the program knowing, so a banner's picture is sharp */
+const double = canvas => {
+  const pen = canvas.getContext("2d"), real = CanvasRenderingContext2D.prototype, reset = () => real.setTransform.call(pen, 2, 0, 0, 2, 0, 0);
+  const small = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d");
+  for (const side of ["width", "height"]) {
+    const { get, set } = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, side), size = canvas[side];
+    Object.defineProperty(canvas, side, { get: () => get.call(canvas) / 2, set: n => { set.call(canvas, n * 2); canvas.style[side] = n + "px"; reset(); } });
+    canvas[side] = size;
+  }
+  pen.resetTransform = reset;
+  pen.setTransform = (...to) => { reset(); if (typeof to[0] === "object") to = ["a", "b", "c", "d", "e", "f"].map(k => to[0][k]); if (to.length) real.transform.apply(pen, to); };
+  pen.getImageData = (x, y, w, h) => { const to = small(w, h); to.drawImage(canvas, x * 2, y * 2, w * 2, h * 2, 0, 0, w, h); return to.getImageData(0, 0, w, h); };
+  pen.putImageData = (data, x, y) => {
+    const from = small(data.width, data.height);
+    from.putImageData(data, 0, 0);
+    pen.save(); reset(); pen.globalAlpha = 1; pen.shadowColor = "transparent"; pen.globalCompositeOperation = "source-over";
+    pen.clearRect(x, y, data.width, data.height); pen.drawImage(from.canvas, x, y); pen.restore();
+  };
+};
+
 const runPjs = (main, list, blocks) => {
   const files = new Map(list), page = location.href.split(/[?#]/)[0], address = file => addressOf(main, file);
   const fail = ({ file, line, message }) => dispatchEvent(new ErrorEvent("error", { message, filename: address(file), lineno: line }));
@@ -101,6 +121,7 @@ const runPjs = (main, list, blocks) => {
   Processing.read = to => files.get(findFile(files, to, main));
   const sketch = new Processing.Sketch(p => { p.draw = () => {}; });
   sketch.options.globalKeyEvents = true;
+  if (window.name === "banner" && !all.is3D) double(document.querySelector("canvas"));
   const p = new Processing(document.querySelector("canvas"), sketch);
   p.angleMode = "degrees";
   // Firefox doesn't do this by itself, and then focused is never true

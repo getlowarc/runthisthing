@@ -54,7 +54,7 @@ let waiting: (() => void)[] = [], last = 0, asked = -Infinity, timer = 0;
 export const clearToasts = () => { waiting = []; document.querySelector(".toast-note")?.remove(); };
 
 // one at a time, and never over another message, a popup or your code
-const busy = () => document.hidden || isMenuOpen() || !!document.querySelector(".toast, dialog:modal") || /^\/program\/(new\b|[^/]+\/code\b)/.test(location.pathname);
+const busy = () => document.hidden || isMenuOpen() || !!document.querySelector(".toast, dialog:modal") || /^\/program\/(new\b|[^/]+(\/code)?\/?$)/.test(location.pathname);
 const next = () => {
   if (!busy()) waiting.shift()?.();
   timer = waiting.length ? window.setTimeout(next, 500) : 0;

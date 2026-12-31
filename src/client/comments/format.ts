@@ -12,6 +12,16 @@ md.core.ruler.push("smaller headings", state => {
   for (const t of state.tokens) if (t.type.startsWith("heading")) t.tag = `h${Math.min(6, +t.tag[1]! + 2)}`;
 });
 
+// Markdown drops extra blank lines. Here they stay, up to 5 in a row
+md.core.ruler.after("block", "gaps", state => {
+  const lines = state.src.split("\n");
+  state.tokens = state.tokens.flatMap((t, i) => {
+    let blank = 0;
+    if (i && !t.level && t.map && t.nesting >= 0) while (lines[t.map[0] - blank - 1]?.trim() === "") blank++;
+    return [...Array.from({ length: Math.min(blank, 5) - 1 }, () => Object.assign(new state.Token("html_block", "", 0), { content: "<p><br></p>\n" })), t];
+  });
+});
+
 // markdown-it skips over | by default, so spoilers would never be seen
 const stop = /[\n$%&*+\-:<=>@[\\\]^_`{}~|!]/g;
 md.inline.ruler.at("text", (state, silent) => {

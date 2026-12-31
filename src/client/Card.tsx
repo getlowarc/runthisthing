@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "./editor/Icon.tsx";
 import * as icons from "./icons.ts";
 import { avatar, typeIcon } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
-import { nickClass, splitEmoji } from "../effects.ts";
+import { colorOf, nickClass, splitEmoji } from "../effects.ts";
 
 export type CardInfo = { id?: string; name: string; by: string; byNick?: string; img: string; type?: string | null; url: string; likes?: number; forks?: number; developers?: number; private?: number };
 /** Without onPin it only shows that it's pinned */
@@ -27,7 +27,7 @@ export const Picks = <T extends string>({ label, words, now, onPick }: { label: 
 );
 
 export const Nick = ({ text, effect }: { text: string; effect?: string }) => effect
-  ? <span className={nickClass(effect)}>{splitEmoji(text).map((part, i) => i % 2 ? <i key={i}>{part}</i> : part)}</span>
+  ? <span className={nickClass(effect)} style={{ "--own": colorOf(effect) || undefined } as CSSProperties}>{splitEmoji(text).map((part, i) => i % 2 ? <i key={i}>{part}</i> : part)}</span>
   : text;
 
 export const PersonLink = ({ name, nick, effect, className }: { name: string; nick?: string; effect?: string; className?: string }) => <>

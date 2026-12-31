@@ -26,9 +26,10 @@ export default async (swap: Swap) => {
     reported: data.reported, report: (reason, details) => saveReport(data.who.name, reason, details),
     pin: async (id, on) => (await api(`/programs/${id}/pin`, {}, on ? "PUT" : "DELETE")).error,
     save: async ({ nick, bio, effect, img, banner }) => {
-      const { data, error } = await api("/me", { nick, bio, effect, picture: programOf(img), banner: programOf(banner) }, "PUT");
+      const { data: saved, error } = await api("/me", { nick, bio, effect, picture: programOf(img), banner: programOf(banner) }, "PUT");
+      if (!error && banner !== data.who.banner) await import("../program/banner.ts").then(m => m.sharpen(banner ?? "", data.who.banner)).catch(() => {});
       if (!error) show(await getMe());
-      return { data, error };
+      return { data: saved, error };
     },
   });
 };

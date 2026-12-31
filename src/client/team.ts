@@ -70,7 +70,11 @@ export default async (swap: Swap) => {
     if (await ask(`<h2>Edit Your Team</h2>${images.html}
       <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(t.bio)}</textarea></label>${joinPicks(!!t.open)}${buttons("Save")}`, {
       wide: true, fill: images.fill,
-      save: async get => (await api(at, { bio: get("bio"), open: !!get("open"), picture: programOf(get("img")), banner: programOf(get("banner")) }, "PATCH")).error,
+      save: async get => {
+        const { error } = await api(at, { bio: get("bio"), open: !!get("open"), picture: programOf(get("img")), banner: programOf(get("banner")) }, "PATCH");
+        if (!error && get("banner") !== (t.banner ?? "")) await import("./program/banner.ts").then(m => m.sharpen(get("banner"), t.banner)).catch(() => {});
+        return error;
+      },
     })) again();
   };
 

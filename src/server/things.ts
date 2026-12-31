@@ -8,8 +8,8 @@ import { hide } from "./pictures.ts";
 
 /** SQL for who can use what moderators get, which takes two-step sign-in */
 export const moderators = `(SELECT person FROM moderators JOIN "user" ON "user".id = person WHERE twoFactorEnabled = 1)`;
-/** SQL for someone's nickname effect, while their upgrade lasts. The moderator color goes away once they aren't one */
-export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000 AND (${o}.effect NOT LIKE 'mod%' OR ${o}.id IN ${moderators}), ${o}.effect, '')`;
+/** SQL for someone's nickname effect, while their upgrade lasts. The moderator one goes away once they aren't one */
+export const effectOf = (o: string) => `iif(${o}.paid > unixepoch() * 1000 AND (${o}.effect <> 'mod' OR ${o}.id IN ${moderators}), ${o}.effect, '')`;
 
 const number = "x.id = CAST(?1 AS INTEGER)", text = "substr(x.text, 1, 140)";
 

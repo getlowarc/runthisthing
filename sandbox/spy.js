@@ -2,6 +2,9 @@
 // ponytail: video calls ignore the rules in _headers and give away your IP address, so they're gone. A page inside the
 // program can still get them back. No browser has a rule against that yet
 const spy = () => {
+  /* RunThisThing names the window this while it draws a banner, which is twice as sharp */
+  const isBanner = window.name === "banner";
+  if (isBanner) Object.defineProperty(window, "devicePixelRatio", { value: 2 });
   delete window.RTCPeerConnection;
   delete window.webkitRTCPeerConnection;
   const send = data => parent.postMessage(data, "*");
@@ -104,7 +107,7 @@ const spy = () => {
     return img;
   };
   const shot = (from, w, h) => {
-    const scale = Math.min(1, 400 / Math.min(w, h), 1200 / Math.max(w, h));
+    const scale = isBanner ? Math.min(2, 2400 / Math.max(w, h)) : Math.min(1, 400 / Math.min(w, h), 1200 / Math.max(w, h));
     const out = document.createElement("canvas");
     out.width = w * scale;
     out.height = h * scale;
@@ -112,7 +115,7 @@ const spy = () => {
     pen.fillStyle = "#fff";
     pen.fillRect(0, 0, out.width, out.height);
     pen.drawImage(from, 0, 0, out.width, out.height);
-    return out.toDataURL("image/jpeg", .8);
+    return out.toDataURL("image/jpeg", isBanner ? .9 : .8);
   };
   const picture = async () => {
     let url = "", card;
@@ -124,7 +127,7 @@ const spy = () => {
       url = shot(canvas ?? await drawPage(w, h), w, h);
       /* cards are square and show the middle. That works for games, but pages get laid out again to fit */
       const side = Math.min(w, h), game = canvas || [...document.querySelectorAll("canvas")].some(c => c.clientWidth * c.clientHeight > w * h / 2);
-      if (!game && w !== h) card = shot(await drawPage(side, side), side, side);
+      if (!isBanner && !game && w !== h) card = shot(await drawPage(side, side), side, side);
     } catch {}
     send({ type: "picture", url, card });
   };
