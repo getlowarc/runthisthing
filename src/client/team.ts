@@ -8,7 +8,7 @@ import { saveFollow } from "./people/bond.ts";
 import { loadPosts, openNews } from "./news/News.tsx";
 import { askPost } from "./news/PostForm.tsx";
 import { pickImages, pickPeople, pickPrograms, programOf } from "./pick.ts";
-import { ask, askReport, buttons, joinPicks, sure } from "./popup.ts";
+import { ask, askInvite, askReport, buttons, joinPicks, sure } from "./popup.ts";
 import { goTo, send } from "./send.ts";
 import { copyLink, tell } from "./tell.ts";
 import { again, untilLeave } from "./visit.ts";
@@ -34,10 +34,7 @@ export default async (swap: Swap) => {
   document.title = t.name;
   $("who").querySelector(".avatar")?.remove(); // an empty one, from pages.ts
   $("who").insertAdjacentHTML("afterbegin", avatar(t.name, t.img));
-  if (t.banner) {
-    $("top").classList.add("has-banner");
-    $("top").insertAdjacentHTML("afterbegin", `<img class="profile-banner" src="${esc(t.banner)}" alt="">`);
-  }
+  if (t.banner) $("top").insertAdjacentHTML("afterbegin", `<img class="profile-banner" src="${esc(t.banner)}" alt="">`);
   $("name").textContent = t.name;
   $("bio").textContent = t.bio;
   $("bio").hidden = !t.bio;
@@ -48,8 +45,7 @@ export default async (swap: Swap) => {
   // small screens only show the icon
   const button = (word: string, symbol: string, more: string, kind = "btn-second") => `<button class="btn ${kind} can-load" aria-label="${word}" title="${word}" ${more}><span>${icon(symbol)}<span class="word">${word}</span></span></button>`;
   const follow = rank && !t.following ? "" : `<button class="btn btn-second can-load" id="follow"><span>${t.following ? "Unfollow" : "Follow"}</span></button>`;
-  $("do").insertAdjacentHTML("afterbegin", follow + (rank === 3 ? button("Edit", "pencil", `id="edit"`) : rank ? t.invited ? button("Lead the Team", "check", `id="join"`, "btn-main") + button("Decline", "x", `id="no"`) : ""
-    : t.invited ? button("Join", "check", `id="join"`, "btn-main") + button("Decline", "x", `id="no"`)
+  $("do").insertAdjacentHTML("afterbegin", follow + (rank === 3 ? button("Edit", "pencil", `id="edit"`) : t.invited ? `<button class="btn btn-main" id="answer" aria-haspopup="dialog"><span>Answer</span></button>` : rank ? ""
     : t.asked && !t.open ? button("Cancel Request", "x", `id="undo"`)
     : button(t.open ? "Join" : "Ask to Join", "user-plus", `id="join"`, "btn-main")));
   $("options").onclick = () => {
@@ -64,8 +60,11 @@ export default async (swap: Swap) => {
   };
   if ($("join")) $("join").onclick = () => me.name ? go($("join"), "/join", {}) : location.href = "/account";
   if ($("follow")) $("follow").onclick = () => me.name ? go($("follow"), "/follow", {}, t.following ? "DELETE" : "PUT") : location.href = "/account";
-  if ($("undo")) $("undo").onclick = () => go($("undo"), `/requests/${encodeURIComponent(me.name!)}`, {}, "DELETE");
-  if ($("no")) $("no").onclick = () => go($("no"), `/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE");
+  if ($("undo")) $("undo").onclick = async () => await sure(`Cancel your request to join ${t.name}?`, "Cancel Request", { no: "Keep It", save: async () => (await api(`${at}/requests/${encodeURIComponent(me.name!)}`, {}, "DELETE")).error }) && again();
+  if ($("answer")) $("answer").onclick = async () => {
+    if (await askInvite(rank ? `Become the leader of ${t.name}?` : `Join ${t.name}?`, rank ? "Accept" : "Join",
+      async yes => (await (yes ? api(at + "/join", {}) : api(`${at}/invites/${encodeURIComponent(me.name!)}`, {}, "DELETE"))).error)) again();
+  };
   if ($("edit")) $("edit").onclick = async () => {
     const images = pickImages(t.programs, t);
     if (await ask(`<h2>Edit Your Team</h2>${images.html}

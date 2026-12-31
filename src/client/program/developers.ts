@@ -4,7 +4,7 @@ import { ago } from "../ago.ts";
 import { avatar, icon } from "../page.ts";
 import { pickPeople } from "../pick.ts";
 import { button, handle, link, make, person } from "./parts.ts";
-import { sure } from "../popup.ts";
+import { askInvite, sure } from "../popup.ts";
 import { send } from "../send.ts";
 import { tell } from "../tell.ts";
 
@@ -66,15 +66,12 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
   function answer() {
     const row = make("div", "invited"), words = make("p"), owner = people.find(p => p.isOwner)!, owning = people.some(p => p.name === me);
     words.append(person(owner.name, owner.nick, to.person(owner.name)), owning ? " wants you to be the owner" : " invited you");
-    const choice = (word: string, kind: string, path: string, method = "POST") => {
-      const b = button(word, kind, async () => {
-        if (await send(b, () => api(`/programs/${program.id}/${path}`, {}, method))) to.done();
-      });
-      return b;
-    };
-    const both = make("div", "program-do");
-    both.append(choice(owning ? "Accept" : "Join", "btn-main", "join"), owning ? choice("Decline", "btn-second", "owner", "DELETE") : choice("Decline", "btn-second", "leave"));
-    row.append(words, both);
+    const b = button("Answer", "btn-main", async () => {
+      if (await askInvite(owning ? `Become the owner of ${program.name}?` : `Join ${program.name}?`, owning ? "Accept" : "Join",
+        async yes => (await api(`/programs/${program.id}/${yes ? "join" : owning ? "owner" : "leave"}`, {}, !yes && owning ? "DELETE" : "POST")).error)) to.done();
+    });
+    b.ariaHasPopup = "dialog";
+    row.append(words, b);
     return row;
   }
 

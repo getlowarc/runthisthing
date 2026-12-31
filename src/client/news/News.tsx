@@ -15,9 +15,8 @@ import { best, followItems, status, strangers, type Bond } from "../people/bond.
 import { feed, type Item } from "./feed.ts";
 import { siteAvatar } from "../page.ts";
 import { askPost, PickProgram, site, teamPrograms } from "./PostForm.tsx";
-import { askReport, sure } from "../popup.ts";
+import { askInvite, askReport, sure } from "../popup.ts";
 import { mount } from "../mount.ts";
-import { send } from "../send.ts";
 import { again } from "../visit.ts";
 
 export type Post = Item & {
@@ -184,21 +183,21 @@ const Activity = ({ by, byNick, img, did, program, where, text, at, answer, owni
     <div className="comment-body">
       <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{where && program && " "}{program && <a href={program.url}><Picture img={program.img} type={program.type} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
-      {answer && <Answer answer={answer} owning={owning} gone={gone} />}
+      {answer && <Answer name={program?.name ?? ""} answer={answer} owning={owning} gone={gone} />}
     </div>
   </div>
 );
 
-function Answer({ answer, owning, gone }: { answer: NonNullable<Post["answer"]>; owning?: boolean; gone: () => void }) {
-  const reply = async (b: Element, yes: boolean) => {
-    if (!await send(b, async () => ({ error: await answer(yes) }))) return;
-    if (yes) tell(owning ? "You're the owner." : "Joined.", "good");
+function Answer({ name, answer, owning, gone }: { name: string; answer: NonNullable<Post["answer"]>; owning?: boolean; gone: () => void }) {
+  const reply = async () => {
+    const said = await askInvite(owning ? `Become the owner of ${name}?` : `Join ${name}?`, owning ? "Accept" : "Join", async yes => await answer(yes) || undefined);
+    if (!said) return;
+    if (said === "yes") tell(owning ? "You're the owner." : "Joined.", "good");
     gone();
   };
   return (
     <div className="program-do">
-      <button className="btn btn-main can-load" onClick={e => reply(e.currentTarget, true)}><span>{owning ? "Accept" : "Join"}</span></button>
-      <button className="btn btn-second can-load" onClick={e => reply(e.currentTarget, false)}><span>Decline</span></button>
+      <button className="btn btn-main" aria-haspopup="dialog" onClick={reply}><span>Answer</span></button>
     </div>
   );
 }

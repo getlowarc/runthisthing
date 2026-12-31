@@ -52,13 +52,14 @@ export const pickPrograms = ({ programs, ...more }: { title: string; word: strin
   draw: (p, picked) => card({ name: p.name, url: "", icon: typeIcon(p.type), img: p.img, picked }),
 });
 
-/** What's picked, then the buttons to change it. onPick gets nothing once it's taken off. name is what it says instead of the program's */
-export const pickRow = <P extends Program>(row: HTMLElement, { word, programs, now, name, onPick }: { word: string; programs: P[]; now?: P; name?: string; onPick: (p?: P) => void }) => {
+/** What's picked, then the buttons to change it. onPick gets nothing once it's taken off. name is what it says instead of the program's, and size goes under it */
+export const pickRow = <P extends Program>(row: HTMLElement, { word, programs, now, name, size, onPick }: { word: string; programs: P[]; now?: P; name?: string; size?: string; onPick: (p?: P) => void }) => {
   row.innerHTML = `<span class="cut"></span><button type="button" class="btn btn-second" aria-haspopup="dialog"></button><button type="button" class="btn btn-second" aria-label="Remove ${word}"><span>${icon("x")}Remove</span></button>`;
   const [text, pick, remove] = row.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
   const show = () => {
     text.textContent = now ? name ?? now.name : `No ${word.toLowerCase()} selected`;
     text.classList.toggle("quiet", !now);
+    if (size) text.insertAdjacentHTML("beforeend", `<small class="quiet">Best at ${size}</small>`);
     pick.innerHTML = `<span>${now ? icon("pencil") + "Change" : icon("plus") + "Add " + word}</span>`;
     pick.ariaLabel = `${now ? "Change" : "Add"} ${word}`;
     remove.hidden = !now;
@@ -80,13 +81,12 @@ export const pickImages = (all: Program[], who: { name: string; nick?: string; i
       const top = box.querySelector(".profile-top"), rows = box.querySelectorAll<HTMLElement>(".picked");
       if (!top) return;
       const show = () => {
-        top.classList.toggle("has-banner", !!now.banner);
         top.innerHTML = (now.banner && `<img class="profile-banner" src="${esc(now.banner)}" alt="">`) + `<div class="profile-who">${avatar(who.nick || who.name, now.img)}${name ? `<div class="profile-name" aria-hidden="true"><h1>${name(box)}</h1></div>` : ""}</div>`;
         if (some) for (const name of ["img", "banner"] as const) box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value = now[name];
       };
       if (some) (["img", "banner"] as const).forEach((name, i) => {
-        const word = ["Picture", "Banner"][i]!, img = now[name];
-        pickRow(rows[i]!, { word, name: word, programs, now: img ? { id: programOf(img), name: "", img } : undefined, onPick: p => { now[name] = p?.img ?? ""; show(); } });
+        const word = ["Picture", "Banner"][i]!, size = ["400 x 400", "1200 x 200"][i]!, img = now[name];
+        pickRow(rows[i]!, { word, name: word, size, programs, now: img ? { id: programOf(img), name: "", img } : undefined, onPick: p => { now[name] = p?.img ?? ""; show(); } });
       });
       if (name) box.addEventListener("input", show);
       show();
