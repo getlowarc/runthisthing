@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inOrder } from "../src/client/comments/score.ts";
+import { inOrder, mixIn } from "../src/client/comments/score.ts";
 import { feed, type Item } from "../src/client/news/feed.ts";
 
 const now = Date.now();
@@ -17,4 +17,10 @@ test("Trending in News is what people like, with best friends on top, but not fo
   const who = (best: string[]) => feed(all, best, now).map(p => p.by).join(" ");
   assert.match(who([]), /^loved quiet .*hated$/);
   assert.match(who(["fern"]), /^fern loved quiet /);
+});
+
+test("live comments don't undo votes, close what you opened, or lose what you're writing", () => {
+  const c = (id: string, more = {}): Parameters<typeof mixIn>[0][number] & { text: string } => ({ id, up: 0, down: 0, text: "old", ...more });
+  const now = mixIn([c("1", { vote: 1, blocked: false }), c("2"), c("3")], [c("1", { text: "new", up: 4, blocked: true }), c("4")], id => id === "2");
+  assert.deepEqual(now.map(x => [x.id, x.text, x.up, x.vote, x.blocked, !!x.fresh]), [["1", "new", 0, 1, false, false], ["4", "old", 0, undefined, undefined, true], ["2", "old", 0, undefined, undefined, false]]);
 });

@@ -3,6 +3,7 @@
 // ponytail: runs the whole query each time, save them in a table once it gets slow
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { roomOf } from "../live.ts";
 import { isHere } from "../things.ts";
 
 // D1 allows 5 parts in a UNION at most, so some are inside others. ?1 is you. A comment that's more than one kind is only in here once. Leaves out yourself, people you blocked, kinds you turned off, and muted posts and threads
@@ -64,6 +65,13 @@ export function notifications(db: D1Database, userId: (req: Request) => Promise<
         FROM removals WHERE person = ?1 ORDER BY created DESC LIMIT 50`).bind(me).all<{ at: number }>(),
       isHere(db, me)]);
     res.json([...results, ...removed].sort((a, b) => b.at - a.at).slice(0, 50));
+  });
+
+  // which room to wait in for new ones, see join in index.ts
+  router.get("/notifications/live", async (req, res) => {
+    const me = await userId(req);
+    if (!me) return void res.status(401).json({ error: "Sign in to see notifications." });
+    res.json({ room: roomOf(me) });
   });
 
   router.post("/notifications/seen", async (req, res) => {

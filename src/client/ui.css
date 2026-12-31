@@ -1180,6 +1180,7 @@ section:has(> .lessons) { margin-top: 24px; }
 .setting-fold { display: grid; gap: 12px; max-width: 400px; margin-top: 14px; animation: setting-open .18s ease-out; }
 .setting-fold > * { margin: 0; }
 .setting-do { display: flex; justify-content: end; gap: 8px; }
+@media (prefers-reduced-motion: no-preference) { .comment.is-fresh { animation: setting-open .3s; } }
 @keyframes setting-open { from { opacity: 0; translate: 0 -4px; } }
 @media (prefers-reduced-motion: reduce) { .setting-fold { animation: none; } }
 

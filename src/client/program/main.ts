@@ -6,6 +6,7 @@ import { card, cardGrid, sortHere, toCard } from "../cards.ts";
 import { keyFor, readDraft } from "../editor/draft.ts";
 import { isBlocks, mainKey } from "../editor/files.ts";
 import { $, esc, getMe, icon, personLink, show, typeIcon, typeNames, type Me } from "../page.ts";
+import { listen } from "../live.ts";
 import { profileOf } from "../people/bond.ts";
 import { createRunner } from "../runner.ts";
 import { askReport } from "../popup.ts";
@@ -32,6 +33,8 @@ const getProgram = (id: string) => {
   }
   return here(last.got);
 };
+
+const setTalk = (n: number) => { document.querySelector('.program-tabs [title="Discussion"] .quiet')!.textContent = n ? " " + n : ""; };
 
 // each one loads what it needs, then gives back what to do once box is on the page
 type Draw = (p: any, me: Me) => unknown;
@@ -67,7 +70,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
       if (error) tell(error);
       else openDiscussion(box, {
         user: me.name, nick: me.nick, img: me.img, owner: p.by, developers: p.canSave ? [me.name!] : [], start: comments, saveTo,
-        onCount: n => { document.querySelector('.program-tabs [title="Discussion"] .quiet')!.textContent = n ? " " + n : ""; },
+        onCount: setTalk,
       });
     };
   }],
@@ -158,6 +161,14 @@ export default async (swap: Swap) => {
   const files = readDraft(id === "new" ? p.kind : id)?.files ?? p.files; // with what you haven't saved
   docsTab(Object.keys(files));
   $("screen").replaceWith(box);
+  // so you can see someone's talking while you code
+  if (id !== "new" && p.canSave && !p.private && tab !== "discussion") {
+    const at = `/programs/${id}/comments`, { stop } = listen(at, async () => {
+      const { data, error } = await api(at);
+      if (!error) setTalk(data.filter((c: any) => !c.deleted).length);
+    });
+    onLeave(stop);
+  }
   await draw?.({ ...p, now: files }, me);
 };
 

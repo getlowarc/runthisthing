@@ -2,6 +2,7 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
 import { urgent } from "../../reasons.ts";
+import { poke, pokeTalk } from "../live.ts";
 import { networks } from "../networks.ts";
 import { allFine, checkSoon, known, picturesIn, show } from "../pictures.ts";
 import { keepCopy, linksOf, moderators, talksAt, things } from "../things.ts";
@@ -103,7 +104,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     if (copy === true && found) await keepCopy(db, kind, target);
 
     const tell = (what: string, text: string | null) => db.prepare("INSERT INTO removals (person, kind, what, reason, created) SELECT id, ?, ?, ?, ? FROM people WHERE id = ?").bind(what, text, open.reason, now, who ?? "");
-    const parent = kind === "comment" && remove ? (await db.prepare("SELECT parent FROM comments WHERE id = ?").bind(target).first<{ parent: number | null }>())?.parent ?? 0 : 0;
+    const at = kind === "comment" && remove ? await db.prepare("SELECT parent, program, post, lesson FROM comments WHERE id = ?").bind(target).first<{ parent: number | null; program: string | null; post: number | null; lesson: string | null }>() : null, parent = at?.parent ?? 0;
     const gone: Record<string, D1PreparedStatement[]> = {
       comment: [
         db.prepare("UPDATE comments SET text = '', deleted = 1, pinned = 0 WHERE id = ?").bind(target),
@@ -144,6 +145,8 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     ];
     if (held && !remove && !waiting) await allFine(db, target);
     if (work.length) await db.batch(work); // a vote that's still waiting has nothing else to do
+    if (remove || lock) poke(who);
+    if (at) at.program ? pokeTalk("program", at.program) : at.post ? pokeTalk("post", at.post) : pokeTalk("lesson", at.lesson);
     if (held && !remove && !waiting) checkSoon(db, target); // it might have been saved while it was hidden
     res.json({ waiting, ...block && { blocked: !!network } });
   });
@@ -186,6 +189,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
       ],
       db.prepare("DELETE FROM votes WHERE kind IN ('suspend', 'lift') AND target = ?").bind(id),
     ]);
+    if (yes && !lift) poke(id);
     res.json({});
   });
 

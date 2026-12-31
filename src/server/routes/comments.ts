@@ -1,6 +1,7 @@
 // Comments on programs, posts and lessons: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { pokeAll, pokeTalk, talkOf } from "../live.ts";
 import { counts, effectOf, mention, report, talksAt, tooNew, linked, yourOther } from "../things.ts";
 import { clean, typed } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
@@ -12,14 +13,14 @@ export const badText = (what: string) => `${what} are 1 to 2000 letters.`;
 
 // what's different between them. Only programs have developers. team is the teams it's on, and pins is who can pin
 const kinds = {
-  program: { from: "programs", owner: "p.owner", pins: "?3 = (SELECT owner FROM programs WHERE id = ?2)", team: "SELECT team FROM team_programs WHERE program = comments.program", develops: (program: string) => `EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ?3)` },
-  post: { from: "posts", owner: "p.author", pins: "?3 = (SELECT author FROM posts WHERE id = ?2)", team: "SELECT team FROM posts WHERE id = comments.post", develops: () => "0" },
-  lesson: { from: "(SELECT ?1 AS id)", owner: "NULL", pins: `?3 IN ${moderators}`, team: "NULL", develops: () => "0" },
+  program: { from: "programs", owner: "p.owner", pins: "?3 = (SELECT owner FROM programs WHERE id = ?2)", team: "SELECT team FROM team_programs WHERE program = comments.program", hears: "SELECT person FROM developers WHERE program = ?1", develops: (program: string) => `EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ?3)` },
+  post: { from: "posts", owner: "p.author", pins: "?3 = (SELECT author FROM posts WHERE id = ?2)", team: "SELECT team FROM posts WHERE id = comments.post", hears: "SELECT author AS person FROM posts WHERE id = ?1", develops: () => "0" },
+  lesson: { from: "(SELECT ?1 AS id)", owner: "NULL", pins: `?3 IN ${moderators}`, team: "NULL", hears: "", develops: () => "0" },
 };
 
 export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds, lessons?: () => Promise<string[]>) {
   const router = Router();
-  const { from, owner, pins, team, develops } = kinds[on];
+  const { from, owner, pins, team, hears, develops } = kinds[on];
   // no comments while it's private, not even for its developers. There aren't any private messages on here
   if (on === "program") router.param("on", (req, res, next, id) => onlyVisible(db, async () => undefined)(req, res, next, id));
   // only real ones, or people could talk where nobody would see it
@@ -45,6 +46,13 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     res.json(results);
   });
 
+  // which room to wait in for new ones, see join in index.ts
+  router.get("/:on/comments/live", async (req, res) => {
+    const found = await db.prepare(`SELECT id FROM ${from} WHERE id = ?1`).bind(req.params.on).first<{ id: unknown }>();
+    if (!found) return void res.status(404).json({ error: "It might have been deleted." });
+    res.json({ room: talkOf(on, found.id) });
+  });
+
   router.post("/:on/comments", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to comment." });
@@ -62,7 +70,10 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (${owner}, t.author)) -- they blocked you
       RETURNING id, created, (SELECT ${effectOf("o")} FROM people o WHERE o.id = comments.author) AS byEffect, ${badges}`).bind(req.params.on, parent, person, text, now).first();
     if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted." : `You can't comment here. It might have been deleted.` });
+    pokeTalk(on, req.params.on);
     await mention(db, "comment", made.id, text);
+    const told = parent ? "SELECT author AS person FROM comments WHERE id = ?1 OR parent = ?1" : hears;
+    if (told) await pokeAll(db, `SELECT person FROM (${told}) WHERE person <> ?2`, parent ?? req.params.on, person);
     res.status(201).json({ ...made, text });
   });
 
@@ -96,6 +107,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     } else return void res.status(400).json({ error: "That request doesn't look right." });
 
     if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
+    if (vote === undefined && muted === undefined) pokeTalk(on, req.params.on); // votes would be a lot of loading for one number
     if (text !== undefined) await mention(db, "comment", id, textFrom(text));
     res.json(text === undefined ? {} : { text: textFrom(text) });
   });
@@ -109,6 +121,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
       clear, clear, // the second time gets the gap above it
     ]);
     if (!gone!.meta.changes) return void res.status(403).json({ error: "You can't delete that. It might be gone already." });
+    pokeTalk(on, where);
     res.json({});
   });
 

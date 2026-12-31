@@ -7,6 +7,7 @@ import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
 import { emptyTrash, useFiles } from "./blobs.ts";
 import { cleanInvite, invites } from "./invites.ts";
+import { useRooms } from "./live.ts";
 import { networks } from "./networks.ts";
 import { checkRest, usePictures, useScanner } from "./pictures.ts";
 import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
@@ -61,6 +62,7 @@ const really = async (req: Request) => await switched(req) && (await seatOf(req)
 useFiles(env.FILES);
 usePictures(local || !env.AI ? undefined : (model, input) => env.AI!.run(model, input), waitUntil);
 useScanner(local || !env.THUMBS ? undefined : { bucket: env.THUMBS, url: "https://thumbs.runthisthing.com/" });
+useRooms(room => waitUntil(env.ROOMS?.getByName(room).poke().catch(console.error) ?? Promise.resolve()));
 const app = express();
 app.disable("x-powered-by");
 
@@ -140,11 +142,23 @@ app.use(onError);
 app.listen(3000);
 const node = httpServerHandler({ port: 3000 });
 
+/** Puts a tab in the room for what it's looking at. The normal request decides if they can be there, and which room it is */
+async function join(req: globalThis.Request, ...rest: unknown[]) {
+  if (!env.ROOMS || req.headers.get("origin") !== env.SITE) return new Response(null, { status: 403 }); // browsers let any site open these
+  const headers = new Headers(req.headers);
+  for (const name of ["upgrade", "connection"]) headers.delete(name);
+  const res: Response = await (node as { fetch: Function }).fetch(new Request(req.url, { headers }), ...rest);
+  return res.ok ? env.ROOMS.getByName((await res.json() as { room: string }).room).fetch(req) : res;
+}
+
+export { Room } from "./room.ts";
+
 // Mississippi and Tennessee want age checks and parent consent for every account, so no sign-ups from there for now.
 // The UK (GB) wants risk assessments, and maybe age checks from May 2027
 const closed = new Set(["US-MS", "US-TN"]);
 export default {
   async fetch(req: globalThis.Request & { cf?: { country?: string; regionCode?: string } }, ...rest: unknown[]) {
+    if (req.headers.get("upgrade") === "websocket" && new URL(req.url).pathname.endsWith("/live")) return join(req, ...rest);
     const signingUp = () => req.url.includes("/api/auth/sign-up") || req.url.includes("/api/auth/sign-in/social") && req.clone().json().then((b: any) => !!b?.requestSignUp, () => false);
     if ((req.cf?.country === "GB" || closed.has(`${req.cf?.country}-${req.cf?.regionCode}`)) && await signingUp()) {
       return Response.json({ message: "You can't make an account from your state or country right now." }, { status: 403 });

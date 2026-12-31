@@ -3,6 +3,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type RequestHandler } from "express";
 import type { Email } from "../email.ts";
+import { poke } from "../live.ts";
 import { img } from "./programs.ts";
 
 export type Seat = { session: string; person: string; acting?: string | null };
@@ -114,6 +115,7 @@ export function switching(db: D1Database, seatOf: SeatOf, { site, send }: { site
     const { meta } = await db.prepare(`INSERT INTO switchers (account, person) SELECT o.id, value FROM json_each(?2) JOIN people o ON o.id = ?1
       WHERE (SELECT count(*) FROM (SELECT person FROM switchers WHERE account = ?1 UNION SELECT value FROM json_each(?2))) <= ${most} ON CONFLICT DO UPDATE SET person = excluded.person`).bind(me, JSON.stringify(who.map(p => p.id))).run();
     if (!meta.changes) return void res.status(403).json({ error: `You can add up to ${most} people.` });
+    poke(...who.map(p => p.id));
     res.status(201).json({});
   });
   router.delete("/switchers/:name", async (req, res) => {

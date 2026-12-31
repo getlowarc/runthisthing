@@ -10,6 +10,8 @@
     { "binding": "THUMBS", "bucket_name": "runthisthing-thumbs" }], // at thumbs.runthisthing.com, everything goes after a day. See scan in pictures.ts
   "ai": { "binding": "AI" }, // checks pictures, see pictures.ts. On your own computer, --local turns it off
   "triggers": { "crons": ["*/5 * * * *", "0 9 * * *"] }, // urgent reports, and the daily cleanup
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] }, // live comments and notifications, see live.ts
+  "migrations": [{ "tag": "rooms", "new_sqlite_classes": ["Room"] }],
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@runthisthing.com"] }],
   "vars": { "SITE": "https://runthisthing.com", "GITHUB_ID": "Ov23lijaNbQVRToCbUCN" }, // the client ids are public, the secrets are set in Cloudflare
   "routes": [{ "pattern": "runthisthing.com", "custom_domain": true }],

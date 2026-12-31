@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
 import { canTurnOff, newsKinds } from "../../noteKinds.ts";
+import { poke } from "../live.ts";
 import { counts, effectOf, isHere, moderators, onlineTo, report, talksAt, things } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { by, canSee, card, has, hidden, img, newImg, searchFrom, type } from "./programs.ts";
@@ -256,6 +257,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       db.prepare("UPDATE follows SET best = 0 WHERE person = ? AND follows = ? AND ? < 2").bind(them.id, me, level),
     ]);
     if (level && !done!.meta.changes) return void res.status(403).json({ error: level === 2 ? "You have to follow each other first." : "You can't follow them." });
+    if (level) poke(them.id);
     res.json({});
   });
 

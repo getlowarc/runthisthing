@@ -120,5 +120,5 @@ export default defineConfig(({ command }) => command === "build" ? {
     rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
 } : {
   plugins: [programs, react(), names, licenses],
-  server: { open: true, proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too
+  server: { open: true, proxy: { "/api": { target: "http://localhost:8787", changeOrigin: true, ws: true } } }, // needs npm run server too
 });

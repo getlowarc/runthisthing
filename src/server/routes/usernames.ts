@@ -3,6 +3,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
+import { pokeAll } from "../live.ts";
 import { things } from "../things.ts";
 import { needed } from "../votes.ts";
 import { badText, textFrom } from "./comments.ts";
@@ -69,6 +70,7 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
     ]);
     if (!voted!.meta.changes) return void res.status(403).json({ error: "It's already decided, or you can't vote on it." });
     if (declined!.meta.changes) await db.prepare("INSERT INTO removals (person, kind, what, created) SELECT person, 'no-name', name, ?2 FROM username_requests WHERE id = ?1").bind(id, now).run();
+    if (declined!.meta.changes) await pokeAll(db, "SELECT person FROM username_requests WHERE id = ?", id);
     if (approved!.meta.changes) try {
       const owner = await db.prepare(`SELECT u.email, r.name FROM username_requests r JOIN "user" u ON u.id = r.owner WHERE r.id = ?`).bind(id).first<{ email: string; name: string }>();
       await send(owner!.email, {

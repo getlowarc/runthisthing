@@ -1,6 +1,7 @@
 // Notifications, in the bell's list and as they come in
 import { lessonAt } from "../address.ts";
 import { call } from "./account/account.ts";
+import { listen } from "./live.ts";
 import { isMenuOpen } from "./menu.ts";
 import { $, ago, esc, setUnread, type Me } from "./page.ts";
 import { profileOf } from "./people/bond.ts";
@@ -48,7 +49,7 @@ const noteToast = (n: Note) => {
 };
 
 const minute = 60000, most = 3;
-let waiting: (() => void)[] = [], last = 0, asked = -Infinity, timer = 0;
+let waiting: (() => void)[] = [], last = 0, asked = -Infinity, timer = 0, news = false;
 
 /** For when you open the bell, since they're all in there */
 export const clearToasts = () => { waiting = []; document.querySelector(".toast-note")?.remove(); };
@@ -61,11 +62,12 @@ const next = () => {
 };
 
 // it's also how the site knows you're online, so it runs with every pop-up off too
-// ponytail: loads the whole list each minute. Needs its own small request once lots of people are on
+// ponytail: loads the whole list each time. Needs its own small request once lots of people are on
 const popsOff = (me: Me) => { const off: string[] = JSON.parse(me.notesOff ?? "[]"); return (kind: string) => off.includes(kind) || off.includes("pop-" + kind); };
 async function check(me?: Me) {
-  if (!me?.name || document.hidden || isMenuOpen() || performance.now() - asked < 15000) return;
+  if (!me?.name || document.hidden || isMenuOpen() || performance.now() - asked < (news ? 1000 : 15000)) return;
   asked = performance.now();
+  news = false;
   const { data, error } = await call("/notifications");
   if (error || isMenuOpen()) return;
   const list: Note[] = data, unread = list.filter(n => n.new);
@@ -86,7 +88,23 @@ async function check(me?: Me) {
 
 export const watchNotes = (me: () => Me | undefined) => {
   const go = () => void check(me());
-  setTimeout(go, 2000);
-  setInterval(go, minute);
+  let live: ReturnType<typeof listen> | undefined, who: string | undefined;
+  const heard = () => {
+    news = true;
+    go();
+    if (news && !document.hidden) setTimeout(() => news && heard(), 2000); // the bell's list was open
+  };
+  const start = () => { // it's a different room if you switch
+    const name = me()?.name;
+    if (name === who) return;
+    live?.stop();
+    live = (who = name) ? listen("/notifications", heard) : undefined;
+  };
+  setTimeout(() => { start(); go(); }, 2000);
+  setInterval(() => {
+    start();
+    // being online runs out after 3 minutes, so this can't be any slower. See onlineTo
+    if (performance.now() - asked > (live?.on() ? 2.4 : .9) * minute) go();
+  }, minute / 2);
   document.addEventListener("visibilitychange", go);
 };
