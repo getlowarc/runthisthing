@@ -6,6 +6,7 @@ import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { merge } from "../../client/program/merge.ts";
 import { addBlob, blobId, codeBlob, pictureBlob, readCode, readPicture, upload } from "../blobs.ts";
 import { scan, onPage, checkSaved, checkSoon, hide as hideIt, show, unchecked } from "../pictures.ts";
+import { poke, pokeAll } from "../live.ts";
 import { counts, onlineTo, report, linked, yourOther } from "../things.ts";
 import { privateId, privateName, slug } from "../../address.ts";
 import { moderators } from "./reports.ts";
@@ -285,6 +286,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const made = await make(root).catch(error => { if (!root) throw error; return make(); });
     if (!made.meta.changes) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     checkSoon(db, id);
+    await pokeAll(db, "SELECT person FROM developers WHERE program = ? AND person <> ?", from, person);
     res.status(201).json({ id, updated: now });
   });
 
@@ -347,6 +349,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       ON CONFLICT (fork) WHERE closed IS NULL DO UPDATE SET person = ?3, note = ?4, code = excluded.code, updated = max(?5, updated + 1) RETURNING id`)
       .bind(from.program, fork, person, note, Date.now()).first<{ id: number }>();
     if (!sent) return void res.status(403).json({ error: "You can't send suggestions here." });
+    await pokeAll(db, "SELECT person FROM developers WHERE program = ? AND person <> ?", from.program, person);
     res.status(201).json({ program: from.program, id: sent.id });
   });
 
@@ -412,6 +415,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     if (already) return void res.status(409).json({ error: `${already.name} is already a collaborator.` });
     if (who[0]!.total + who.filter(p => !p.invited).length > 50) return void res.status(400).json({ error: "A program can have 50 collaborators." });
     await db.prepare("INSERT INTO invites (program, person, created) SELECT ?1, value, ?3 FROM json_each(?2) WHERE value NOT IN (SELECT person FROM developers WHERE program = ?1) ON CONFLICT DO NOTHING").bind(id, JSON.stringify(who.map(p => p.id)), Date.now()).run();
+    poke(...who.map(p => p.id));
     res.status(201).json({});
   });
 
@@ -424,6 +428,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, o.id) AND blocked IN (?3, o.id))`).bind(id, String(req.body?.name ?? ""), me).first<{ id: string }>();
     if (!who) return void res.status(403).json({ error: "You can't make them the owner." });
     await db.batch([db.prepare(offers).bind(id), db.prepare("INSERT INTO invites (program, person, created) VALUES (?, ?, ?)").bind(id, who.id, Date.now())]);
+    poke(who.id);
     res.json({});
   });
   router.delete("/:id/owner", async (req, res) => {

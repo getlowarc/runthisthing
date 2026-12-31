@@ -4,6 +4,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { Response } from "express";
 import { hides, saved } from "../reasons.ts";
 import { readCode, readPicture } from "./blobs.ts";
+import { pokeAll } from "./live.ts";
 import { hide } from "./pictures.ts";
 
 /** SQL for who can use what moderators get, which takes two-step sign-in */
@@ -43,11 +44,12 @@ export const tooNew = "New accounts can't comment or post yet.";
 
 /** Tells the first 10 people a comment or post names. After an edit, only the new ones */
 export async function mention(db: D1Database, on: "comment" | "post", id: unknown, text: string) {
-  const names = JSON.stringify(namesIn(text).slice(0, 10)), who = "(SELECT id FROM people WHERE name IN (SELECT value FROM json_each(?2)))";
+  const names = JSON.stringify(namesIn(text).slice(0, 10)), who = "(SELECT id FROM people WHERE name IN (SELECT value FROM json_each(?2)))", now = Date.now();
   await db.batch([
     db.prepare(`UPDATE mentions SET gone = person NOT IN ${who} WHERE ${on} = ?1`).bind(id, names),
-    db.prepare(`INSERT INTO mentions (person, ${on}, created) SELECT id, ?1, ?3 FROM people WHERE id IN ${who} ON CONFLICT DO NOTHING`).bind(id, names, Date.now()),
+    db.prepare(`INSERT INTO mentions (person, ${on}, created) SELECT id, ?1, ?3 FROM people WHERE id IN ${who} ON CONFLICT DO NOTHING`).bind(id, names, now),
   ]);
+  if (names !== "[]") await pokeAll(db, `SELECT person FROM mentions WHERE ${on} = ? AND created = ?`, id, now);
 }
 
 /** Saves a locked copy, if it's still there and has an open report. Skips ones that are already saved */

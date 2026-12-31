@@ -2,6 +2,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { urgent } from "../reasons.ts";
 import type { Email } from "./email.ts";
+import { poke } from "./live.ts";
 import { wait } from "./routes/usernames.ts";
 
 const day = 86400000;
@@ -43,6 +44,7 @@ export async function giveUsernames(db: D1Database, now = Date.now()) {
         db.prepare("DELETE FROM verification WHERE identifier IN ('username:' || ?, 'username:' || ?)").bind(owner, person),
       ],
     ]);
+    poke(person, owner);
   }
 }
 

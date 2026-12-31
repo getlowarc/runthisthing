@@ -1,6 +1,7 @@
 // Teams: the leader picks captains and edits or deletes the team, captains invite, let in and remove members
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request, type Response } from "express";
+import { poke, pokeAll } from "../live.ts";
 import { onlineTo, report } from "../things.ts";
 import { badName, clean, isBad } from "../words.ts";
 import { card, img, newImg } from "./programs.ts";
@@ -121,6 +122,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
       db.prepare("INSERT INTO team_members (team, person, let_in) SELECT team, person, ?3 FROM team_requests WHERE team = ?1 AND person IN (SELECT value FROM json_each(?2))").bind(team.id, ids, team.me),
       db.prepare("INSERT INTO team_invites (team, person) SELECT ?1, value FROM json_each(?2) WHERE value NOT IN (SELECT person FROM team_members WHERE team = ?1) ON CONFLICT DO NOTHING").bind(team.id, ids),
     ]);
+    poke(...who.map(p => p.id));
     res.status(201).json({});
   });
 
@@ -143,6 +145,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
       AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, o.id) AND blocked IN (?3, o.id))`).bind(team.id, String(req.body?.name ?? ""), team.me).first<{ id: string }>();
     if (!who) return void res.status(403).json({ error: "You can't make them the leader." });
     await db.batch([db.prepare(offers).bind(team.id), db.prepare("INSERT INTO team_invites (team, person) VALUES (?, ?)").bind(team.id, who.id)]);
+    poke(who.id);
     res.json({});
   });
 
@@ -170,6 +173,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     ]);
     const now = await db.prepare("SELECT EXISTS (SELECT 1 FROM team_members WHERE team = ?1 AND person = ?2) AS joined, EXISTS (SELECT 1 FROM team_requests WHERE team = ?1 AND person = ?2) AS asked").bind(team.id, team.me).first<{ joined: number; asked: number }>();
     if (!now!.joined && !now!.asked) return void res.status(403).json({ error: "You can't join this team." });
+    if (now!.asked) await pokeAll(db, "SELECT person FROM team_members WHERE team = ? AND role <> 'member'", team.id);
     res.json({ joined: !!now!.joined });
   });
 
@@ -178,6 +182,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     if (!team || team.rank < 2) return void res.status(403).json({ error: "Only the leader and captains can let people in." });
     const { meta } = await db.prepare("INSERT INTO team_members (team, person, let_in) SELECT team, person, ?3 FROM team_requests WHERE team = ?1 AND person = (SELECT id FROM people WHERE name = ?2)").bind(team.id, req.params.person, team.me).run();
     if (!meta.changes) return void res.status(404).json({ error: "They're not asking anymore." });
+    await pokeAll(db, "SELECT id AS person FROM people WHERE name = ?", req.params.person);
     res.json({});
   });
 

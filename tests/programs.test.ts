@@ -19,6 +19,7 @@ import { programs } from "../src/server/routes/programs.ts";
 import { randomBytes } from "node:crypto";
 import { money, prices, saving } from "../src/promos.ts";
 import { apply, changes, emptyTrash, readCode, useFiles } from "../src/server/blobs.ts";
+import { useRooms } from "../src/server/live.ts";
 import { checkRest, scan, usePictures, useScanner } from "../src/server/pictures.ts";
 import { progress } from "../src/server/routes/progress.ts";
 import { quizzes } from "../src/server/routes/quizzes.ts";
@@ -1942,9 +1943,9 @@ test("private programs don't show up anywhere", async () => {
 
   const gets: Record<string, string[]> = {
     "programs.ts": ["/at/orbitkid/secretname", "/", "/?q=secret", "/?sort=top", "/?sort=recent", "/?type=webpage", "/liked", "/invites", `/${id}`, `/${fork}/original`, `/${id}/original`, `/${id}/thumb`, `/${id}/forks`, `/${fork}`, `/${fork}/forks`, `/${id}/suggestions`, `/${id}/suggestions/${sent}`, `/${id}/developers`, `/${id}/versions`, `/${id}/versions/${version}`, `/${back}`, `/${born.id}`],
-    "comments.ts": [`/${id}/comments`], "posts.ts": ["/posts", "/posts/activity", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
+    "comments.ts": [`/${id}/comments`, `/${id}/comments/live`], "posts.ts": ["/posts", "/posts/activity", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
     "people.ts": ["/me", "/me/hidden", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
-    "notifications.ts": ["/notifications"], "teams.ts": ["/teams", "/teams/Rockets"], "switching.ts": ["/switch"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
+    "notifications.ts": ["/notifications", "/notifications/live"], "teams.ts": ["/teams", "/teams/Rockets"], "switching.ts": ["/switch"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
     "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", "/new-people", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/sign-ups", "/dev/promos", "/dev/invites"],
   };
@@ -2991,4 +2992,25 @@ test("deleting from a folder that's only different by its capitals doesn't get i
   const files = new Map([["index.html", ""], ["Foo/a.js", ""], ["foo/b.js", ""]]);
   assert.equal(filesError([...remove(files, "foo/b.js")]), undefined);
   assert.ok(remove(remove(files, "foo/b.js"), "Foo/a.js").has("Foo/")); // an empty folder still stays
+});
+
+test("comments and notifications poke the right tabs", async () => {
+  const { call, close } = await start(), rang: string[] = [];
+  useRooms(room => { rang.push(room); });
+  const after = async (...about: Parameters<typeof call>) => { rang.length = 0; const { status, data } = await call(...about); assert.ok(status < 300, `${status} ${about[1]}`); return { data, rang: rang.toSorted() }; };
+  const { id } = (await call("POST", "/", "a", { name: "x", files })).data, talk = "program " + id, at = `/${id}/comments`;
+  const first = await after("POST", at, "b", { text: "hi" });
+  assert.deepEqual(first.rang, ["person a", talk]);
+  assert.deepEqual((await after("POST", at, "a", { text: "hey @newperson", parent: first.data.id })).rang, ["person b", "person c", talk]);
+  assert.deepEqual((await after("POST", at, "a", { text: "my own" })).rang, [talk]);
+  assert.deepEqual((await after("PATCH", `${at}/${first.data.id}`, "b", { text: "hello" })).rang, [talk]);
+  assert.deepEqual((await after("PATCH", `${at}/${first.data.id}`, "c", { vote: 1 })).rang, []);
+  assert.deepEqual((await after("DELETE", `${at}/${first.data.id}`, "b")).rang, [talk]);
+  assert.deepEqual((await after("PUT", "/people/orbitkid/follow", "b", { level: 1 })).rang, ["person a"]);
+  assert.deepEqual((await after("PUT", "/people/orbitkid/follow", "b", { level: 0 })).rang, []);
+  assert.deepEqual((await after("POST", `/${id}/fork`, "c", {})).rang, ["person a"]);
+  // which room you get
+  assert.deepEqual([(await call("GET", at + "/live")).data.room, (await call("GET", "/notifications/live", "b")).data.room, (await call("GET", "/notifications/live")).status, (await call("GET", "/nope/comments/live")).status], [talk, "person b", 401, 404]);
+  useRooms(() => {});
+  close();
 });

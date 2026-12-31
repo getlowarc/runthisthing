@@ -6,6 +6,7 @@ import { ago } from "../ago.ts";
 import { Avatar, PersonLink, Picks } from "../Card.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
+import { listen } from "../live.ts";
 import { openMenu, type Item } from "../menu.ts";
 import { talksAt } from "../page.ts";
 import { askReport, sure } from "../popup.ts";
@@ -13,7 +14,7 @@ import { copyLink, tell } from "../tell.ts";
 import { CommentBox } from "./CommentBox.tsx";
 import { stopEditing, Text, VoteBar, Votes } from "./parts.tsx";
 import { voteBar } from "./settings.ts";
-import { inOrder, sorts, type Scored } from "./score.ts";
+import { inOrder, mixIn, sorts, type Scored } from "./score.ts";
 import { mount } from "../mount.ts";
 import { again } from "../visit.ts";
 
@@ -35,6 +36,7 @@ export type Comment = Scored & {
   blocked?: boolean;
   developer?: boolean;
   team?: boolean;
+  fresh?: boolean; // came in while you were here
 };
 type Props = { user?: string; nick?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; canPin?: boolean; onCount?: (n: number) => void; saveTo?: string; img?: string };
 type Change = (id: string, to: Partial<Comment>) => Promise<string>;
@@ -49,7 +51,6 @@ export async function loadComments(from: string): Promise<{ comments: Comment[];
 }
 
 // Without saveTo it only changes this page
-// TODO: new comments need a Durable Object to show up live
 export function Discussion({ user, nick, owner, developers, start, ownerIs = "owner", canPin = !!user && user === owner, onCount, saveTo, img }: Props) {
   const [all, setAll] = useState(start);
   const [sort, setSort] = useState(sorts[0]!);
@@ -72,7 +73,25 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
 
   useEffect(() => { onCount?.(all.filter(c => !c.deleted).length); }, [all]);
 
-  const send = async (path: string, body: object, method: string) => saveTo ? api(saveTo + path, body, method) : { data: {} as any, error: "" };
+  const sent = useRef(0); // goes up when you send something and again when it's done
+  const send = async (path: string, body: object, method: string) => {
+    if (!saveTo) return { data: {} as any, error: "" };
+    sent.current++;
+    const got = await api(saveTo + path, body, method);
+    sent.current++;
+    return got;
+  };
+  useEffect(() => {
+    if (!saveTo) return;
+    let gone = false;
+    const writing = (id: string) => [...document.querySelectorAll<HTMLTextAreaElement>(`#comment-${CSS.escape(id)} textarea`)].some(t => t.value.trim());
+    const live = listen(saveTo, async () => {
+      let before: number, got: Awaited<ReturnType<typeof loadComments>>;
+      do { before = sent.current; got = await loadComments(saveTo); } while (before !== sent.current); // or it could undo what you just did
+      if (!gone && !got.error) setAll(old => mixIn(old, got.comments, writing));
+    });
+    return () => { gone = true; live.stop(); };
+  }, []);
   const set = (id: string, to: Partial<Comment>) => setAll(old => old.map(c => c.id === id ? { ...c, ...to } : c));
   const change: Change = async (id, to) => {
     const before = all.find(c => c.id === id)!;
@@ -186,7 +205,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
 
   const hidden = c.deleted ? "This comment was deleted." : c.blocked ? "You blocked this person." : c.reported ? "You reported this comment." : "";
   return (
-    <article ref={box} className={"comment" + (c.id === target ? " is-target" : "")} id={"comment-" + c.id} aria-label={hidden || "Comment by " + shown}>
+    <article ref={box} className={"comment" + (c.id === target ? " is-target" : "") + (c.fresh ? " is-fresh" : "")} id={"comment-" + c.id} aria-label={hidden || "Comment by " + shown}>
       <Avatar name={hidden ? "" : shown} img={hidden ? "" : c.img} who={hidden ? undefined : c.by} />
       <div className="comment-body">
         {hidden ? (
