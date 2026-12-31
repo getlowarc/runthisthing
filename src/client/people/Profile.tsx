@@ -287,13 +287,25 @@ const edit = (who: Person & { joined: Date }, programs: CardInfo[], onSave: (to:
   const now = (who.effect ?? "").split(" "), pick = (name: string, all: Record<string, string>) =>
     `<label>${name} <select name="${name.toLowerCase()}"><button><selectedcontent></selectedcontent></button>${Object.entries({ "": "None", ...all }).map(([key, word]) => `<option value="${key}" ${now.includes(key) ? "selected" : ""}>${nickname(word, key)}</option>`).join("")}</select></label>`;
   const { beta, mod, ...most } = colors, value = (box: HTMLElement, name: string) => box.querySelector<HTMLInputElement>(`[name=${name}]`)!.value;
-  const images = pickImages(programs, who, paid ? box => nickname(value(box, "nick").trim() || who.name, lookOf(value(box, "color"), value(box, "effect"))) : undefined);
-  const nick = `<label>Nickname <input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></label>`;
+  const images = pickImages(programs, who);
+  // the box shows the name in its color and effect, on top of what you type. A name too long for the box shows plain while you're in it, since it scrolls
+  const showLook = (box: HTMLElement) => {
+    const input = box.querySelector<HTMLInputElement>("[name=nick]")!, look = lookOf(value(box, "color"), value(box, "effect"));
+    const plain = !look || input === document.activeElement && input.scrollWidth > input.clientWidth;
+    input.nextElementSibling?.remove();
+    if (!plain) input.insertAdjacentHTML("afterend", nickname(input.value || who.name, look));
+  };
+  const nick = `<label>Nickname <span class="nick-box"><input name="nick" value="${esc(who.nick ?? "")}" maxlength="30" placeholder="${esc(who.name)}" autocomplete="off"></span></label>`;
   return ask(`<h2>Edit Your Profile</h2>${images.html}
     ${paid ? `<div class="ask-row nick-row">${nick}${pick("Color", { ...most, ...isBeta(who.joined) && { beta }, ...moderator && { mod } })}${pick("Effect", effects)}</div>` : nick}
     <label>Bio <textarea name="bio" rows="3" maxlength="200">\n${esc(who.bio ?? "")}</textarea></label>
     <p class="quiet">Don't share your real name, school or where you live.</p>${buttons("Save")}`, {
-    wide: true, fill: images.fill,
+    wide: true,
+    fill: box => {
+      images.fill(box);
+      if (paid) for (const on of ["input", "focusin", "focusout"]) box.addEventListener(on, () => requestAnimationFrame(() => showLook(box)));
+      if (paid) showLook(box);
+    },
     save: get => onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner"), ...(paid && { effect: lookOf(get("color"), get("effect")) }) }),
   });
 };

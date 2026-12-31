@@ -81,10 +81,10 @@ export const icon = (name: string) => `<svg aria-hidden="true"><use href="#${nam
 export const typeNames = { blocks: "Blocks", webpage: "Webpage", sql: "SQL", pjs: "PJS", p5: "p5.js", python: "Python", lua: "Lua", ruby: "Ruby", c: "C", cpp: "C++", csharp: "C#", shader: "Shader" };
 export const typeIcon = (type?: string | null) => type === "pjs" ? "palette" : type === "python" ? "python" : type === "sql" ? "database" : type === "lua" ? "moon" : type === "ruby" ? "diamond" : type === "c" || type === "cpp" || type === "csharp" ? type : type === "shader" ? "flame" : type === "blocks" ? "blocks" : type === "p5" ? "asterisk" : "world";
 
-/** Someone's avatar. Usually their nickname's first letter. With who, their username, pointing at it shows more about them */
+/** Someone's avatar. Usually their nickname's first letter, or an icon with no name. With who, their username, pointing at it shows more about them */
 export const avatar = (name: string, img?: string, who = "") => {
   const about = `class="avatar"${who && ` data-who="${who}"`}`;
-  return img ? `<img ${about} src="${img}" alt="">` : `<span ${about} aria-hidden="true">${esc([...name][0]?.toUpperCase() ?? "")}</span>`;
+  return img ? `<img ${about} src="${img}" alt="">` : `<span ${about} aria-hidden="true">${name ? esc([...name][0]!.toUpperCase()) : icon("user")}</span>`;
 };
 /** For official posts. Not an <img>, since Safari would go by the computer's light or dark instead of yours */
 export const siteAvatar = `<span class="avatar site-avatar" aria-hidden="true"><svg viewBox="-8 -14 223 223"><use href="/logo.svg#logo"/></svg></span>`;

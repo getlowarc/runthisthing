@@ -68,7 +68,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - Programs and people get picked in a popup with a search, whether it's one or several. Never a dropdown.
 - For just one, the name is on the left and the buttons are on the right. It says "No program selected" with **Add Program**, then the name with **Change** and **Remove**.
-- Pictures and banners use the same row, with what they look like together at the top of the popup and the best size under each one.
+- Pictures and banners use the same row, with both side by side at the top of the popup and the best size under each one. With nothing picked they're gray with an icon.
 - Dropdowns are only for short lists of words, like how long or which month. They're a plain `<select>`, and `ui.css` does the rest. The box shows what's picked, and the list is as wide as the box, so it never sticks out the side of a popup.
 
 ## Buttons
