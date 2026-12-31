@@ -37,6 +37,8 @@ export const talksAt = (now: string) => `iif(people.approved = 1 OR people.joine
 export const counts = (who: string) => `EXISTS (SELECT 1 FROM people WHERE people.id = ${who} AND ${talksAt("unixepoch() * 1000")} IS NULL)`;
 /** SQL for whether two accounts are linked */
 export const linked = (a: string, b: string) => `EXISTS (SELECT 1 FROM switchers WHERE accepted = 1 AND (account = ${a} AND person = ${b} OR account = ${b} AND person = ${a}))`;
+/** SQL for whether either one blocked the other */
+export const blocked = (a: string, b: string) => `EXISTS (SELECT 1 FROM blocks WHERE person IN (${a}, ${b}) AND blocked IN (${a}, ${b}))`;
 /** SQL for the names of the accounts linked to one, as JSON */
 export const linksOf = (id: string) => `(SELECT json_group_array(name) FROM people WHERE id IN (SELECT account FROM switchers WHERE accepted = 1 AND person = ${id} UNION SELECT person FROM switchers WHERE accepted = 1 AND account = ${id}))`;
 export const yourOther = "You can't vote on your other account's stuff.";
@@ -117,7 +119,7 @@ export async function devProblem(db: D1Database, person = "") {
 export const isHere = (db: D1Database, id: string, now = Date.now()) => db.prepare("UPDATE people SET online = ?2 WHERE id = ?1 AND online < ?2 - 50000").bind(id, now).run();
 /** If me can see that o has the site open. Only for people o said yes to: friends, private teams, and the programs they make together. Anyone can join an open team, so those don't count */
 export const onlineTo = (o: string, me: string) => `(coalesce(${o}.online, 0) > unixepoch() * 1000 - 180000 AND ${o}.id <> ${me}
-  AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (${o}.id, ${me}) AND blocked IN (${o}.id, ${me}))
+  AND NOT ${blocked(o + ".id", me)}
   AND (EXISTS (SELECT 1 FROM follows a JOIN follows b ON b.person = a.follows AND b.follows = a.person WHERE a.person = ${me} AND a.follows = ${o}.id)
     OR EXISTS (SELECT 1 FROM team_members a JOIN team_members b ON b.team = a.team JOIN teams t ON t.id = a.team AND t.open = 0 WHERE a.person = ${me} AND b.person = ${o}.id)
     OR EXISTS (SELECT 1 FROM developers a JOIN developers b ON b.program = a.program WHERE a.person = ${me} AND b.person = ${o}.id)))`;

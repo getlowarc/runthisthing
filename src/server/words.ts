@@ -77,5 +77,6 @@ export function clean(text: string) {
 }
 
 /** For names, which can't have them at all. BadWord counts as two words */
+export const cleanBio = (bio: unknown = "") => typeof bio === "string" && bio.length <= 200 ? clean(bio.trim()) : undefined;
 export const isBad = (name: string) => [name, name.replace(/(\p{Ll})(?=\p{Lu})/gu, "$1 ")].some(n => !find(n).next().done);
 export const badName = "That name isn't allowed here. Try another.";

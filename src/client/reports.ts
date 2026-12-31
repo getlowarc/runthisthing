@@ -3,7 +3,7 @@ import { lessonAt } from "../address.ts";
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
 import { covered } from "./covered.ts";
-import { $, ago, esc, getMe, icon, leave, personLink, show as showHeader } from "./page.ts";
+import { $, ago, esc, getMe, icon, leave, personLink, show as showHeader, longDate, plural } from "./page.ts";
 import { ask, buttons } from "./popup.ts";
 import { onSend, send, sends } from "./send.ts";
 import { tell } from "./tell.ts";
@@ -54,24 +54,30 @@ export default async (swap: Swap) => {
     row.querySelector(".comment-body")!.append(box);
   };
 
-  const date = (n: number) => new Date(n).toLocaleDateString(undefined, { dateStyle: "long" });
+  const newRow = (html: string) => {
+    const row = document.createElement("article");
+    row.className = "comment";
+    row.innerHTML = html;
+    return row;
+  };
+  const onPress = (row: HTMLElement, go: (b: HTMLButtonElement) => unknown) => {
+    row.querySelector<HTMLElement>(".program-do")!.onclick = e => {
+      const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
+      if (b) go(b);
+    };
+  };
   const usernames = async () => {
     const { data } = await api("/usernames");
     if (!Array.isArray(data)) return;
     $("usernames-box").hidden = !data.length;
     $("usernames").replaceChildren(...data.map((r: any) => {
-      const row = document.createElement("article"), mine = r.votes.find((v: any) => v.name === me.moderator)?.yes;
-      row.className = "comment";
-      row.innerHTML = `<div class="comment-body">
+      const mine = r.votes.find((v: any) => v.name === me.moderator)?.yes, row = newRow(`<div class="comment-body">
         <div class="comment-top"><span>${personLink(r.by, r.byNick)} wants ${personLink(r.name, r.nick)}</span><span class="quiet">${ago(new Date(r.created))}</span></div>
         <p class="said">${esc(r.why)}</p>
-        <ul class="quiet"><li>Last used ${date(r.used)}</li><li>Joined ${date(r.joined)}</li><li>${r.programs} ${r.programs === 1 ? "program" : "programs"}</li>${r.votes.map((v: any) => `<li><b>${v.yes ? "Yes" : "No"}</b>: ${esc(v.name)}</li>`).join("")}</ul>
-        ${r.ready ? `<p>Changes hands after ${date(r.ready)}</p>` : `<div class="program-do">${[["yes", "Yes", 1], ["no", "No", 0]].map(([value, word, n]) => `<button class="btn btn-second can-load" value="${value}" aria-pressed="${mine === n}"><span>${word}</span></button>`).join("")}</div>`}
-      </div>`;
-      if (!r.ready) row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
-        const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-        if (b && await send(b, () => api(`/usernames/${r.id}/vote`, { yes: b.value === "yes" }))) await usernames();
-      };
+        <ul class="quiet"><li>Last used ${longDate(r.used)}</li><li>Joined ${longDate(r.joined)}</li><li>${plural(r.programs, "program")}</li>${r.votes.map((v: any) => `<li><b>${v.yes ? "Yes" : "No"}</b>: ${esc(v.name)}</li>`).join("")}</ul>
+        ${r.ready ? `<p>Changes hands after ${longDate(r.ready)}</p>` : `<div class="program-do">${[["yes", "Yes", 1], ["no", "No", 0]].map(([value, word, n]) => `<button class="btn btn-second can-load" value="${value}" aria-pressed="${mine === n}"><span>${word}</span></button>`).join("")}</div>`}
+      </div>`);
+      if (!r.ready) onPress(row, async b => { if (await send(b, () => api(`/usernames/${r.id}/vote`, { yes: b.value === "yes" }))) await usernames(); });
       talk(row, "username", String(r.id), r.notes);
       return row;
     }));
@@ -85,16 +91,11 @@ export default async (swap: Swap) => {
     if (!Array.isArray(data)) return;
     $("locked").hidden = !data.length;
     $("suspended").replaceChildren(...data.map((s: any) => {
-      const row = document.createElement("article");
-      row.className = "comment";
-      row.innerHTML = `<div class="comment-body">
-        <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}${links(s.links)}${s.blocked ? " · Connection blocked until " + date(s.blocked) : ""}</span></div>
+      const row = newRow(`<div class="comment-body">
+        <div class="comment-top"><span>${personLink(s.name, s.nick)}</span><span class="quiet">${s.until ? "Until " + longDate(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}${links(s.links)}${s.blocked ? " · Connection blocked until " + longDate(s.blocked) : ""}</span></div>
         <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until Lifted", s.forever) : ""}</div>
-      </div>`;
-      row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
-        const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-        if (b && await send(b, () => api(`/suspensions/${encodeURIComponent(s.id)}`, { action: b.value, yes: b.ariaPressed !== "true" }))) await suspended();
-      };
+      </div>`);
+      onPress(row, async b => { if (await send(b, () => api(`/suspensions/${encodeURIComponent(s.id)}`, { action: b.value, yes: b.ariaPressed !== "true" }))) await suspended(); });
       talk(row, "person", s.id, s.notes);
       return row;
     }));
@@ -104,11 +105,9 @@ export default async (swap: Swap) => {
     if (!Array.isArray(data)) return;
     $("new-box").hidden = !data.length;
     $("new-people").replaceChildren(...data.map((p: any) => {
-      const row = document.createElement("article");
-      row.className = "comment";
-      row.innerHTML = `<div class="comment-body">
-        <div class="comment-top"><span>${personLink(p.name, p.nick)}</span><span class="quiet">Joined ${ago(new Date(p.joined))} · ${p.programs} ${p.programs === 1 ? "program" : "programs"}</span></div>
-      </div><button class="btn btn-second can-load"><span>Approve</span></button>`;
+      const row = newRow(`<div class="comment-body">
+        <div class="comment-top"><span>${personLink(p.name, p.nick)}</span><span class="quiet">Joined ${ago(new Date(p.joined))} · ${plural(p.programs, "program")}</span></div>
+      </div><button class="btn btn-second can-load"><span>Approve</span></button>`);
       const b = row.querySelector("button")!;
       b.onclick = async () => { if (await send(b, () => api(`/new-people/${encodeURIComponent(p.id)}`, {}))) await newPeople(); };
       return row;
@@ -117,11 +116,9 @@ export default async (swap: Swap) => {
   if (me.moderator) { suspended(); usernames(); newPeople(); }
 
   for (const r of Array.isArray(data) ? data : []) {
-    const row: HTMLElement = $("list").appendChild(document.createElement("article"));
-    row.className = "comment";
-    row.innerHTML = `<div class="comment-body">
+    const row = newRow(`<div class="comment-body">
       <div class="comment-top"><span>${r.gone || r.deleted ? `Already gone${r.by ? `, by ${personLink(r.by, r.byNick)}` : ""}` : what(r)}</span>
-        <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.held ? " · Hidden" : ""}${links(r.links)}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
+        <span class="quiet">${plural(r.count, r.kind === "site" ? "request" : "report")} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.held ? " · Hidden" : ""}${links(r.links)}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
       <p class="said"></p>
       <ul class="quiet">${r.said.map((s: any) => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>
       <div class="program-do">
@@ -131,15 +128,14 @@ export default async (swap: Swap) => {
         ${r.kind === "site" ? voteButton("allow", "Allow", r.votes) : ""}
         <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted || r.kind === "site" ? "Close" : "Keep It"}</span></button>
       </div>
-    </div>`;
+    </div>`);
+    $("list").append(row);
     const said = row.querySelector<HTMLElement>(".said")!;
     said.textContent = r.text ?? "";
     said.hidden = !r.text;
     if (r.kind === "program" && r.pictures) row.querySelector(".program-do")!.before(covered(`/reports/program/${encodeURIComponent(r.target)}/pictures`));
     talk(row, r.kind, r.target, r.notes);
-    row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
-      const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-      if (!b) return;
+    onPress(row, async b => {
       if (b.value === "allow" || b.value === "account" && b.ariaPressed === "true") {
         const yes = b.ariaPressed !== "true";
         if (await send(b, () => b.value === "allow" ? api(`/sites/${encodeURIComponent(r.target)}/vote`, { yes }) : api(`/reports/person/${encodeURIComponent(r.target)}`, { remove: "account", yes }))) again();
@@ -171,6 +167,6 @@ export default async (swap: Swap) => {
       void getMe().then(me => showHeader(me));
       suspended();
       if (!$("list").children.length) $("list").innerHTML = nothing;
-    };
+    });
   }
 };

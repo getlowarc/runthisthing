@@ -2,10 +2,11 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type Request } from "express";
+import { idOf, longBio, noName, nobody, odd, reserved, setImages, signIn } from "../shared.ts";
 import type { Email } from "../email.ts";
 import { canTurnOff, newsKinds } from "../../noteKinds.ts";
 import { poke } from "../live.ts";
-import { counts, effectOf, isHere, moderators, onlineTo, report, talksAt, things } from "../things.ts";
+import { blocked, counts, effectOf, isHere, moderators, onlineTo, report, talksAt, things } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { by, canSee, card, has, hidden, img, newImg, searchFrom, type } from "./programs.ts";
 import { yourTeams } from "./teams.ts";
@@ -13,14 +14,12 @@ import { nameRule } from "../../address.ts";
 import { terms } from "../../terms.ts";
 import { colorsFrom } from "../../colors.ts";
 import { effectIn, isBeta, isLook } from "../../effects.ts";
-import { badName, clean, isBad } from "../words.ts";
-
-const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
+import { badName, cleanBio, isBad } from "../words.ts";
 
 const usernameError = (name: unknown) => typeof name !== "string" || !nameRule.test(name) ? "Usernames are 2 to 30 letters, numbers, - and _, and start and end with a letter or number."
   : reserved.test(name) ? "That username is taken." : isBad(name) ? badName : "";
 
-export const cleanBio = (bio: unknown = "") => typeof bio === "string" && bio.length <= 200 ? clean(bio.trim()) : undefined;
+
 
 /** Any language and emoji, but nothing that's invisible, flips the text around it, or piles up marks */
 const nickFrom = (nick: unknown) => {
@@ -56,7 +55,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   router.post("/me/agree", async (req, res) => {
     const id = await userId(req);
-    if (!id) return void res.status(401).json({ error: "Sign in first." });
+    if (!id) return void res.status(401).json(signIn);
     if (req.body?.terms !== terms) return void res.status(409).json({ error: "Reload the page, then try again." }); // an old tab
     await db.prepare(`UPDATE "user" SET terms = ? WHERE id = ?`).bind(terms, id).run();
     res.json({});
@@ -64,16 +63,16 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   for (const [what, kinds] of [["notes", canTurnOff], ["news", Object.keys(newsKinds)]] as const) router.put("/me/" + what, async (req, res) => {
     const id = await userId(req), { off } = req.body ?? {};
-    if (!id) return void res.status(401).json({ error: "Sign in first." });
-    if (!Array.isArray(off) || new Set(off).size < off.length || off.some(kind => !kinds.includes(kind))) return void res.status(400).json({ error: "That request doesn't look right." });
+    if (!id) return void res.status(401).json(signIn);
+    if (!Array.isArray(off) || new Set(off).size < off.length || off.some(kind => !kinds.includes(kind))) return void res.status(400).json(odd);
     await db.prepare(`UPDATE people SET ${what}_off = ? WHERE id = ?`).bind(JSON.stringify(off), id).run();
     res.json({});
   });
 
   router.put("/me/online", async (req, res) => {
     const id = await userId(req), { on } = req.body ?? {};
-    if (!id) return void res.status(401).json({ error: "Sign in first." });
-    if (typeof on !== "boolean") return void res.status(400).json({ error: "That request doesn't look right." });
+    if (!id) return void res.status(401).json(signIn);
+    if (typeof on !== "boolean") return void res.status(400).json(odd);
     await db.prepare("UPDATE people SET online = iif(?2, coalesce(online, 0), NULL) WHERE id = ?1").bind(id, +on).run();
     res.json({});
   });
@@ -90,10 +89,10 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   router.put("/me/colors", async (req, res) => {
     const id = await userId(req), colors = colorsFrom(req.body?.colors);
-    if (!id) return void res.status(401).json({ error: "Sign in first." });
-    if (!colors) return void res.status(400).json({ error: "That request doesn't look right." });
+    if (!id) return void res.status(401).json(signIn);
+    if (!colors) return void res.status(400).json(odd);
     const { meta } = await db.prepare("UPDATE people SET colors = ? WHERE id = ?").bind(colors, id).run();
-    if (!meta.changes) return void res.status(403).json({ error: "Pick a username first." });
+    if (!meta.changes) return void res.status(403).json(noName);
     res.json({});
   });
 
@@ -101,15 +100,15 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   // the username only counts the first time. After that it takes an email, below
   router.put("/me", async (req, res) => {
     const id = await userId(req);
-    if (!id) return void res.status(401).json({ error: "Sign in first." });
-    const { name, picture, banner, effect } = req.body ?? {}, bio = cleanBio(req.body?.bio);
+    if (!id) return void res.status(401).json(signIn);
+    const { name, effect } = req.body ?? {}, bio = cleanBio(req.body?.bio);
     // the site's own account is the only one that can use its name
     const nick = nickFrom(req.body?.nick ?? "") ?? (req.body.nick === "RunThisThing" && await db.prepare("SELECT 1 FROM people WHERE id = ? AND name = 'runthisthing'").bind(id).first() ? "RunThisThing" : undefined);
     const first = !await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(id).first(), problem = first ? usernameError(name) : "";
     if (problem) return void res.status(400).json({ error: problem });
     if (nick === undefined) return void res.status(400).json({ error: "That nickname doesn't work. Try another." });
-    if (bio === undefined) return void res.status(400).json({ error: "That bio is too long." });
-    if (effect && !isLook(effect)) return void res.status(400).json({ error: "That request doesn't look right." });
+    if (bio === undefined) return void res.status(400).json(longBio);
+    if (effect && !isLook(effect)) return void res.status(400).json(odd);
     const now = Date.now(), beta = isBeta(now), had = effect && await db.prepare("SELECT joined FROM people WHERE id = ? AND paid > ?").bind(id, now).first<{ joined: number }>();
     if (effect && !had) return void res.status(403).json({ error: "Upgrade to use nickname colors and effects." });
     if (effect && effectIn(effect) === "beta" && !isBeta(had!.joined)) return void res.status(403).json({ error: "Only beta testers can use that effect." });
@@ -123,11 +122,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       return void res.status(409).json(taken);
     }
     if (typeof effect === "string") await db.prepare("UPDATE people SET effect = ? WHERE id = ?").bind(effect, id).run();
-    for (const [column, program] of [["picture", picture], ["banner", banner]]) {
-      if (typeof program !== "string") continue;
-      await db.prepare(`UPDATE people SET ${column} = (SELECT p.id FROM programs p WHERE p.id = ?2 AND p.private = 0 AND p.thumb IS NOT NULL
-        AND (p.id = people.${column} OR EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1))) WHERE id = ?1`).bind(id, program).run();
-    }
+    await setImages(db, "people", id, req.body, "EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1)");
     res.json({ nick, bio });
   });
 
@@ -138,7 +133,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     const me = await db.prepare(`SELECT u.email, o.name, (SELECT count(*) FROM verification WHERE identifier = 'username:' || o.id AND expiresAt > ?2) AS sent,
       EXISTS (SELECT 1 FROM people WHERE name = ?3 AND id <> o.id UNION SELECT 1 FROM teams WHERE name = ?3) AS taken FROM people o JOIN "user" u ON u.id = o.id WHERE o.id = ?1`)
       .bind(id ?? "", new Date().toISOString(), name).first<{ email: string; name: string; sent: number; taken: number }>();
-    if (!me) return void res.status(401).json({ error: "Sign in first." });
+    if (!me) return void res.status(401).json(signIn);
     if (me.taken) return void res.status(409).json(taken);
     if (me.name === name) return void res.status(400).json({ error: "That's your username now." });
     if (me.sent >= 3) return void res.status(429).json({ error: "That's a lot of emails. Try again in an hour." });
@@ -180,7 +175,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     if (!q) return void res.json([]);
     const { results } = await db.prepare(`
       SELECT * FROM (SELECT name, nick, bio, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, 0 AS team FROM people
-      WHERE (${has("name", "?1")} OR ${has("nick", "?1")}) AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?2, people.id) AND blocked IN (?2, people.id))
+      WHERE (${has("name", "?1")} OR ${has("nick", "?1")}) AND NOT ${blocked("?2", "people.id")}
       UNION ALL SELECT name, '', bio, (SELECT ${img} FROM programs p WHERE p.id = teams.picture), 1 FROM teams WHERE ${has("name", "?1")} AND ?3)
       ORDER BY name = ?1 COLLATE NOCASE DESC, nick = ?1 COLLATE NOCASE DESC, length(name), name LIMIT 20`).bind(q, req.query.invite === undefined ? "" : await userId(req) ?? "", +(req.query.invite === undefined)).all();
     res.json(results);
@@ -188,7 +183,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   router.get("/people/:name/card", async (req, res) => {
     const who = await db.prepare(`SELECT name, nick, bio, ${effectOf("people")} AS effect, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, ${onlineTo("people", "?2")} AS online FROM people WHERE name = ?1`).bind(req.params.name, await userId(req) ?? "").first();
-    if (!who) return void res.status(404).json({ error: "Nobody has that username." });
+    if (!who) return void res.status(404).json(nobody);
     res.set("Cache-Control", "private, max-age=60").json(who);
   });
 
@@ -212,7 +207,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         (SELECT count(*) FROM posts WHERE author = people.id) AS posts,
         (SELECT count(*) FROM comments c WHERE c.author = people.id AND c.deleted = 0 AND (c.program IS NULL OR EXISTS (SELECT 1 FROM programs x WHERE x.id = c.program AND x.private = 0))) AS comments
       FROM people WHERE name = ?1`).bind(req.params.name, viewer).first<{ id?: string }>();
-    if (!who) return void res.status(404).json({ error: "Nobody has that username.", team: !!await db.prepare("SELECT 1 FROM teams WHERE name = ?").bind(req.params.name).first() });
+    if (!who) return void res.status(404).json({ ...nobody, team: !!await db.prepare("SELECT 1 FROM teams WHERE name = ?").bind(req.params.name).first() });
     const [{ results: programs }, { results: related }, blocked, reported, { results: teams }, { results: followedTeams }] = await Promise.all([
       db.prepare(`SELECT ${card}, p.is_fork AS isFork, d.pinned FROM programs p JOIN developers d ON d.program = p.id WHERE d.person = ?1 AND ${canSee("?2")} ORDER BY p.updated DESC`).bind(who.id!, viewer).all(),
       // TODO: page these once someone has thousands
@@ -245,44 +240,44 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.put("/people/:name/follow", async (req, res) => {
     const me = await userId(req), level = req.body?.level;
     if (!me) return void res.status(401).json({ error: "Sign in to follow people." });
-    if (![0, 1, 2].includes(level)) return void res.status(400).json({ error: "That request doesn't look right." });
-    const them = await db.prepare("SELECT id FROM people WHERE name = ?").bind(req.params.name).first<{ id: string }>();
-    if (!them) return void res.status(404).json({ error: "Nobody has that username." });
-    if (them.id === me) return void res.status(400).json({ error: "You can't follow yourself." });
+    if (![0, 1, 2].includes(level)) return void res.status(400).json(odd);
+    const them = await idOf(db, req.params.name);
+    if (!them) return void res.status(404).json(nobody);
+    if (them === me) return void res.status(400).json({ error: "You can't follow yourself." });
     const [done] = await db.batch([
       level ? db.prepare(`INSERT INTO follows (person, follows, best) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM people WHERE id = ?1)
-          AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?1, ?2) AND blocked IN (?1, ?2))
-          AND (?3 = 0 OR EXISTS (SELECT 1 FROM follows WHERE person = ?2 AND follows = ?1)) ON CONFLICT DO UPDATE SET best = excluded.best`).bind(me, them.id, level - 1)
-        : db.prepare("DELETE FROM follows WHERE person = ? AND follows = ?").bind(me, them.id),
-      db.prepare("UPDATE follows SET best = 0 WHERE person = ? AND follows = ? AND ? < 2").bind(them.id, me, level),
+          AND NOT ${blocked("?1", "?2")}
+          AND (?3 = 0 OR EXISTS (SELECT 1 FROM follows WHERE person = ?2 AND follows = ?1)) ON CONFLICT DO UPDATE SET best = excluded.best`).bind(me, them, level - 1)
+        : db.prepare("DELETE FROM follows WHERE person = ? AND follows = ?").bind(me, them),
+      db.prepare("UPDATE follows SET best = 0 WHERE person = ? AND follows = ? AND ? < 2").bind(them, me, level),
     ]);
     if (level && !done!.meta.changes) return void res.status(403).json({ error: level === 2 ? "You have to follow each other first." : "You can't follow them." });
-    if (level) poke(them.id);
+    if (level) poke(them);
     res.json({});
   });
 
   // goes by id, since usernames can change
   router.post("/people/:name/report", async (req, res) => {
-    const them = await db.prepare("SELECT id FROM people WHERE name = ?").bind(req.params.name).first<{ id: string }>();
-    await report(db, res, "person", them?.id ?? "", await userId(req), req.body);
+    const them = await idOf(db, req.params.name);
+    await report(db, res, "person", them ?? "", await userId(req), req.body);
   });
 
   // ends following both ways and any invites between you
   router.put("/people/:name/block", async (req, res) => {
     const me = await userId(req);
     if (!me) return void res.status(401).json({ error: "Sign in to block people." });
-    const them = await db.prepare("SELECT id FROM people WHERE name = ?").bind(req.params.name).first<{ id: string }>();
-    if (!them) return void res.status(404).json({ error: "Nobody has that username." });
-    if (them.id === me) return void res.status(400).json({ error: "You can't block yourself." });
+    const them = await idOf(db, req.params.name);
+    if (!them) return void res.status(404).json(nobody);
+    if (them === me) return void res.status(400).json({ error: "You can't block yourself." });
     const [done] = await db.batch([
-      db.prepare("INSERT INTO blocks (person, blocked) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM people WHERE id = ?1) ON CONFLICT DO UPDATE SET blocked = excluded.blocked").bind(me, them.id),
-      db.prepare("DELETE FROM follows WHERE person IN (?1, ?2) AND follows IN (?1, ?2) AND changes() = 1").bind(me, them.id),
-      db.prepare("DELETE FROM invites WHERE person IN (?1, ?2) AND program IN (SELECT id FROM programs WHERE owner IN (?1, ?2) AND owner <> invites.person)").bind(me, them.id),
-      db.prepare("DELETE FROM team_invites WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role <> 'member' AND person <> team_invites.person)").bind(me, them.id),
-      db.prepare("DELETE FROM team_requests WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role = 'leader' AND person <> team_requests.person)").bind(me, them.id),
-      db.prepare("DELETE FROM switchers WHERE account IN (?1, ?2) AND person IN (?1, ?2) AND accepted = 0").bind(me, them.id),
+      db.prepare("INSERT INTO blocks (person, blocked) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM people WHERE id = ?1) ON CONFLICT DO UPDATE SET blocked = excluded.blocked").bind(me, them),
+      db.prepare("DELETE FROM follows WHERE person IN (?1, ?2) AND follows IN (?1, ?2) AND changes() = 1").bind(me, them),
+      db.prepare("DELETE FROM invites WHERE person IN (?1, ?2) AND program IN (SELECT id FROM programs WHERE owner IN (?1, ?2) AND owner <> invites.person)").bind(me, them),
+      db.prepare("DELETE FROM team_invites WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role <> 'member' AND person <> team_invites.person)").bind(me, them),
+      db.prepare("DELETE FROM team_requests WHERE person IN (?1, ?2) AND team IN (SELECT team FROM team_members WHERE person IN (?1, ?2) AND role = 'leader' AND person <> team_requests.person)").bind(me, them),
+      db.prepare("DELETE FROM switchers WHERE account IN (?1, ?2) AND person IN (?1, ?2) AND accepted = 0").bind(me, them),
     ]);
-    if (!done!.meta.changes) return void res.status(403).json({ error: "Pick a username first." });
+    if (!done!.meta.changes) return void res.status(403).json(noName);
     res.json({});
   });
 

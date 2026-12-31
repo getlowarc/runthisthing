@@ -1,8 +1,9 @@
 // Comments on programs, posts and lessons: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { canTalk, odd } from "../shared.ts";
 import { pokeAll, pokeTalk, talkOf } from "../live.ts";
-import { counts, effectOf, mention, report, talksAt, tooNew, linked, yourOther } from "../things.ts";
+import { counts, effectOf, mention, report, linked, yourOther } from "../things.ts";
 import { clean, typed } from "../words.ts";
 import { img, onlyVisible } from "./programs.ts";
 import { moderators } from "./reports.ts";
@@ -58,11 +59,8 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     if (!person) return void res.status(401).json({ error: "Sign in to comment." });
     const text = textFrom(req.body?.text), parent = Number(req.body?.parent) || null, help = req.body?.help === true, now = Date.now();
     if (!text) return void res.status(400).json({ error: badText("Comments") });
-    if (help && (parent || on === "post")) return void res.status(400).json({ error: "That request doesn't look right." });
-    const who = await db.prepare(`SELECT (SELECT count(*) FROM comments WHERE author = people.id AND created > ?2 - 60000) AS lately, ${talksAt("?2")} AS wait FROM people WHERE id = ?1`).bind(person, now).first<{ lately: number; wait: number | null }>();
-    if (!who) return void res.status(403).json({ error: "Pick a username first." });
-    if (who.wait) return void res.status(403).json({ error: tooNew });
-    if (who.lately >= 10) return void res.status(429).json({ error: "Too many comments. Wait a minute, then try again." });
+    if (help && (parent || on === "post")) return void res.status(400).json(odd);
+    if (!await canTalk(db, res, "comments", 10, person, now)) return;
 
     const made = await db.prepare(`
       INSERT INTO comments (${on}, parent, author, text, created, help)
@@ -112,7 +110,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     } else if (vote === 0) {
       await run(`DELETE FROM comment_votes WHERE comment = (SELECT id FROM comments WHERE ${here}) AND person = ?3`);
       done = true;
-    } else return void res.status(400).json({ error: "That request doesn't look right." });
+    } else return void res.status(400).json(odd);
 
     if (!done) return void res.status(403).json({ error: "You can't do that. It might have been deleted." });
     if (vote === undefined && muted === undefined) pokeTalk(on, req.params.on); // votes would be a lot of loading for one number

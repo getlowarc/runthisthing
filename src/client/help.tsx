@@ -1,4 +1,5 @@
 // Help Requests: everyone's questions about their programs and the lessons
+import { ShowMore } from "./Card.tsx";
 import { lessonAt } from "../address.ts";
 import { api } from "./account/account.ts";
 import type { Swap } from "./app.ts";
@@ -8,7 +9,7 @@ import { courses, lessonName } from "./courses.ts";
 import { Icon } from "./editor/Icon.tsx";
 import * as icons from "./icons.ts";
 import { mount } from "./mount.ts";
-import { $, getMe, picks } from "./page.ts";
+import { $, getMe, picks, plural } from "./page.ts";
 import { send } from "./send.ts";
 import { tell } from "./tell.ts";
 import { onLeave } from "./visit.ts";
@@ -22,7 +23,7 @@ const One = ({ id, text, created, program, lesson, programName, programImg, type
   return (
     <Activity {...who} did="asked for help on" at={new Date(created)} text={text}
       {...lesson ? { where: { name: lessonName(lesson), url: lessonAt(lesson) } } : { program: { name: programName!, img: programImg ?? "", type, url: "/program/" + program } }}>
-      <div className="program-do"><a className="btn btn-second" href={at}><span><Icon svg={icons.comment} />{replies ? `${replies} ${replies === 1 ? "Reply" : "Replies"}` : "Reply"}</span></a></div>
+      <div className="program-do"><a className="btn btn-second" href={at}><span><Icon svg={icons.comment} />{replies ? plural(replies, "Reply", "Replies") : "Reply"}</span></a></div>
     </Activity>
   );
 };
@@ -43,7 +44,7 @@ export default async (swap: Swap) => {
       <div className="discussion feed">
         {!all.length && <p className="none">No help requests yet.</p>}
         {all.map(r => <One key={r.id} {...r} />)}
-        {data.more && <button className="btn btn-second show-more can-load" onClick={e => send(e.currentTarget, () => load(page + 1))}><span>Show More</span></button>}
+        {data.more && <ShowMore go={b => send(b, () => load(page + 1))} />}
       </div>);
   };
   const load = async (to = 0) => {

@@ -10,7 +10,7 @@ import { languageFor, loadLanguage } from "../editor/Editor.tsx";
 import "../editor/editor.css";
 import { isBlocks, isFolder, mainKey, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
-import { picks } from "../page.ts";
+import { picks, toSignIn } from "../page.ts";
 import { button, link, make, person } from "./parts.ts";
 import { askReport } from "../popup.ts";
 import { send } from "../send.ts";
@@ -37,7 +37,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   by.append(`. ${s.closed ? state(s) : "Sent"} ${ago(new Date(s.closed ?? s.updated))}.`);
   const top = [make("h2", "suggestion-note", s.note), by];
   const report = button(s.reported ? "Reported" : "Report", "btn-second", async () => {
-    if (!document.getElementById("you")) return location.assign("/account");
+    if (!document.getElementById("you")) return toSignIn();
     if (!await askReport("suggestion", s.byNick || s.by, async (reason, details) => (await api(at + "/report", { reason, details })).error)) return;
     report.disabled = true;
     report.firstElementChild!.textContent = "Reported";
