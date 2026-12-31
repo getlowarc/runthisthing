@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Press Any Key</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 30px; background: #222; color: white; }
+    #key { display: inline-block; min-width: 100px; padding: 30px; font-size: 48px; border-radius: 16px; background: #444; }
+    #key.down { background: mediumseagreen; }
+  </style>
+</head>
+<body>
+  <p>Click here first, then type</p>
+  <div id="key">?</div>
+  <p id="all"></p>
+  <script>
+    const box = document.getElementById("key");
+    const all = document.getElementById("all");
+
+    addEventListener("keydown", event => {
+      const name = event.key === " " ? "Space" : event.key; // the space bar's key is " "
+      box.textContent = name;
+      box.classList.add("down");
+      all.textContent = (all.textContent + " " + name).slice(-60);
+    });
+
+    addEventListener("keyup", () => box.classList.remove("down"));
+  </script>
+</body>
+</html>

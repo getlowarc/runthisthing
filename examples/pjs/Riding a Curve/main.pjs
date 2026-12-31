@@ -1,0 +1,33 @@
+// The arrows ride along, and turn the way the curve is going
+var arrow = function(x, y, angle) {
+    pushMatrix();
+    translate(x, y);
+    rotate(angle);
+    noStroke();
+    fill(255, 100, 60);
+    triangle(18, 0, -12, -12, -12, 12);
+    popMatrix();
+};
+
+draw = function() {
+    background(255, 255, 255);
+    noFill();
+    stroke(180, 180, 180);
+    strokeWeight(4);
+    bezier(40, 160, 120, -80, 260, 300, 360, 60);
+    curve(0, 500, 40, 340, 360, 250, 400, 0);
+
+    var t = frameCount % 150 / 150;
+
+    var x = bezierPoint(40, 120, 260, 360, t);
+    var y = bezierPoint(160, -80, 300, 60, t);
+    var goX = bezierTangent(40, 120, 260, 360, t);
+    var goY = bezierTangent(160, -80, 300, 60, t);
+    arrow(x, y, atan2(goY, goX));
+
+    x = curvePoint(0, 40, 360, 400, t);
+    y = curvePoint(500, 340, 250, 0, t);
+    goX = curveTangent(0, 40, 360, 400, t);
+    goY = curveTangent(500, 340, 250, 0, t);
+    arrow(x, y, atan2(goY, goX));
+};

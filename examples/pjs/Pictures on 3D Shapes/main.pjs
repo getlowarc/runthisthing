@@ -1,0 +1,35 @@
+size(400, 400, P3D);
+
+// a picture to put on it. The sizes have to be 2, 4, 8, 16 and so on
+var pic = createGraphics(128, 128, P2D);
+pic.noStroke();
+pic.background(255, 210, 60);
+pic.fill(255, 120, 60);
+pic.rect(0, 0, 64, 64);
+pic.rect(64, 64, 64, 64);
+pic.fill(40, 60, 120);
+pic.ellipse(64, 64, 60, 60);
+
+draw = function() {
+    background(255, 255, 255);
+    noStroke();
+    directionalLight(255, 255, 255, 0, 0, -1);
+    ambientLight(120, 120, 120);
+    translate(200, 200, 0);
+    rotateX(-20);
+    rotateY(frameCount);
+
+    // the last two numbers in each vertex are the spot in the picture, from 0 to 1
+    textureMode(NORMALIZED);
+    for (var i = 0; i < 4; i++) {
+        rotateY(90);
+        beginShape(QUADS);
+        texture(pic);
+        normal(0, 0, 1); // it faces out, so light hits it right
+        vertex(-80, -80, 80, 0, 0);
+        vertex(80, -80, 80, 1, 0);
+        vertex(80, 80, 80, 1, 1);
+        vertex(-80, 80, 80, 0, 1);
+        endShape();
+    }
+};

@@ -1,0 +1,26 @@
+// Move your mouse from side to side
+draw = function() {
+    background(255, 255, 255);
+    var x = mouseX || 280;
+
+    // 0 to 400 turns into 0 to 255
+    var bright = map(x, 0, width, 0, 255);
+    noStroke();
+    fill(bright, 80, 255 - bright);
+    rect(40, 40, 320, 80, 12);
+
+    // the same 0 to 400 turns into 20 to 160
+    var size = map(x, 0, width, 20, 160);
+    ellipse(200, 225, size, size);
+
+    // norm always gives 0 to 1
+    var part = norm(x, 0, width);
+    fill(225, 225, 225);
+    rect(40, 330, 320, 16, 8);
+    fill(0, 170, 90);
+    rect(40, 330, 320 * part, 16, 8);
+    fill(0, 0, 0);
+    textAlign(CENTER);
+    textSize(16);
+    text(round(part * 100) + "%", 200, 375);
+};

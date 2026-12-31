@@ -1,0 +1,19 @@
+@import "colors.css";
+
+body {
+  font-family: sans-serif;
+  text-align: center;
+  padding: 20px;
+  background: var(--back);
+  color: var(--words);
+}
+
+#dice {
+  font-size: 80px;
+  margin: 0;
+}
+
+button {
+  font-size: 22px;
+  padding: 10px 24px;
+}

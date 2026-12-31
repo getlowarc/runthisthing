@@ -1,0 +1,23 @@
+background(40, 45, 80);
+textAlign(CENTER, CENTER);
+
+fill(255, 255, 255);
+textFont(createFont("sans-serif"), 40);
+text("sans-serif", 200, 60);
+
+fill(255, 210, 60);
+textFont(createFont("serif"), 40);
+text("serif", 200, 130);
+
+fill(120, 230, 160);
+textFont(createFont("monospace"), 40);
+text("monospace", 200, 200);
+
+fill(255, 140, 180);
+textFont(createFont("cursive"), 40);
+text("cursive", 200, 270);
+
+// loadFont does the same thing
+fill(120, 200, 255);
+textFont(loadFont("fantasy"), 40);
+text("fantasy", 200, 340);

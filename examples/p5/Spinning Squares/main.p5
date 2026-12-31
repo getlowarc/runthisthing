@@ -1,0 +1,18 @@
+function setup() {
+  createCanvas(400, 400);
+  angleMode(DEGREES); // without this, angles are in radians
+}
+
+function draw() {
+  background(30, 30, 50);
+  noStroke();
+
+  for (let i = 0; i < 9; i++) {
+    push(); // everything goes back to normal after pop
+    translate(70 + (i % 3) * 130, 70 + floor(i / 3) * 130);
+    rotate(frameCount * (i - 4) * 0.5 + i * 10);
+    fill(255, 60 + i * 20, 120);
+    rect(-35, -35, 70, 70, 8); // 0, 0 is in the middle now
+    pop();
+  }
+}

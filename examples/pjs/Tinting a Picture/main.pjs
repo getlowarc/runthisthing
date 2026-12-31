@@ -1,0 +1,16 @@
+var ghost = requestImage("ghost.svg"); // the same as loadImage
+
+draw = function() {
+    background(40, 45, 80);
+
+    noTint();
+    image(ghost, 40, 40, 140, 140);
+    tint(255, 130, 130);
+    image(ghost, 220, 40, 140, 140);
+    tint(130, 255, 170);
+    image(ghost, 40, 220, 140, 140);
+
+    // the fourth number makes it fade
+    tint(255, 255, 255, 130 + 120 * sin(frameCount * 3));
+    image(ghost, 220, 220, 140, 140);
+};

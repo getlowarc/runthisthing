@@ -1,0 +1,33 @@
+// Click for the next light
+size(400, 400, P3D);
+var names = ["lights", "noLights", "ambientLight", "directionalLight", "pointLight", "spotLight"];
+var now = 4;
+
+mouseClicked = function() {
+    now = (now + 1) % names.length;
+};
+
+draw = function() {
+    background(20, 20, 30);
+    var x = 200 + 150 * sin(frameCount * 2);
+
+    if (now === 0) { lights(); }
+    if (now === 1) { noLights(); }
+    if (now === 2) { ambientLight(130, 130, 130); }
+    if (now === 3) { directionalLight(255, 255, 255, 1, 1, -1); }
+    if (now === 4) { pointLight(255, 255, 255, x, 100, 150); }
+    if (now === 5) { spotLight(255, 255, 255, x, 200, 300, 0, 0, -1, 30, 2); }
+
+    noStroke();
+    for (var i = 0; i < 9; i++) {
+        pushMatrix();
+        translate(90 + i % 3 * 110, 90 + floor(i / 3) * 110, 0);
+        fill(255, 110 + i * 15, 80);
+        sphere(42);
+        popMatrix();
+    }
+
+    if (frameCount % 60 === 1) {
+        println(names[now]);
+    }
+};

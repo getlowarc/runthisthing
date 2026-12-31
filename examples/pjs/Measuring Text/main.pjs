@@ -1,0 +1,26 @@
+var word = "Jumping";
+
+background(255, 255, 255);
+textSize(80);
+
+var x = 40;
+var y = 200;
+var wide = textWidth(word);
+var up = textAscent();
+var down = textDescent();
+
+// a box that fits any word
+noStroke();
+fill(210, 230, 255);
+rect(x, y - up, wide, up + down);
+
+stroke(255, 80, 80);
+line(x, y, x + wide, y);
+
+fill(0, 0, 0);
+text(word, x, y);
+
+textSize(16);
+text("textWidth is " + round(wide), x, 300);
+text("textAscent is " + round(up), x, 325);
+text("textDescent is " + round(down), x, 350);

@@ -1,0 +1,22 @@
+// The second number slants it. The third and sixth move it, like translate
+draw = function() {
+    background(255, 255, 255);
+    var slant = 0.7 * sin(frameCount * 2);
+
+    pushMatrix();
+    applyMatrix(1, slant, 200, 0, 1, 260);
+    noStroke();
+    fill(80, 170, 255);
+    rect(-70, -140, 140, 140);
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(40);
+    text("Hi!", 0, -70);
+    if (frameCount === 1) {
+        printMatrix(); // shows the numbers in the console
+    }
+    popMatrix();
+
+    stroke(0, 0, 0);
+    line(40, 260, 360, 260);
+};

@@ -1,0 +1,34 @@
+// Drag the box around
+var x = 150;
+var y = 150;
+var holding = false;
+
+mousePressed = function() {
+    holding = mouseX > x && mouseX < x + 100 && mouseY > y && mouseY < y + 100;
+};
+
+mouseDragged = function() {
+    if (holding) {
+        x = x + mouseX - pmouseX;
+        y = y + mouseY - pmouseY;
+    }
+};
+
+mouseReleased = function() {
+    holding = false;
+};
+
+draw = function() {
+    background(255, 255, 255);
+    noStroke();
+    if (holding) {
+        fill(255, 120, 0);
+    } else {
+        fill(0, 120, 255);
+    }
+    rect(x, y, 100, 100, 12);
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(20);
+    text("Drag me", x + 50, y + 50);
+};

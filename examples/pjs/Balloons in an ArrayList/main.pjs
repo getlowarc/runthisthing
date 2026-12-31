@@ -1,0 +1,34 @@
+// Click to add a balloon. They come out of the list when they float away
+var balloons = new ArrayList();
+
+var addBalloon = function(x, y) {
+    balloons.add({ x: x, y: y, c: color(random(100, 255), random(80, 200), random(80, 255)) });
+};
+
+for (var i = 0; i < 6; i++) {
+    addBalloon(50 + i * 60, random(120, 380));
+}
+
+mouseClicked = function() {
+    addBalloon(mouseX, mouseY);
+};
+
+draw = function() {
+    background(190, 225, 255);
+    // backwards, so taking one out doesn't skip the next one
+    for (var i = balloons.size() - 1; i >= 0; i--) {
+        var b = balloons.get(i);
+        b.y = b.y - 0.7;
+        stroke(90, 90, 90);
+        line(b.x, b.y + 25, b.x + 5 * sin(b.y * 3), b.y + 70);
+        noStroke();
+        fill(b.c);
+        ellipse(b.x, b.y, 42, 52);
+        if (b.y < -80) {
+            balloons.remove(i);
+        }
+    }
+    fill(0, 0, 0);
+    textSize(16);
+    text("Balloons: " + balloons.size(), 15, 385);
+};

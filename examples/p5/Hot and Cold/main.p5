@@ -1,0 +1,37 @@
+// There's something hidden. It gets redder when you're close. Click it to win
+let spotX, spotY, found = false;
+
+function setup() {
+  createCanvas(400, 400);
+  hide();
+}
+
+function hide() {
+  spotX = random(40, 360);
+  spotY = random(80, 360);
+}
+
+function draw() {
+  let far = dist(mouseX, mouseY, spotX, spotY);
+  let heat = constrain(map(far, 0, 250, 255, 0), 0, 255); // 0 away is 255, and 250 away is 0
+  background(heat, 60, 255 - heat);
+
+  noStroke();
+  fill(255);
+  textAlign(CENTER);
+  textSize(24);
+  text(found ? "You found it! Click to hide it again" : "How far away: " + round(far), 200, 45);
+  if (found) {
+    fill(255, 220, 60);
+    circle(spotX, spotY, 40);
+  }
+}
+
+function mousePressed() {
+  if (found) {
+    found = false;
+    hide();
+  } else if (dist(mouseX, mouseY, spotX, spotY) < 25) {
+    found = true;
+  }
+}

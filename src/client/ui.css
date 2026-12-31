@@ -888,12 +888,10 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 .post-pic { display: block; margin: 0 -16px; background: var(--card); }
 .post-thumb { display: block; width: 100%; max-height: 640px; aspect-ratio: auto 1; object-fit: contain; } /* square until it loads */
 .post-thumb.card-empty { display: grid; height: 160px; aspect-ratio: auto; }
-.post-logo, .site-avatar { --g: var(--select); }
+.site-avatar { --g: var(--select); }
 .site-avatar svg { width: 100%; height: 100%; stroke: none; }
-.post-logo { padding: 32px 16px; }
-.post-logo svg { display: block; width: 100%; height: auto; stroke: none; }
-.post-logo + div > h2 { margin-top: 16px; }
-.post-logo ~ .program-do { margin-bottom: 8px; }
+.welcome h2 { margin-top: 16px; }
+.welcome .program-do { margin-bottom: 8px; }
 .post-pic:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
 .card-empty .icon-box svg { width: 40%; height: 40%; }
 .activity { padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
@@ -1010,7 +1008,7 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 .doc > :first-child { margin-top: 0; }
 /* only code that needs more room than the words gets it */
 .with-parts > .doc { max-width: none; min-width: 0; }
-.with-parts > .doc > * { max-width: 760px; }
+.with-parts > .doc > * { max-width: 760px; margin-inline: auto; }
 .with-parts > .doc > pre { box-sizing: border-box; width: fit-content; min-width: min(760px, 100%); max-width: 100%; }
 .doc :is(h2, h3, h4, h5, h6) { margin: 1.5em 0 .5em; line-height: 1.3; }
 .doc h2 { font-size: 24px; }
@@ -1194,7 +1192,7 @@ section:has(> .lessons) { margin-top: 24px; }
 .note .cut { white-space: nowrap; }
 
 /* terms and policies: one at a time, with its parts listed on the side when there's room */
-.legal { max-width: 1040px; }
+.legal > * { max-width: 988px; margin-inline: auto; }
 .legal-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; border-bottom: 1px solid var(--press); }
 .legal-top .tabs { margin: 8px 0; }
 @media (max-width: 640px) {
@@ -1203,7 +1201,7 @@ section:has(> .lessons) { margin-top: 24px; }
   .legal-top .tabs .btn { flex: none; padding: 0 12px; }
 }
 .legal-top > p { margin: 8px 0; font-size: 13px; }
-.legal-text { max-width: 720px; font-size: 16px; line-height: 1.7; }
+.legal-text { width: 100%; max-width: 720px; margin-inline: auto; font-size: 16px; line-height: 1.7; }
 .legal section { margin-bottom: 56px; }
 .legal section[hidden] { margin: 0; } /* "until-found" keeps the box, so find in page can open it */
 .legal h1 { margin: 28px 0 12px; font-size: 30px; line-height: 1.25; }
@@ -1234,9 +1232,9 @@ section:has(> .lessons) { margin-top: 24px; }
 /* side by side when there's room, and the list stays put while you scroll */
 .with-parts { display: grid; gap: 0 48px; }
 @media (min-width: 1100px) {
-  .with-parts { grid-template-columns: minmax(0, 720px) 220px; }
+  .with-parts { grid-template-columns: minmax(0, 720px) 220px; justify-content: center; }
   .with-parts:has(> .doc) { grid-template-columns: fit-content(960px) 220px; }
-  .with-parts:has(> .parts[hidden]) { grid-template-columns: minmax(0, 960px); }
+  .with-parts:has(> .parts[hidden] + .doc) { grid-template-columns: minmax(0, 960px); }
   .parts { position: sticky; top: 71px; /* under the header */ grid-column: 2; grid-row: 1; align-self: start; overflow-y: auto; max-height: calc(100dvh - 87px); margin-top: 36px; scrollbar-width: thin; }
   .parts:has(+ .doc) { margin-top: 0; }
   .parts summary { list-style: none; pointer-events: none; }
@@ -1244,11 +1242,11 @@ section:has(> .lessons) { margin-top: 24px; }
 }
 /* on smaller screens it's a short list above the text */
 @media (max-width: 1099px) {
-  .parts { margin: 16px 0 0; padding: 0 8px; border: 1px solid var(--press); border-radius: 8px; }
+  .parts { margin: 16px max(0px, (100% - 720px) / 2) 0; padding: 0 8px; border: 1px solid var(--press); border-radius: 8px; }
   .parts summary { margin: 0; padding: 12px 10px; cursor: pointer; }
   .parts ol { padding-bottom: 8px; }
   .parts a { padding: 6px 10px; border: 0; }
-  .parts:has(+ .doc) { margin: 0 0 16px; }
+  .parts:has(+ .doc) { margin: 0 max(0px, (100% - 760px) / 2) 16px; }
   .parts a[aria-current] { font-weight: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { .parts a { transition: none; } }

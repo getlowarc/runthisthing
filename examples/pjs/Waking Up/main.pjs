@@ -1,0 +1,46 @@
+// Move your mouse on and off of the canvas
+var awake = false;
+var moves = 0;
+
+mouseOver = function() {
+    awake = true;
+};
+
+mouseOut = function() {
+    awake = false;
+};
+
+mouseMoved = function() {
+    moves = moves + 1;
+};
+
+draw = function() {
+    background(awake ? color(180, 225, 255) : color(50, 55, 90));
+    noStroke();
+    fill(255, 210, 60);
+    ellipse(200, 190, 220, 220);
+
+    if (awake) {
+        fill(0, 0, 0);
+        ellipse(160, 170, 24, 34);
+        ellipse(240, 170, 24, 34);
+        arc(200, 210, 110, 80, 0, 180);
+    } else {
+        noFill();
+        stroke(0, 0, 0);
+        strokeWeight(5);
+        arc(160, 170, 34, 20, 0, 180);
+        arc(240, 170, 34, 20, 0, 180);
+        line(180, 240, 220, 240);
+        fill(255, 255, 255);
+        textSize(30);
+        text("z", 310, 90);
+        text("Z", 335, 65);
+    }
+
+    fill(awake ? 0 : 255);
+    textAlign(CENTER);
+    textSize(16);
+    text("Moves: " + moves, 200, 360);
+    textAlign(LEFT);
+};

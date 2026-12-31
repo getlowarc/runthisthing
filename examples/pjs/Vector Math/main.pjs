@@ -1,0 +1,34 @@
+// Move your mouse to change the blue one
+var middle = new PVector(200, 170);
+
+var arrow = function(from, v, c) {
+    pushMatrix();
+    translate(from.x, from.y);
+    stroke(c);
+    strokeWeight(4);
+    line(0, 0, v.x, v.y);
+    translate(v.x, v.y);
+    rotate(v.heading());
+    line(0, 0, -10, -6);
+    line(0, 0, -10, 6);
+    popMatrix();
+};
+
+draw = function() {
+    background(255, 255, 255);
+    var a = PVector.fromAngle(-60);
+    a.setMag(90);
+    var b = new PVector(mouseX || 300, mouseY || 190);
+    b.sub(middle);
+
+    arrow(middle, a, color(255, 80, 80));
+    arrow(middle, b, color(0, 120, 255));
+    arrow(middle, PVector.add(a, b), color(0, 170, 90)); // both of them together
+    arrow(middle, PVector.div(b, 2), color(255, 180, 0)); // half of the blue one
+
+    fill(0, 0, 0);
+    textSize(16);
+    text("Blue is " + round(b.mag()) + " long", 20, 320);
+    text("dot: " + round(a.dot(b)), 20, 345);
+    text("Between red and blue: " + round(PVector.angleBetween(a, b)) + " degrees", 20, 370);
+};

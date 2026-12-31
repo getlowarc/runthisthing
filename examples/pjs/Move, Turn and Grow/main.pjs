@@ -1,0 +1,45 @@
+var house = function() {
+    noStroke();
+    fill(255, 140, 60);
+    rect(-25, -15, 50, 40);
+    fill(180, 60, 40);
+    triangle(-32, -15, 32, -15, 0, -42);
+    fill(90, 50, 30);
+    rect(-7, 5, 14, 20);
+};
+
+draw = function() {
+    background(255, 255, 255);
+
+    // the same house every time. Only where 0, 0 is changes
+    pushMatrix();
+    translate(100 + 40 * sin(frameCount * 2), 110);
+    house();
+    popMatrix();
+
+    pushMatrix();
+    translate(300, 110);
+    rotate(frameCount);
+    house();
+    popMatrix();
+
+    pushMatrix();
+    translate(100, 290);
+    scale(1.2 + 0.5 * sin(frameCount * 2));
+    house();
+    popMatrix();
+
+    pushMatrix();
+    translate(300, 290);
+    scale(2, 0.8); // wider, but shorter
+    house();
+    popMatrix();
+
+    fill(0, 0, 0);
+    textAlign(CENTER);
+    textSize(16);
+    text("translate", 100, 185);
+    text("rotate", 300, 185);
+    text("scale", 100, 380);
+    text("scale", 300, 380);
+};

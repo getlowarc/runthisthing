@@ -1,0 +1,24 @@
+background(230, 240, 255);
+
+stroke(0, 0, 0);
+strokeWeight(5);
+fill(255, 100, 100);
+ellipse(110, 110, 120, 120);
+
+noStroke();
+fill(255, 200, 60);
+ellipse(290, 110, 120, 120);
+
+noFill();
+stroke(0, 150, 90);
+strokeWeight(15);
+ellipse(110, 290, 120, 120);
+
+// the fourth number is how solid it is, so these are see-through
+noStroke();
+fill(255, 0, 0, 120);
+ellipse(265, 270, 100, 100);
+fill(0, 200, 0, 120);
+ellipse(315, 270, 100, 100);
+fill(0, 0, 255, 120);
+ellipse(290, 315, 100, 100);

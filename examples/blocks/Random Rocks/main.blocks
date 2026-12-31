@@ -1,0 +1,401 @@
+{
+ "blocks": {
+  "languageVersion": 0,
+  "blocks": [
+   {
+    "type": "when_start",
+    "id": ")o2}/a9s~%!#vtZ_s~qA",
+    "x": 40,
+    "y": 40,
+    "next": {
+     "block": {
+      "type": "procedures_callnoreturn",
+      "id": "E{7_y06k-xwrA-/PaQ`x",
+      "inline": true,
+      "extraState": {
+       "name": "rocks"
+      }
+     }
+    }
+   },
+   {
+    "type": "when_click",
+    "id": "!6Ph3PV7VQf^A1N)xrEp",
+    "x": 40,
+    "y": 144,
+    "next": {
+     "block": {
+      "type": "procedures_callnoreturn",
+      "id": "fP.TCD)x;j!Q@]Q526B!",
+      "inline": true,
+      "extraState": {
+       "name": "rocks"
+      }
+     }
+    }
+   },
+   {
+    "type": "procedures_defnoreturn",
+    "id": "Ll@m7;YM53@-_/$Cm(|M",
+    "x": 40,
+    "y": 248,
+    "fields": {
+     "NAME": "rocks"
+    },
+    "inputs": {
+     "STACK": {
+      "block": {
+       "type": "draw_background",
+       "id": "@[ua!;;.|UW2EtBbsY73",
+       "fields": {
+        "COLOR": "#e6d2aa"
+       },
+       "next": {
+        "block": {
+         "type": "draw_no_outline",
+         "id": "29N[EpfAtPn):R4*vIG.",
+         "next": {
+          "block": {
+           "type": "repeat",
+           "id": "-DBr=mulhiId)NBs/FHm",
+           "inputs": {
+            "TIMES": {
+             "shadow": {
+              "type": "number",
+              "id": "l-F4wKYEcLe|6DrAe%JR",
+              "fields": {
+               "NUM": 40
+              }
+             }
+            },
+            "DO": {
+             "block": {
+              "type": "variables_set",
+              "id": "+TPj_w:Bwo6GSb5^muoS",
+              "fields": {
+               "VAR": {
+                "id": "v shade"
+               }
+              },
+              "inputs": {
+               "VALUE": {
+                "shadow": {
+                 "type": "number",
+                 "id": "*(ATomG9N0p@}LoH@a7K",
+                 "fields": {
+                  "NUM": 0
+                 }
+                },
+                "block": {
+                 "type": "random",
+                 "id": "mKh9=epko_KSDegbXkt^",
+                 "inputs": {
+                  "A": {
+                   "shadow": {
+                    "type": "number",
+                    "id": "4N)4R;3+=x1!f-vPtG$1",
+                    "fields": {
+                     "NUM": 90
+                    }
+                   }
+                  },
+                  "B": {
+                   "shadow": {
+                    "type": "number",
+                    "id": "SQLYdN:^[h+SY#(9qNL6",
+                    "fields": {
+                     "NUM": 170
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "draw_numbers",
+                "id": "z2_g,a}3JFvVo0/UCS05",
+                "fields": {
+                 "DO": "fill"
+                },
+                "inputs": {
+                 "R": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "m%g0`o2m~gY5u5j|KvMq",
+                   "fields": {
+                    "NUM": 0
+                   }
+                  },
+                  "block": {
+                   "type": "variables_get",
+                   "id": "7s*d?#*E*jy4G[r1=u[9",
+                   "fields": {
+                    "VAR": {
+                     "id": "v shade"
+                    }
+                   }
+                  }
+                 },
+                 "G": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "LpITMcH1KKG4-l.,*P*q",
+                   "fields": {
+                    "NUM": 0
+                   }
+                  },
+                  "block": {
+                   "type": "variables_get",
+                   "id": "5j+sS4v5qIfX/CLqj{_!",
+                   "fields": {
+                    "VAR": {
+                     "id": "v shade"
+                    }
+                   }
+                  }
+                 },
+                 "B": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "2/QwcVWXyDzYH,bGvyMy",
+                   "fields": {
+                    "NUM": 0
+                   }
+                  },
+                  "block": {
+                   "type": "variables_get",
+                   "id": "#V3KZ%+)QH@+BU0x*l)O",
+                   "fields": {
+                    "VAR": {
+                     "id": "v shade"
+                    }
+                   }
+                  }
+                 }
+                },
+                "next": {
+                 "block": {
+                  "type": "draw_ellipse",
+                  "id": "La=kBD)g4YN!?BKp=/dA",
+                  "inputs": {
+                   "X": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "j@;Q88;BJV(nhCE|#@Gr",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "random",
+                     "id": "262hc.=6;k},X3hG{0X(",
+                     "inputs": {
+                      "A": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "@u2$|}[2{En*QaA)8khZ",
+                        "fields": {
+                         "NUM": 0
+                        }
+                       }
+                      },
+                      "B": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "sjMBIMOE%Asq7v{NSUE9",
+                        "fields": {
+                         "NUM": 400
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "Y": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "B*kB*Fe8LuKqO#)hVBg)",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "random",
+                     "id": "xZGkE,]PP=}x;jIp|FZa",
+                     "inputs": {
+                      "A": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "a=u[d%H.VA5^ir}_!6`r",
+                        "fields": {
+                         "NUM": 0
+                        }
+                       }
+                      },
+                      "B": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "zxi2KiBMSuHXaKp2^fH,",
+                        "fields": {
+                         "NUM": 400
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "W": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "/c6XYQ=$Z=ou^|25@ESR",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "random",
+                     "id": "C#ng))L~VHXTBnYJ,+Id",
+                     "inputs": {
+                      "A": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "]cT/E$B$;PbId:DO6,(F",
+                        "fields": {
+                         "NUM": 15
+                        }
+                       }
+                      },
+                      "B": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "bJ=dy+~L~4rbx=]uEmVj",
+                        "fields": {
+                         "NUM": 70
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "H": {
+                    "shadow": {
+                     "type": "number",
+                     "id": ":(p.kMZRVo!jW[MJn|h.",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "random",
+                     "id": "G|uvH*tI.:w#$A](+N*D",
+                     "inputs": {
+                      "A": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "pgWvZ$tgkG$#D~$i#8m6",
+                        "fields": {
+                         "NUM": 15
+                        }
+                       }
+                      },
+                      "B": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "d7/kq8+m@AIuWXQLrP3)",
+                        "fields": {
+                         "NUM": 45
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "next": {
+            "block": {
+             "type": "draw_fill",
+             "id": "{SP8g9i$uqWtXH[OAXgx",
+             "fields": {
+              "COLOR": "#000000"
+             },
+             "next": {
+              "block": {
+               "type": "draw_align",
+               "id": ",z3|Onba?u69t_m-D-Wx",
+               "fields": {
+                "TO": "CENTER"
+               },
+               "next": {
+                "block": {
+                 "type": "draw_text",
+                 "id": "~Q[^t^wfD[V#Fe,V*^O.",
+                 "inputs": {
+                  "TEXT": {
+                   "shadow": {
+                    "type": "words",
+                    "id": "/Sz5!qNZF03llz~G~zz[",
+                    "fields": {
+                     "TEXT": "Click for new rocks"
+                    }
+                   }
+                  },
+                  "X": {
+                   "shadow": {
+                    "type": "number",
+                    "id": "UoW|Uj2YGY|j2n?rte#.",
+                    "fields": {
+                     "NUM": 200
+                    }
+                   }
+                  },
+                  "Y": {
+                   "shadow": {
+                    "type": "number",
+                    "id": "c^TD-!]6n17IB[LnlbG*",
+                    "fields": {
+                     "NUM": 390
+                    }
+                   }
+                  },
+                  "SIZE": {
+                   "shadow": {
+                    "type": "number",
+                    "id": "cFa]i}(H1XyP:R*]C+;{",
+                    "fields": {
+                     "NUM": 18
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "variables": [
+  {
+   "name": "shade",
+   "id": "v shade"
+  }
+ ]
+}

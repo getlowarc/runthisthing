@@ -100,7 +100,9 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.put("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.status(401).json({ error: "Sign in first." });
-    const { name, picture, banner, effect } = req.body ?? {}, bio = cleanBio(req.body?.bio), nick = nickFrom(req.body?.nick ?? "");
+    const { name, picture, banner, effect } = req.body ?? {}, bio = cleanBio(req.body?.bio);
+    // the site's own account is the only one that can use its name
+    const nick = nickFrom(req.body?.nick ?? "") ?? (req.body.nick === "RunThisThing" && await db.prepare("SELECT 1 FROM people WHERE id = ? AND name = 'runthisthing'").bind(id).first() ? "RunThisThing" : undefined);
     const first = !await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(id).first(), problem = first ? usernameError(name) : "";
     if (problem) return void res.status(400).json({ error: problem });
     if (nick === undefined) return void res.status(400).json({ error: "That nickname doesn't work. Try another." });

@@ -1,0 +1,8 @@
+var drawSky = function() {
+    background(150, 210, 255);
+    noStroke();
+    fill(255, 220, 80);
+    ellipse(330, 70, 70, 70);
+    fill(90, 180, 90);
+    rect(0, 320, 400, 80);
+};

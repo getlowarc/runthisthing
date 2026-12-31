@@ -1,0 +1,30 @@
+// Move your mouse around the eyes
+var eye = function(x, y) {
+    var angle = atan2(mouseY - y, mouseX - x);
+    noStroke();
+    fill(255, 255, 255);
+    ellipse(x, y, 110, 110);
+    pushMatrix();
+    translate(x, y);
+    rotate(angle);
+    fill(0, 0, 0);
+    ellipse(28, 0, 45, 45);
+    popMatrix();
+    return angle;
+};
+
+draw = function() {
+    background(90, 180, 140);
+    eye(130, 140);
+    var angle = eye(270, 140);
+    fill(255, 255, 255);
+    textSize(16);
+    text("atan2: " + round(angle) + " degrees", 20, 260);
+    text("In radians: " + radians(angle).toFixed(2), 20, 285);
+
+    // these go backwards, from a number to its angle
+    text("asin(0.5) is " + round(asin(0.5)), 20, 320);
+    text("acos(0.5) is " + round(acos(0.5)), 160, 320);
+    text("atan(1) is " + round(atan(1)), 300, 320);
+    text("degrees(PI) is " + round(degrees(PI)), 20, 350);
+};

@@ -1,0 +1,25 @@
+// setup runs once, then draw runs over and over
+let x = 60;
+
+function setup() {
+  createCanvas(400, 400);
+}
+
+function draw() {
+  background(200, 230, 255);
+  noStroke();
+  fill(90, 180, 100);
+  rect(0, 260, width, 140);
+
+  // the line turns as far as the ball rolled
+  fill(255, 100, 80);
+  circle(x, 220, 80);
+  stroke(255);
+  strokeWeight(6);
+  line(x, 220, x + 34 * cos(x / 40), 220 + 34 * sin(x / 40));
+
+  x = x + 2;
+  if (x > width + 40) {
+    x = -40;
+  }
+}

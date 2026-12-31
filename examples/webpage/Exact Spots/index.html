@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Exact Spots</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; background: #10143a; }
+
+    #sky { position: relative; height: 100vh; overflow: hidden; }
+
+    /* left and top say how far it is from the corner of the sky */
+    #moon { position: absolute; left: 60%; top: 40px; width: 90px; height: 90px; border-radius: 50%; background: #fff3c4; }
+    #hill { position: absolute; left: -50%; top: 260px; width: 200%; height: 800px; border-radius: 50%; background: #1f5c3a; }
+    #house { position: absolute; left: 25%; top: 220px; width: 70px; height: 60px; background: #b5523b; }
+    #window { position: absolute; left: 24px; top: 18px; width: 22px; height: 22px; background: #ffe36b; }
+    .star { position: absolute; width: 4px; height: 4px; background: white; }
+  </style>
+</head>
+<body>
+  <div id="sky">
+    <div class="star" style="left: 10%; top: 50px"></div>
+    <div class="star" style="left: 22%; top: 120px"></div>
+    <div class="star" style="left: 38%; top: 60px"></div>
+    <div class="star" style="left: 52%; top: 150px"></div>
+    <div class="star" style="left: 88%; top: 160px"></div>
+    <div id="moon"></div>
+    <div id="hill"></div>
+    <div id="house"><div id="window"></div></div>
+  </div>
+</body>
+</html>

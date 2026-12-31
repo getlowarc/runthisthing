@@ -1,5 +1,7 @@
 # Ruby Guide
 
+Version 1.2, updated December 31, 2026
+
 This is real Ruby 4.0. You don't need any setup: write `puts "Hello!"`, press Run, and it shows up in the console.
 
 This file is only here to help. Change it or delete it whenever you want.
@@ -16,6 +18,8 @@ puts "Hi #{name}"
   sleep 0.5
 end
 ```
+
+Example: [Birthday Cake]
 
 `gets` waits for you to type in the console and press Enter. Use `gets.to_i` to get a number.
 
@@ -37,6 +41,8 @@ require_relative "player"
 require_relative "enemies/bat"
 ```
 
+Example: [Bakery in Three Files]
+
 ## Reading a File
 
 ```ruby
@@ -45,11 +51,15 @@ File.foreach("level.txt") do |line|
 end
 ```
 
+Example: [Counting Words in a File]
+
 Names start from the folder your main file is in.
 
 ## What Comes with It
 
 Most of what comes with Ruby is here, like `require "json"`, `require "set"` and `require "time"`.
+
+Example: [Sets, Times and JSON]
 
 ## Putting Things on the Page
 
@@ -75,6 +85,8 @@ loop do
 end
 ```
 
+Example: [Drawing With Ruby]
+
 ## Finding Problems
 
 Errors go in the console, with the file and the line. Press Stop to end a loop that never finishes.
@@ -84,3 +96,9 @@ Errors go in the console, with the file and the line. Press Stop to end a loop t
 - Installing gems.
 - `Thread`, `system` and anything else that starts another program.
 - Saving files. Your program can write them, but they go away when it stops.
+
+[Bakery in Three Files]: https://runthisthing.com/program/51fb45433f8e
+[Birthday Cake]: https://runthisthing.com/program/dcc7516d0c62
+[Counting Words in a File]: https://runthisthing.com/program/dd5a9c2638f9
+[Drawing With Ruby]: https://runthisthing.com/program/cde0aec6c634
+[Sets, Times and JSON]: https://runthisthing.com/program/28df6dd7a29d

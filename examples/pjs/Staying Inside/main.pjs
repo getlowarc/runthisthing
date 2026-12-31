@@ -1,0 +1,19 @@
+// Move your mouse. The ball can't leave the box
+draw = function() {
+    background(255, 255, 255);
+    noStroke();
+    fill(210, 230, 255);
+    rect(80, 80, 240, 160);
+
+    var x = constrain(mouseX || 380, 100, 300);
+    var y = constrain(mouseY || 180, 100, 220);
+    fill(0, 120, 255);
+    ellipse(x, y, 40, 40);
+
+    // the smaller one and the bigger one
+    fill(0, 0, 0);
+    textSize(18);
+    text("x is " + round(x) + " and y is " + round(y), 80, 290);
+    text("min(x, y) is " + round(min(x, y)), 80, 320);
+    text("max(x, y) is " + round(max(x, y)), 80, 350);
+};

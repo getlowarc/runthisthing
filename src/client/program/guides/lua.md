@@ -1,5 +1,7 @@
 # Lua Guide
 
+Version 1.2, updated December 31, 2026
+
 This is real Lua 5.4. You don't need any setup: write `print("Hello!")`, press Run, and it shows up in the console.
 
 This file is only here to help. Change it or delete it whenever you want.
@@ -15,6 +17,8 @@ for i = 1, 3 do
   print(i)
 end
 ```
+
+Example: [Adding Machine]
 
 `io.read` waits for you to type in the console and press Enter. `io.read("n")` gives you a number.
 
@@ -51,6 +55,8 @@ end
 return player
 ```
 
+Example: [Party in Three Files]
+
 Names start from the folder your main file is in.
 
 ## Reading a File
@@ -60,6 +66,8 @@ for line in io.lines("level.txt") do
   print(line)
 end
 ```
+
+Example: [Reading a Treasure Map]
 
 ## Making Games
 
@@ -89,6 +97,8 @@ function love.mousepressed(mx, my, button)
 end
 ```
 
+Examples: [LÖVE Keys], [LÖVE Mouse]
+
 - Colors go from 0 to 1, like `setColor(1, 0, 0)` for red.
 - `dt` is how many seconds since the last frame, so things move at the same speed everywhere.
 - Click the game first if the keys don't do anything.
@@ -103,11 +113,11 @@ end
 
 | Part | What works |
 | --- | --- |
-| `love.graphics` | `rectangle`, `circle`, `ellipse`, `arc`, `line`, `polygon`, `points`, `print`, `printf`, `setColor`, `setBackgroundColor`, `setLineWidth`, `newFont`, `setFont`, `push`, `pop`, `translate`, `rotate`, `scale`, `getWidth`, `getHeight` |
-| `love.keyboard` | `isDown`, `setKeyRepeat` |
-| `love.mouse` | `getPosition`, `getX`, `getY`, `isDown`, `setVisible` |
-| `love.timer` | `getTime`, `getDelta`, `getFPS` |
-| Your own | `love.load`, `love.update`, `love.draw`, `love.keypressed`, `love.keyreleased`, `love.textinput`, `love.mousepressed`, `love.mousereleased`, `love.mousemoved`, `love.wheelmoved` |
+| `love.graphics` | [`rectangle`][LÖVE Shapes], [`circle`][LÖVE Shapes], [`ellipse`][LÖVE Shapes], [`arc`][LÖVE Shapes], [`line`][LÖVE Shapes], [`polygon`][LÖVE Shapes], [`points`][LÖVE Shapes], [`print`][LÖVE Words], [`printf`][LÖVE Words], [`setColor`][LÖVE Shapes], [`setBackgroundColor`][LÖVE Shapes], [`setLineWidth`][LÖVE Shapes], [`newFont`][LÖVE Words], [`setFont`][LÖVE Words], [`push`][LÖVE Windmills], [`pop`][LÖVE Windmills], [`translate`][LÖVE Windmills], [`rotate`][LÖVE Windmills], [`scale`][LÖVE Windmills], [`getWidth`][LÖVE Words], [`getHeight`][LÖVE Words] |
+| `love.keyboard` | [`isDown`][LÖVE Keys], [`setKeyRepeat`][LÖVE Keys] |
+| `love.mouse` | [`getPosition`][LÖVE Mouse], [`getX`][LÖVE Mouse], [`getY`][LÖVE Mouse], [`isDown`][LÖVE Mouse], [`setVisible`][LÖVE Mouse] |
+| `love.timer` | [`getTime`][LÖVE Timer], [`getDelta`][LÖVE Timer], [`getFPS`][LÖVE Timer] |
+| Your own | [`love.load`][LÖVE Shapes], [`love.update`][LÖVE Windmills], [`love.draw`][LÖVE Shapes], [`love.keypressed`][LÖVE Keys], [`love.keyreleased`][LÖVE Keys], [`love.textinput`][LÖVE Keys], [`love.mousepressed`][LÖVE Mouse], [`love.mousereleased`][LÖVE Mouse], [`love.mousemoved`][LÖVE Mouse], [`love.wheelmoved`][LÖVE Mouse] |
 
 `love.event.quit()` stops the game.
 
@@ -120,3 +130,13 @@ Errors go in the console, with the file and the line. A loop that never ends get
 - Pictures, sounds and `love.physics`. Draw with shapes instead.
 - `os.execute` and anything else that starts another program.
 - Saving files. Your program can write them, but they go away when it stops.
+
+[Adding Machine]: https://runthisthing.com/program/a8cb147928fc
+[LÖVE Keys]: https://runthisthing.com/program/6337560e9837
+[LÖVE Mouse]: https://runthisthing.com/program/79719390ca3f
+[LÖVE Shapes]: https://runthisthing.com/program/299f2af2b157
+[LÖVE Timer]: https://runthisthing.com/program/d7154d76aa8b
+[LÖVE Windmills]: https://runthisthing.com/program/cd1ef66bc95d
+[LÖVE Words]: https://runthisthing.com/program/e4e9d12ff7b3
+[Party in Three Files]: https://runthisthing.com/program/db644e9c9782
+[Reading a Treasure Map]: https://runthisthing.com/program/0ba3e2a76cae

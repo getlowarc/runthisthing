@@ -1,0 +1,19 @@
+background(255, 255, 255);
+textFont(createFont("monospace"), 18);
+
+var y = 60;
+var show = function(code, answer) {
+    fill(110, 110, 110);
+    text(code, 20, y);
+    fill(0, 90, 200);
+    text("[" + answer + "]", 230, y); // brackets, so you can see the spaces
+    y = y + 45;
+};
+
+show("nf(7, 3)", nf(7, 3));
+show("nf(3.5, 2, 3)", nf(3.5, 2, 3));
+show("nfc(1234567)", nfc(1234567));
+show("nfp(5, 2)", nfp(5, 2));
+show("nfp(-5, 2)", nfp(-5, 2));
+show("nfs(5, 2)", nfs(5, 2));
+show("nfs(-5, 2)", nfs(-5, 2));

@@ -1,5 +1,7 @@
 # Webpage Guide
 
+Version 1.6, updated December 31, 2026
+
 A webpage is made of three things: HTML is what's on the page, CSS is how it looks, and JavaScript is what it does.
 
 This file is only here to help. Change it or delete it whenever you want.
@@ -34,22 +36,24 @@ Things on a page go inside tags. Most of them have a start and an end:
 <button id="go">Press me</button>
 ```
 
+Examples: [A Page About Otters], [Lists and Tables]
+
 | Tag | What it is |
 | --- | --- |
-| `<h1>` to `<h6>` | Headings, from big to small |
-| `<p>` | A paragraph |
-| `<b>`, `<i>` | Bold and italic |
-| `<br>` | Starts a new line |
-| `<a href="about.html">` | A link |
-| `<img src="pic.svg" alt="A cat">` | A picture. `alt` is for people who can't see it |
-| `<ul>`, `<ol>`, `<li>` | Lists with dots or numbers, and the things in them |
-| `<table>`, `<tr>`, `<th>`, `<td>` | A table, its rows, its headings and its boxes |
-| `<button>` | A button |
-| `<input>`, `<textarea>` | A place to type |
-| `<select>`, `<option>` | A menu, and its choices |
-| `<label>` | The name of an input |
-| `<div>`, `<span>` | Plain boxes for grouping things. `<span>` stays in the line |
-| `<canvas>` | A place to draw with code |
+| [`<h1>`][A Page About Otters] to [`<h6>`][A Page About Otters] | Headings, from big to small |
+| [`<p>`][A Page About Otters] | A paragraph |
+| [`<b>`][A Page About Otters], [`<i>`][A Page About Otters] | Bold and italic |
+| [`<br>`][A Page About Otters] | Starts a new line |
+| [`<a href="about.html">`][A Page About Otters] | A link |
+| [`<img src="pic.svg" alt="A cat">`][A Picture of a Fox] | A picture. `alt` is for people who can't see it |
+| [`<ul>`][Lists and Tables], [`<ol>`][Lists and Tables], [`<li>`][Lists and Tables] | Lists with dots or numbers, and the things in them |
+| [`<table>`][Lists and Tables], [`<tr>`][Lists and Tables], [`<th>`][Lists and Tables], [`<td>`][Lists and Tables] | A table, its rows, its headings and its boxes |
+| [`<button>`][Cookie Counter] | A button |
+| [`<input>`][Build a Robot], [`<textarea>`][Build a Robot] | A place to type |
+| [`<select>`][Build a Robot], [`<option>`][Build a Robot] | A menu, and its choices |
+| [`<label>`][Build a Robot] | The name of an input |
+| [`<div>`][Side by Side], [`<span>`][Side by Side] | Plain boxes for grouping things. `<span>` stays in the line |
+| [`<canvas>`][Bouncing on a Canvas] | A place to draw with code |
 | `<!-- words -->` | A note that doesn't show up |
 
 Give something an `id` so your code can find it, or a `class` so CSS can style a bunch of things at once.
@@ -75,18 +79,20 @@ body {
 }
 ```
 
+Examples: [Tags, IDs and Classes], [Side by Side]
+
 `body` is a tag, `#go` is an `id` and `.card` is a `class`.
 
 | Property | What it changes |
 | --- | --- |
-| `color`, `background` | The text, and what's behind it |
-| `font-size`, `font-family`, `font-weight` | The letters |
-| `width`, `height` | How big it is |
-| `margin`, `padding` | Space outside, and space inside |
-| `border`, `border-radius` | The edge, and round corners |
-| `text-align` | `left`, `center` or `right` |
-| `display: flex`, `gap` | Puts things side by side, with space between |
-| `position`, `left`, `top` | Puts something in an exact spot |
+| [`color`][Tags, IDs and Classes], [`background`][Tags, IDs and Classes] | The text, and what's behind it |
+| [`font-size`][Tags, IDs and Classes], [`font-family`][Tags, IDs and Classes], [`font-weight`][Tags, IDs and Classes] | The letters |
+| [`width`][A Picture of a Fox], [`height`][Rocket Launch] | How big it is |
+| [`margin`][Side by Side], [`padding`][Side by Side] | Space outside, and space inside |
+| [`border`][Tags, IDs and Classes], [`border-radius`][Tags, IDs and Classes] | The edge, and round corners |
+| [`text-align`][Tags, IDs and Classes] | `left`, `center` or `right` |
+| [`display: flex`][Side by Side], [`gap`][Side by Side] | Puts things side by side, with space between |
+| [`position`][Exact Spots], [`left`][Exact Spots], [`top`][Exact Spots] | Puts something in an exact spot |
 
 The page needs this line to use the file:
 
@@ -108,6 +114,8 @@ button.onclick = () => {
 };
 ```
 
+Examples: [Cookie Counter], [To-Do List]
+
 The page needs this line to use it. Keep it at the end, so everything else is there first:
 
 ```html
@@ -116,16 +124,16 @@ The page needs this line to use it. Keep it at the end, so everything else is th
 
 | Code | What it does |
 | --- | --- |
-| `document.getElementById("go")` | Finds something by its `id` |
-| `document.querySelector(".card")` | Finds the first thing that matches some CSS |
-| `thing.textContent = "Hi"` | Changes its words |
+| [`document.getElementById("go")`][Cookie Counter] | Finds something by its `id` |
+| [`document.querySelector(".card")`][To-Do List] | Finds the first thing that matches some CSS |
+| [`thing.textContent = "Hi"`][Cookie Counter] | Changes its words |
 | `thing.style.color = "red"` | Changes how it looks |
-| `thing.classList.add("card")` | Gives it a class |
-| `document.createElement("p")`, `box.append(thing)` | Makes something new, and puts it on the page |
-| `thing.onclick`, `input.oninput` | Runs when you click it, or type in it |
-| `addEventListener("keydown", e => console.log(e.key))` | Runs when you press a key |
-| `setTimeout(go, 1000)`, `setInterval(go, 1000)` | Runs `go` in a second, or every second |
-| `localStorage.score = 5` | Saves something in that person's browser |
+| [`thing.classList.add("card")`][Press Any Key] | Gives it a class |
+| [`document.createElement("p")`][To-Do List], [`box.append(thing)`][To-Do List] | Makes something new, and puts it on the page |
+| [`thing.onclick`][Cookie Counter], [`input.oninput`][Build a Robot] | Runs when you click it, or type in it |
+| [`addEventListener("keydown", e => console.log(e.key))`][Press Any Key] | Runs when you press a key |
+| [`setTimeout(go, 1000)`][High Score], [`setInterval(go, 1000)`][Rocket Launch] | Runs `go` in a second, or every second |
+| [`localStorage.score = 5`][High Score] | Saves something in that person's browser |
 | `console.log("Hi")` | Shows something in the console |
 
 ## Drawing
@@ -151,6 +159,8 @@ function draw() {
 }
 draw();
 ```
+
+Example: [Bouncing on a Canvas]
 
 If the canvas is the only thing on the page, your program is the same size as it.
 
@@ -179,6 +189,8 @@ import { speed, jump } from "./player.js";
 jump();
 console.log(speed);
 ```
+
+Example: [Sharing Code Between Files]
 
 The `./` means the same folder, and `../` goes up one. Things you don't export stay in their own file.
 
@@ -210,6 +222,8 @@ function win(player: Player, points = 1) {
 win({ name: "Sam", score: 0 });
 ```
 
+Example: [Race With Types]
+
 - Types get taken out before your code runs. Nothing checks them, so a wrong one won't stop your program.
 - You can import it with `./player.ts` or just `./player`.
 - `namespace` and `.tsx` files don't work. Use `import` and `export` instead of `namespace`.
@@ -221,6 +235,8 @@ fetch("data.json")
   .then(file => file.json())
   .then(data => console.log(data));
 ```
+
+Example: [Planets From a File]
 
 Use `file.text()` for anything that isn't JSON.
 
@@ -239,6 +255,8 @@ const pets = db.selectObjects("SELECT name, age FROM pets WHERE age > ?", [3]);
 console.log(pets);
 ```
 
+Example: [A Database on a Page]
+
 The script needs `type="module"`. The database starts empty every time.
 
 ## Using Lua
@@ -254,6 +272,8 @@ Your page can run Lua too. Keep it in its own file, like `game.lua`:
 </script>
 ```
 
+Example: [Lua on a Page]
+
 In `game.lua`, `show("Hi!")` puts words on the page and `print` goes to the console.
 
 ## Libraries
@@ -264,8 +284,30 @@ You can use code from jsDelivr, unpkg, cdnjs and a few other sites like them:
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 ```
 
+Example: [Three.js Donut]
+
 Programs can't load things from most other sites. The console tells you when something gets blocked.
 
 ## Finding Problems
 
 `console.log` shows things in the console, under your program. Errors go there too, with the file and the line. A loop that never ends won't freeze the page: press Stop to end it. In Safari and on phones, it stops after about 5 seconds.
+
+[A Database on a Page]: https://runthisthing.com/program/6bba5c44b322
+[A Page About Otters]: https://runthisthing.com/program/b40643c8f4ac
+[A Picture of a Fox]: https://runthisthing.com/program/573b255f89a0
+[Bouncing on a Canvas]: https://runthisthing.com/program/760508cfff4a
+[Build a Robot]: https://runthisthing.com/program/0a54acb669ae
+[Cookie Counter]: https://runthisthing.com/program/70cc40419671
+[Exact Spots]: https://runthisthing.com/program/42e3852e58f8
+[High Score]: https://runthisthing.com/program/f356f9eb374e
+[Lists and Tables]: https://runthisthing.com/program/ef91e0a2c4d4
+[Lua on a Page]: https://runthisthing.com/program/4a701faa604d
+[Planets From a File]: https://runthisthing.com/program/84c1d809f4c9
+[Press Any Key]: https://runthisthing.com/program/bbab5f4b1b0c
+[Race With Types]: https://runthisthing.com/program/4e6f97b367da
+[Rocket Launch]: https://runthisthing.com/program/269ddbff8c81
+[Sharing Code Between Files]: https://runthisthing.com/program/222a981facc8
+[Side by Side]: https://runthisthing.com/program/1325cd59c4e9
+[Tags, IDs and Classes]: https://runthisthing.com/program/1717f30b5d7b
+[Three.js Donut]: https://runthisthing.com/program/2cf9f2ccaeec
+[To-Do List]: https://runthisthing.com/program/036a38d1a144

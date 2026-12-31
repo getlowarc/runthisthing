@@ -1,0 +1,38 @@
+// Hold the mouse down to blow it up. Let go to pop it
+let size = 60;
+let pops = 0;
+let face = ":)";
+
+function setup() {
+  createCanvas(400, 400);
+}
+
+function draw() {
+  background(225, 245, 255);
+  if (mouseIsPressed) {
+    size = size + 2;
+  }
+
+  fill(120, 200, 255, 150);
+  stroke(60, 150, 220);
+  strokeWeight(3);
+  circle(200, 190, size);
+
+  noStroke();
+  fill(20, 60, 100);
+  textAlign(CENTER, CENTER);
+  textSize(24);
+  text(face, 200, 190);
+  textSize(18);
+  text("Hold the mouse down", 200, 350);
+  text("Pops: " + pops, 200, 380);
+}
+
+function mouseReleased() {
+  size = 60;
+  pops = pops + 1;
+}
+
+function mouseMoved() {
+  face = mouseY < 190 ? ":O" : ":)";
+}

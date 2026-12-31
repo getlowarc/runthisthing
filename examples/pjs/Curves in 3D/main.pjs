@@ -1,0 +1,24 @@
+// Higher numbers are smoother. The top one is 3, then 6, then 30
+size(400, 400, P3D);
+
+draw = function() {
+    background(255, 255, 255);
+    noFill();
+    strokeWeight(3);
+    translate(200, 200, 0);
+    rotateX(-20);
+    rotateY(40 * sin(frameCount));
+
+    for (var i = 0; i < 3; i++) {
+        var detail = [3, 6, 30][i];
+        var y = -120 + i * 110;
+
+        stroke(0, 120, 255);
+        bezierDetail(detail);
+        bezier(-130, y, 0, -60, y - 110, 100, 60, y + 110, -100, 130, y, 0);
+
+        stroke(255, 120, 0);
+        curveDetail(detail);
+        curve(-130, y + 300, 0, -130, y + 50, 0, 130, y + 50, 0, 130, y + 300, 0);
+    }
+};

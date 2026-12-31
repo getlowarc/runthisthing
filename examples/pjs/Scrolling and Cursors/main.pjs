@@ -1,0 +1,37 @@
+// Scroll to change the circle. Each box has its own cursor
+var big = 140;
+var types = [ARROW, HAND, CROSS, MOVE, TEXT, WAIT];
+var names = ["ARROW", "HAND", "CROSS", "MOVE", "TEXT", "WAIT"];
+
+mouseScrolled = function() {
+    big = constrain(big + mouseScroll * 10, 20, 240);
+};
+
+draw = function() {
+    background(255, 255, 255);
+    noStroke();
+    fill(255, 170, 60);
+    ellipse(200, 130, big, big);
+
+    textAlign(CENTER, CENTER);
+    textSize(14);
+    for (var i = 0; i < 6; i++) {
+        var x = 20 + i % 3 * 125;
+        var y = i < 3 ? 280 : 335;
+        fill(210, 230, 255);
+        rect(x, y, 110, 45, 8);
+        fill(0, 0, 0);
+        text(names[i], x + 55, y + 22);
+        if (mouseX > x && mouseX < x + 110 && mouseY > y && mouseY < y + 45) {
+            cursor(types[i]);
+        }
+    }
+
+    if (mouseY < 260) {
+        if (dist(mouseX, mouseY, 200, 130) < big / 2) {
+            noCursor(); // it hides over the circle
+        } else {
+            cursor(ARROW);
+        }
+    }
+};

@@ -1,0 +1,811 @@
+{
+ "blocks": {
+  "languageVersion": 0,
+  "blocks": [
+   {
+    "type": "when_start",
+    "id": "H+_F{`~BE@5OGW|6%];h",
+    "x": 40,
+    "y": 40,
+    "next": {
+     "block": {
+      "type": "variables_set",
+      "id": "[P=s0[;rFbHn]7gptL?j",
+      "fields": {
+       "VAR": {
+        "id": "v turn"
+       }
+      },
+      "inputs": {
+       "VALUE": {
+        "shadow": {
+         "type": "number",
+         "id": "s5I;L=eWvph@WT.n?Ou7",
+         "fields": {
+          "NUM": 0
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "when_frame",
+    "id": "yc[%uh9n7S3;M[Q:]g=I",
+    "x": 40,
+    "y": 144,
+    "next": {
+     "block": {
+      "type": "draw_background",
+      "id": "!0Ys,}(bA0]Noj:K6hYG",
+      "fields": {
+       "COLOR": "#ffffff"
+      },
+      "next": {
+       "block": {
+        "type": "draw_outline",
+        "id": "%$fYnQtNsTwMxt(vA+^a",
+        "fields": {
+         "COLOR": "#785032"
+        },
+        "inputs": {
+         "SIZE": {
+          "shadow": {
+           "type": "number",
+           "id": "ADtXJincjSc55(6,f%w]",
+           "fields": {
+            "NUM": 12
+           }
+          }
+         }
+        },
+        "next": {
+         "block": {
+          "type": "draw_line",
+          "id": "8P1Iy%9:l1jUbgtj}1@_",
+          "inputs": {
+           "X1": {
+            "shadow": {
+             "type": "number",
+             "id": "Ki.gMNA?9twmm+3HRHqd",
+             "fields": {
+              "NUM": 200
+             }
+            }
+           },
+           "Y1": {
+            "shadow": {
+             "type": "number",
+             "id": "DQx21P6j=277BMwH/_-F",
+             "fields": {
+              "NUM": 180
+             }
+            }
+           },
+           "X2": {
+            "shadow": {
+             "type": "number",
+             "id": "*8?nI~vFt]G}w{/t`fdf",
+             "fields": {
+              "NUM": 200
+             }
+            }
+           },
+           "Y2": {
+            "shadow": {
+             "type": "number",
+             "id": ".0+d8`^vbl{YpdSA=27V",
+             "fields": {
+              "NUM": 390
+             }
+            }
+           }
+          },
+          "next": {
+           "block": {
+            "type": "draw_no_outline",
+            "id": "OMYHZv`=OBQk.Bh8jrM|",
+            "next": {
+             "block": {
+              "type": "draw_at",
+              "id": "=p@X{Hg(=XCYQ[]@Kcaq",
+              "inputs": {
+               "X": {
+                "shadow": {
+                 "type": "number",
+                 "id": "0SE-x;lt@g]e|w_R.?Ei",
+                 "fields": {
+                  "NUM": 200
+                 }
+                }
+               },
+               "Y": {
+                "shadow": {
+                 "type": "number",
+                 "id": ".$BYIi1Eg3LQI#v~oNR*",
+                 "fields": {
+                  "NUM": 180
+                 }
+                }
+               },
+               "TURN": {
+                "shadow": {
+                 "type": "number",
+                 "id": "9V~aNC4SZ^kK:,aKGgPD",
+                 "fields": {
+                  "NUM": 0
+                 }
+                },
+                "block": {
+                 "type": "variables_get",
+                 "id": ":;]iGf[ENt^!7rPbr-s4",
+                 "fields": {
+                  "VAR": {
+                   "id": "v turn"
+                  }
+                 }
+                }
+               },
+               "SIZE": {
+                "shadow": {
+                 "type": "number",
+                 "id": "wn0/L*9|iyF`P2oX.,LH",
+                 "fields": {
+                  "NUM": 100
+                 }
+                }
+               },
+               "DO": {
+                "block": {
+                 "type": "draw_fill",
+                 "id": "n20:4DLINCy7KeujCtkM",
+                 "fields": {
+                  "COLOR": "#ff5a5a"
+                 },
+                 "next": {
+                  "block": {
+                   "type": "draw_triangle",
+                   "id": "rxyZtURB1J=0s]8WB!ke",
+                   "inputs": {
+                    "X1": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "${NQh$2aYgOSaadNd~qZ",
+                      "fields": {
+                       "NUM": 0
+                      }
+                     }
+                    },
+                    "Y1": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "UA~i4b$-9+Gagc^:#K~|",
+                      "fields": {
+                       "NUM": 0
+                      }
+                     }
+                    },
+                    "X2": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "8Y-aX:nIjIva[^bp/D{(",
+                      "fields": {
+                       "NUM": 0
+                      }
+                     }
+                    },
+                    "Y2": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "p8bmPczIf]Xq*7N{n.$o",
+                      "fields": {
+                       "NUM": -130
+                      }
+                     }
+                    },
+                    "X3": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "N?@:[*/d3=(-K(},SRju",
+                      "fields": {
+                       "NUM": 70
+                      }
+                     }
+                    },
+                    "Y3": {
+                     "shadow": {
+                      "type": "number",
+                      "id": ";e9:4rK:@Hqu_zYDd@LA",
+                      "fields": {
+                       "NUM": -65
+                      }
+                     }
+                    }
+                   },
+                   "next": {
+                    "block": {
+                     "type": "draw_at",
+                     "id": "5!`/~2(KwXmCJTB(=Q;*",
+                     "inputs": {
+                      "X": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "4]gc;~;oT%#-bCBwF;de",
+                        "fields": {
+                         "NUM": 0
+                        }
+                       }
+                      },
+                      "Y": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "Qu)3H#WgI_xDaejpaioO",
+                        "fields": {
+                         "NUM": 0
+                        }
+                       }
+                      },
+                      "TURN": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "ozt28$Ru}r66MxrDWL@_",
+                        "fields": {
+                         "NUM": 90
+                        }
+                       }
+                      },
+                      "SIZE": {
+                       "shadow": {
+                        "type": "number",
+                        "id": ".hJqWNik=kAD(dc@!nh#",
+                        "fields": {
+                         "NUM": 100
+                        }
+                       }
+                      },
+                      "DO": {
+                       "block": {
+                        "type": "draw_fill",
+                        "id": "9O%B9]N0D;zY_918x3!.",
+                        "fields": {
+                         "COLOR": "#ffbe32"
+                        },
+                        "next": {
+                         "block": {
+                          "type": "draw_triangle",
+                          "id": "bBVD7AapoXNB6u.y3xAe",
+                          "inputs": {
+                           "X1": {
+                            "shadow": {
+                             "type": "number",
+                             "id": "__}Oh3_l]/.!42P11NmV",
+                             "fields": {
+                              "NUM": 0
+                             }
+                            }
+                           },
+                           "Y1": {
+                            "shadow": {
+                             "type": "number",
+                             "id": "-_tw;J08t6`Q-.?)3R^n",
+                             "fields": {
+                              "NUM": 0
+                             }
+                            }
+                           },
+                           "X2": {
+                            "shadow": {
+                             "type": "number",
+                             "id": ")hhhzKYzb`30hff`NLZ(",
+                             "fields": {
+                              "NUM": 0
+                             }
+                            }
+                           },
+                           "Y2": {
+                            "shadow": {
+                             "type": "number",
+                             "id": "lEeU2-`Z|*3vk3rLc3uJ",
+                             "fields": {
+                              "NUM": -130
+                             }
+                            }
+                           },
+                           "X3": {
+                            "shadow": {
+                             "type": "number",
+                             "id": "W06bv8.(SuqIg|,hI%{M",
+                             "fields": {
+                              "NUM": 70
+                             }
+                            }
+                           },
+                           "Y3": {
+                            "shadow": {
+                             "type": "number",
+                             "id": ",}j]]l6BddzNCjfUyD|6",
+                             "fields": {
+                              "NUM": -65
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     },
+                     "next": {
+                      "block": {
+                       "type": "draw_at",
+                       "id": "zkRueBVFB^Mw.I(-V.c]",
+                       "inputs": {
+                        "X": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "ejjqjvsL$GY((x3gj;u1",
+                          "fields": {
+                           "NUM": 0
+                          }
+                         }
+                        },
+                        "Y": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "Y$%xGTU]^1ipd5H93i!)",
+                          "fields": {
+                           "NUM": 0
+                          }
+                         }
+                        },
+                        "TURN": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "Ydu-N0pw$0B}S!`k^s/8",
+                          "fields": {
+                           "NUM": 180
+                          }
+                         }
+                        },
+                        "SIZE": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "p3w1T2INi51lG.m=5dfM",
+                          "fields": {
+                           "NUM": 100
+                          }
+                         }
+                        },
+                        "DO": {
+                         "block": {
+                          "type": "draw_fill",
+                          "id": "})RRAs`p*G2bmAmQk}T5",
+                          "fields": {
+                           "COLOR": "#50c878"
+                          },
+                          "next": {
+                           "block": {
+                            "type": "draw_triangle",
+                            "id": "aW_^$~u;l=t9YE?CVMsb",
+                            "inputs": {
+                             "X1": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "nj%WiecA[]y@eylw.:V1",
+                               "fields": {
+                                "NUM": 0
+                               }
+                              }
+                             },
+                             "Y1": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "/%](b61|$e!#PB?3t4QZ",
+                               "fields": {
+                                "NUM": 0
+                               }
+                              }
+                             },
+                             "X2": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "#vfNhu(]7sE92W,/W97k",
+                               "fields": {
+                                "NUM": 0
+                               }
+                              }
+                             },
+                             "Y2": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "G6OO,/Mek0+#9_hEoR#q",
+                               "fields": {
+                                "NUM": -130
+                               }
+                              }
+                             },
+                             "X3": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "[c6,Q6V];`%r?Auor$5t",
+                               "fields": {
+                                "NUM": 70
+                               }
+                              }
+                             },
+                             "Y3": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "`D_V1Mi^l|M1P8^l,1X3",
+                               "fields": {
+                                "NUM": -65
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "next": {
+                        "block": {
+                         "type": "draw_at",
+                         "id": "tY[+3Qz@RKmIGi_l@7jZ",
+                         "inputs": {
+                          "X": {
+                           "shadow": {
+                            "type": "number",
+                            "id": "d|$[maJ0*Akx4Z|?1EcO",
+                            "fields": {
+                             "NUM": 0
+                            }
+                           }
+                          },
+                          "Y": {
+                           "shadow": {
+                            "type": "number",
+                            "id": "-QT.2BI~mr.Z0yn`GBlF",
+                            "fields": {
+                             "NUM": 0
+                            }
+                           }
+                          },
+                          "TURN": {
+                           "shadow": {
+                            "type": "number",
+                            "id": "3^?_cehnlqM?16CejwmP",
+                            "fields": {
+                             "NUM": 270
+                            }
+                           }
+                          },
+                          "SIZE": {
+                           "shadow": {
+                            "type": "number",
+                            "id": "pE5H2K?D`RaQnZ*q*{8/",
+                            "fields": {
+                             "NUM": 100
+                            }
+                           }
+                          },
+                          "DO": {
+                           "block": {
+                            "type": "draw_fill",
+                            "id": "y}^7[bs0(Uq-?{:n0#(b",
+                            "fields": {
+                             "COLOR": "#5a96ff"
+                            },
+                            "next": {
+                             "block": {
+                              "type": "draw_triangle",
+                              "id": "C^}A%@q}CR0|G,B2ulhL",
+                              "inputs": {
+                               "X1": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "H[3~UPNQ$I0ji?N)6vK(",
+                                 "fields": {
+                                  "NUM": 0
+                                 }
+                                }
+                               },
+                               "Y1": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "17iIyy@}shVZ(t7_6WOI",
+                                 "fields": {
+                                  "NUM": 0
+                                 }
+                                }
+                               },
+                               "X2": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "xveKPh7Cgvckt+U)Y@ne",
+                                 "fields": {
+                                  "NUM": 0
+                                 }
+                                }
+                               },
+                               "Y2": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "Ny17AUt$+yN^K~@9/j*p",
+                                 "fields": {
+                                  "NUM": -130
+                                 }
+                                }
+                               },
+                               "X3": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "F-t$]-a@#VwstY~k2sjD",
+                                 "fields": {
+                                  "NUM": 70
+                                 }
+                                }
+                               },
+                               "Y3": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "zksjdRh?w{.I7u]z:_kq",
+                                 "fields": {
+                                  "NUM": -65
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "draw_at",
+                "id": "Al3f_|ezKEh?6*#%*dA*",
+                "inputs": {
+                 "X": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "Cw4`X+{5xy:X!AU~o`,a",
+                   "fields": {
+                    "NUM": 70
+                   }
+                  }
+                 },
+                 "Y": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "RR!3HWJwj?5u}z[2Ny07",
+                   "fields": {
+                    "NUM": 330
+                   }
+                  }
+                 },
+                 "TURN": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "iQ.$U3^^_#9jXZzLX{NF",
+                   "fields": {
+                    "NUM": 0
+                   }
+                  }
+                 },
+                 "SIZE": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "12x05YR;i}`w12EHSr#/",
+                   "fields": {
+                    "NUM": 40
+                   }
+                  }
+                 },
+                 "DO": {
+                  "block": {
+                   "type": "draw_fill",
+                   "id": "wIG4,T_ML`d{89#t[,P$",
+                   "fields": {
+                    "COLOR": "#ffbe32"
+                   },
+                   "next": {
+                    "block": {
+                     "type": "draw_ellipse",
+                     "id": "{+f;EQmvnUpKK|H=FO4/",
+                     "inputs": {
+                      "X": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "O_/{P-@)(eR08CcSG=~1",
+                        "fields": {
+                         "NUM": 0
+                        }
+                       }
+                      },
+                      "Y": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "y/CWPj3aX_eR$.~0bnxr",
+                        "fields": {
+                         "NUM": 0
+                        }
+                       }
+                      },
+                      "W": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "~/4#qRWP2w-gC,4-dApj",
+                        "fields": {
+                         "NUM": 100
+                        }
+                       }
+                      },
+                      "H": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "k+doFe=+Z,/qy]Nq/hdN",
+                        "fields": {
+                         "NUM": 100
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "next": {
+                 "block": {
+                  "type": "draw_at",
+                  "id": "SX(CvhIqTG:hSCg7S!*;",
+                  "inputs": {
+                   "X": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "]93U0H8)E{SX[/abh08r",
+                     "fields": {
+                      "NUM": 330
+                     }
+                    }
+                   },
+                   "Y": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "Yd8s{SBLPbdUYBzQT[49",
+                     "fields": {
+                      "NUM": 330
+                     }
+                    }
+                   },
+                   "TURN": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "eO=L0FE`+~yWyKyh2U{;",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    }
+                   },
+                   "SIZE": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "3mjA2b^ZhX~v.~$%](f?",
+                     "fields": {
+                      "NUM": 70
+                     }
+                    }
+                   },
+                   "DO": {
+                    "block": {
+                     "type": "draw_fill",
+                     "id": "A#UT{K#rM_(vrXv#_0i+",
+                     "fields": {
+                      "COLOR": "#ffbe32"
+                     },
+                     "next": {
+                      "block": {
+                       "type": "draw_ellipse",
+                       "id": "3h^|4;nM[_J_L5+Gt)0t",
+                       "inputs": {
+                        "X": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "Gby6kH9*g6RiURwB/2jd",
+                          "fields": {
+                           "NUM": 0
+                          }
+                         }
+                        },
+                        "Y": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "tX@9paVN{px`#Y/C47?c",
+                          "fields": {
+                           "NUM": 0
+                          }
+                         }
+                        },
+                        "W": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "P4Cy,OAC{,U^8/qucllc",
+                          "fields": {
+                           "NUM": 100
+                          }
+                         }
+                        },
+                        "H": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "!`b1]UTo,H/D##lg.9HD",
+                          "fields": {
+                           "NUM": 100
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "next": {
+                   "block": {
+                    "type": "math_change",
+                    "id": "bZX.CJO8*Vj=9ekgcB?d",
+                    "fields": {
+                     "VAR": {
+                      "id": "v turn"
+                     }
+                    },
+                    "inputs": {
+                     "DELTA": {
+                      "shadow": {
+                       "type": "number",
+                       "id": "W*qCC+U|G[J%D|SRM0Qm",
+                       "fields": {
+                        "NUM": 2
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "variables": [
+  {
+   "name": "turn",
+   "id": "v turn"
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+// The box turns, but the red dot always knows where its corner is
+size(400, 400, P3D);
+
+draw = function() {
+    background(255, 255, 255);
+    lights();
+
+    pushMatrix();
+    translate(200, 190, 0);
+    rotateX(-20);
+    rotateY(frameCount);
+    noStroke();
+    fill(80, 170, 255);
+    box(140);
+
+    // where the corner is in 3D
+    var x = modelX(70, -70, 70);
+    var y = modelY(70, -70, 70);
+    var z = modelZ(70, -70, 70);
+    // and where that is on the canvas
+    var flatX = screenX(70, -70, 70);
+    var flatY = screenY(70, -70, 70);
+    var flatZ = screenZ(70, -70, 70);
+    popMatrix();
+
+    pushMatrix();
+    translate(x, y, z);
+    fill(230, 40, 40);
+    sphere(10);
+    popMatrix();
+
+    if (frameCount % 60 === 1) {
+        println("In 3D: " + round(x) + ", " + round(y) + ", " + round(z));
+        println("On the canvas: " + round(flatX) + ", " + round(flatY) + ", depth " + flatZ.toFixed(2));
+    }
+};

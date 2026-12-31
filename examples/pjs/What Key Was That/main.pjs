@@ -1,0 +1,39 @@
+// Click on this first, then type
+var typed = "";
+var down = false;
+
+keyPressed = function() {
+    down = true;
+    if (keyCode === BACKSPACE) {
+        typed = typed.substring(0, typed.length - 1);
+    }
+};
+
+keyReleased = function() {
+    down = false;
+};
+
+// only for keys that make a letter, a number or something like that
+keyTyped = function() {
+    if (keyCode !== ENTER && keyCode !== BACKSPACE && typed.length < 24) {
+        typed = typed + key.toString();
+    }
+};
+
+draw = function() {
+    background(255, 255, 255);
+    noStroke();
+    fill(down ? color(0, 120, 255) : color(225, 225, 225));
+    rect(125, 50, 150, 150, 20);
+
+    fill(down ? 255 : 0);
+    textAlign(CENTER, CENTER);
+    textSize(60);
+    text(keyCode, 200, 125);
+
+    fill(0, 0, 0);
+    textSize(16);
+    text("keyCode", 200, 225);
+    textSize(24);
+    text(typed || "Type something", 200, 310);
+};

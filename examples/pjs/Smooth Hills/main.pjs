@@ -1,0 +1,24 @@
+// noise changes a little at a time, so it makes hills instead of static
+noiseSeed(4);
+
+var hill = function(y, bumpy, speed) {
+    noiseDetail(bumpy); // higher numbers are rougher
+    beginShape();
+    vertex(0, 400);
+    for (var x = 0; x <= 400; x += 5) {
+        vertex(x, y + 160 * noise(x / 120 + frameCount * speed, y));
+    }
+    vertex(400, 400);
+    endShape(CLOSE);
+};
+
+draw = function() {
+    background(255, 220, 180);
+    noStroke();
+    fill(170, 150, 190);
+    hill(90, 5, 0.002);
+    fill(110, 110, 160);
+    hill(170, 3, 0.005);
+    fill(50, 60, 110);
+    hill(250, 1, 0.01);
+};

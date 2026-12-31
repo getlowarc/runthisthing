@@ -1,0 +1,25 @@
+// Move your mouse around
+draw = function() {
+    background(255, 255, 255);
+    var x = mouseX || 310;
+    var y = mouseY || 110;
+    var far = dist(x, y, 200, 200);
+
+    // it's touching when it's closer than the circle's edge
+    noStroke();
+    fill(far < 60 ? color(255, 140, 60) : color(210, 230, 255));
+    ellipse(200, 200, 120, 120);
+
+    stroke(120, 120, 120);
+    strokeWeight(2);
+    line(x, y, 200, 200);
+    stroke(220, 220, 220);
+    line(0, 0, x, y);
+
+    noStroke();
+    fill(0, 0, 0);
+    ellipse(x, y, 10, 10);
+    textSize(16);
+    text("dist to the middle: " + round(far), 20, 350);
+    text("mag, from the corner: " + round(mag(x, y)), 20, 375);
+};

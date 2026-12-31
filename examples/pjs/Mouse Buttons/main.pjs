@@ -1,0 +1,36 @@
+// Hold down different buttons
+var clicks = 0;
+
+draw = function() {
+    background(255, 255, 255);
+    fill(220, 220, 220);
+    var name = "none";
+
+    if (mouseIsPressed) {
+        if (mouseButton === LEFT) {
+            fill(0, 120, 255);
+            name = "LEFT";
+        }
+        if (mouseButton === CENTER) {
+            fill(0, 180, 90);
+            name = "CENTER";
+        }
+        if (mouseButton === RIGHT) {
+            fill(255, 80, 80);
+            name = "RIGHT";
+        }
+    }
+
+    noStroke();
+    ellipse(200, 180, 200, 200);
+    fill(0, 0, 0);
+    textAlign(CENTER, CENTER);
+    textSize(28);
+    text(name, 200, 180);
+    textSize(18);
+    text("Clicks: " + clicks, 200, 340);
+};
+
+mouseClicked = function() {
+    clicks = clicks + 1;
+};

@@ -1,0 +1,40 @@
+// Hold the mouse down to use the other way
+size(400, 400, P3D);
+
+var town = function() {
+    noStroke();
+    fill(110, 180, 110);
+    pushMatrix();
+    translate(0, 5, 0);
+    box(400, 10, 400);
+    popMatrix();
+    for (var i = 0; i < 9; i++) {
+        var tall = 40 + i * 37 % 90;
+        pushMatrix();
+        translate(-120 + i % 3 * 120, -tall / 2, -120 + floor(i / 3) * 120);
+        fill(255, 120 + i * 12, 90);
+        box(50, tall, 50);
+        popMatrix();
+    }
+};
+
+draw = function() {
+    background(170, 215, 255);
+    lights();
+
+    if (mouseIsPressed) {
+        // moves the camera like it's a shape
+        beginCamera();
+        camera(0, -150, 450, 0, 0, 0, 0, 1, 0);
+        rotateY(20 * sin(frameCount));
+        endCamera();
+    } else {
+        // where it is, what it looks at, and which way is up
+        camera(420 * sin(frameCount), -230, 420 * cos(frameCount), 0, -20, 0, 0, 1, 0);
+    }
+    town();
+
+    if (frameCount === 1) {
+        printCamera(); // shows its numbers in the console
+    }
+};

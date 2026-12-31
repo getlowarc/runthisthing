@@ -1,0 +1,26 @@
+// Pauses when you click on something else
+var x = 60;
+var speed = 3;
+
+draw = function() {
+    background(60, 150, 110);
+    if (focused) {
+        x = x + speed;
+        if (x < 25 || x > 375) {
+            speed = -speed;
+        }
+    }
+    noStroke();
+    fill(255, 255, 255);
+    ellipse(x, 270, 50, 50);
+
+    if (!focused) {
+        fill(0, 0, 0, 120);
+        rect(0, 0, width, height);
+        fill(255, 255, 255);
+        triangle(170, 140, 170, 220, 240, 180);
+        textAlign(CENTER, CENTER);
+        textSize(24);
+        text("Click to Play", 200, 90);
+    }
+};

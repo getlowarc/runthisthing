@@ -1,0 +1,27 @@
+var hand = function(angle, long, thick) {
+    strokeWeight(thick);
+    line(200, 170, 200 + long * sin(angle), 170 - long * cos(angle));
+};
+
+draw = function() {
+    background(255, 255, 255);
+    noFill();
+    stroke(40, 40, 40);
+    strokeWeight(8);
+    ellipse(200, 170, 270, 270);
+    for (var i = 0; i < 12; i++) {
+        strokeWeight(4);
+        line(200 + 110 * sin(i * 30), 170 - 110 * cos(i * 30), 200 + 122 * sin(i * 30), 170 - 122 * cos(i * 30));
+    }
+
+    hand(hour() * 30 + minute() / 2, 65, 9);
+    hand(minute() * 6, 95, 6);
+    stroke(230, 50, 50);
+    hand(second() * 6, 105, 3);
+
+    fill(0, 0, 0);
+    textAlign(CENTER);
+    textSize(18);
+    text(month() + "/" + day() + "/" + year(), 200, 350);
+    text("Running for " + floor(millis() / 1000) + " seconds", 200, 378);
+};

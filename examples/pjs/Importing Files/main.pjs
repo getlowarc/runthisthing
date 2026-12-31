@@ -1,0 +1,15 @@
+// Each file draws one thing. Everything in them works like it was written here
+import "sky.pjs";
+import "animals/bird.pjs";
+
+var x = 0;
+
+draw = function() {
+    drawSky();
+    drawBird(x, 120);
+    drawBird(x - 90, 180);
+    x = x + 2;
+    if (x > width + 120) {
+        x = -30;
+    }
+};

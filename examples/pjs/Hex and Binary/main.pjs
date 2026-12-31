@@ -1,0 +1,28 @@
+// Click to count up
+var n = 77;
+
+mouseClicked = function() {
+    n = (n + 1) % 256;
+};
+
+draw = function() {
+    background(255, 255, 255);
+    var bits = binary(n, 8);
+
+    noStroke();
+    textAlign(CENTER, CENTER);
+    for (var i = 0; i < 8; i++) {
+        fill(bits[i] === "1" ? color(255, 200, 0) : color(225, 225, 225));
+        ellipse(46 + i * 44, 80, 36, 36);
+        fill(0, 0, 0);
+        textSize(18);
+        text(bits[i], 46 + i * 44, 80);
+    }
+
+    textSize(60);
+    text(n, 200, 185);
+    textSize(20);
+    text("hex: " + hex(n, 2), 200, 260);
+    text("unhex(\"FF\") is " + unhex("FF"), 200, 310);
+    text("unbinary(\"101\") is " + unbinary("101"), 200, 345);
+};

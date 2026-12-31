@@ -1,0 +1,35 @@
+// Each arm remembers where things were, draws the next one, then goes back
+var branch = function(size) {
+    line(0, 0, 0, -size);
+    if (size < 8) {
+        return;
+    }
+    translate(0, -size);
+
+    pushMatrix();
+    rotate(28 + 4 * sin(frameCount * 2));
+    branch(size * 0.7);
+    popMatrix();
+
+    pushMatrix();
+    rotate(-28 + 4 * sin(frameCount * 2));
+    branch(size * 0.7);
+    popMatrix();
+};
+
+draw = function() {
+    background(220, 240, 255);
+
+    pushMatrix();
+    pushStyle();
+    stroke(90, 60, 40);
+    strokeWeight(3);
+    translate(200, 380);
+    branch(105);
+    popStyle(); // back to a thin black outline
+    resetMatrix(); // back to the corner
+
+    fill(255, 210, 60);
+    ellipse(50, 50, 50, 50);
+    popMatrix();
+};

@@ -1,0 +1,31 @@
+// Move your mouse. The fish turn toward it, but only so fast
+var fish = [];
+for (var i = 0; i < 6; i++) {
+    fish.push({ spot: new PVector(random(0, 400), random(0, 400)), speed: PVector.random2D() });
+}
+
+draw = function() {
+    background(60, 130, 200);
+    var mouse = new PVector(mouseX || 200, mouseY || 200);
+
+    for (var i = 0; i < fish.length; i++) {
+        var f = fish[i];
+        var pull = PVector.sub(mouse, f.spot); // from the fish to the mouse
+        pull.normalize();
+        pull.mult(0.05 + i * 0.02);
+        f.speed.add(pull);
+        f.speed.limit(3);
+        f.spot.add(f.speed);
+
+        pushMatrix();
+        translate(f.spot.x, f.spot.y);
+        rotate(f.speed.heading());
+        noStroke();
+        fill(255, 150 + i * 15, 60);
+        ellipse(0, 0, 40, 20);
+        triangle(-15, 0, -30, -10, -30, 10);
+        fill(0, 0, 0);
+        ellipse(12, -3, 4, 4);
+        popMatrix();
+    }
+};

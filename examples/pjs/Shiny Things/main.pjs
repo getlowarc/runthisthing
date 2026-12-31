@@ -1,0 +1,45 @@
+size(400, 400, P3D);
+sphereDetail(30);
+
+draw = function() {
+    background(20, 20, 30);
+    noStroke();
+    ambientLight(70, 70, 70);
+    lightSpecular(255, 255, 255); // the color of the shine
+    lightFalloff(1, 0.001, 0); // it gets darker farther away
+    pointLight(255, 255, 255, 200 + 150 * cos(frameCount * 2), 200 + 150 * sin(frameCount * 2), 200);
+
+    // dull
+    fill(200, 60, 60);
+    ambient(200, 60, 60);
+    specular(0, 0, 0);
+    emissive(0, 0, 0);
+    shininess(1);
+    pushMatrix();
+    translate(110, 110, 0);
+    sphere(70);
+    popMatrix();
+
+    // a little shiny
+    specular(120, 120, 120);
+    shininess(5);
+    pushMatrix();
+    translate(290, 110, 0);
+    sphere(70);
+    popMatrix();
+
+    // very shiny
+    specular(255, 255, 255);
+    shininess(40);
+    pushMatrix();
+    translate(110, 290, 0);
+    sphere(70);
+    popMatrix();
+
+    // glows, even in the dark
+    emissive(120, 60, 0);
+    pushMatrix();
+    translate(290, 290, 0);
+    sphere(70);
+    popMatrix();
+};

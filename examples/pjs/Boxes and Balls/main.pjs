@@ -1,0 +1,40 @@
+size(400, 400, P3D);
+
+draw = function() {
+    background(30, 30, 60);
+    lights();
+    stroke(0, 0, 0);
+
+    pushMatrix();
+    translate(110, 120, 0);
+    rotateX(-25);
+    rotateY(frameCount);
+    fill(255, 140, 60);
+    box(90);
+    popMatrix();
+
+    pushMatrix();
+    translate(290, 120, 0);
+    rotateX(-25);
+    rotateY(frameCount);
+    fill(255, 210, 60);
+    box(130, 40, 70); // width, height and depth
+    popMatrix();
+
+    // fewer sides, then more
+    pushMatrix();
+    translate(110, 285, 0);
+    rotateY(frameCount);
+    fill(80, 170, 255);
+    sphereDetail(6);
+    sphere(65);
+    popMatrix();
+
+    pushMatrix();
+    translate(290, 285, 0);
+    rotateY(frameCount);
+    fill(100, 210, 140);
+    sphereDetail(20);
+    sphere(65);
+    popMatrix();
+};

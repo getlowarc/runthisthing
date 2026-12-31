@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Build a Robot</title>
+  <style>
+    body { font-family: sans-serif; padding: 16px; max-width: 420px; margin: 0 auto; background: white; color: #222; }
+    label { display: block; margin: 12px 0; }
+    input, select, textarea, button { font: inherit; padding: 6px; }
+    #robot { background: #dfe7ef; border-radius: 12px; padding: 16px; font-size: 20px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="robot"></div>
+
+  <label>Name <input id="name" value="Bolt"></label>
+  <label>Job
+    <select id="job">
+      <option>makes toast</option>
+      <option>walks dogs</option>
+      <option>paints fences</option>
+    </select>
+  </label>
+  <label>What it says<br><textarea id="says" rows="3" cols="30">Beep boop!</textarea></label>
+  <button id="loud">Louder</button>
+
+  <script>
+    const name = document.getElementById("name");
+    const job = document.getElementById("job");
+    const says = document.getElementById("says");
+    const robot = document.getElementById("robot");
+
+    function show() {
+      robot.textContent = name.value + " " + job.value + ". \"" + says.value + "\"";
+    }
+
+    // oninput runs every time you change one
+    name.oninput = show;
+    job.oninput = show;
+    says.oninput = show;
+
+    document.getElementById("loud").onclick = () => {
+      says.value = says.value.toUpperCase();
+      show();
+    };
+
+    show();
+  </script>
+</body>
+</html>

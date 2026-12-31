@@ -1,0 +1,18 @@
+// The flower only gets drawn once. After that it's a picture, which is a lot faster
+var flower = createGraphics(100, 100, P2D);
+flower.background(0, 0, 0, 0); // see-through
+flower.noStroke();
+flower.fill(255, 120, 170);
+for (var i = 0; i < 6; i++) {
+    flower.ellipse(50 + 26 * cos(i * 60), 50 + 26 * sin(i * 60), 34, 34);
+}
+flower.fill(255, 220, 60);
+flower.ellipse(50, 50, 30, 30);
+
+draw = function() {
+    background(110, 190, 110);
+    for (var i = 0; i < 25; i++) {
+        var size = 60 + 12 * sin(frameCount * 3 + i * 40);
+        image(flower, 40 + i % 5 * 80 - size / 2, 40 + floor(i / 5) * 80 - size / 2, size, size);
+    }
+};

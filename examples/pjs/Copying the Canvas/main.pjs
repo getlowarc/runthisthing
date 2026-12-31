@@ -1,0 +1,25 @@
+background(255, 255, 255);
+
+// draw one face in the corner
+noStroke();
+fill(255, 210, 60);
+rect(0, 0, 200, 200);
+fill(0, 0, 0);
+ellipse(65, 75, 24, 34);
+ellipse(135, 75, 24, 34);
+arc(100, 110, 110, 90, 0, 180);
+
+// copy it, and squish it
+copy(0, 0, 200, 200, 200, 0, 200, 100);
+
+// get gives you a picture, so you can draw it as many times as you want
+var face = get(0, 0, 200, 200);
+image(face, 200, 100, 100, 100);
+image(face, 300, 100, 100, 100);
+
+// blend mixes the colors with what's already there
+fill(80, 170, 255);
+rect(0, 200, 200, 200);
+rect(200, 200, 200, 200);
+blend(0, 0, 200, 200, 0, 200, 200, 200, MULTIPLY);
+blend(0, 0, 200, 200, 200, 200, 200, 200, DIFFERENCE);

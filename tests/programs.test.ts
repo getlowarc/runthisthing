@@ -1332,6 +1332,12 @@ test("nicknames, and changing your username by email", async () => {
   const nick = async (nick: string) => (await call("PUT", "/me", "a", { name: "ignored", nick })).status;
   for (const good of ["Orbit Kid", "キッド", "👨‍💻", "  mossy ", ""]) assert.equal(await nick(good), 200, good);
   for (const bad of ["x".repeat(31), "\u200b", "\u3164", "a\u202eb", "Z\u0300\u0300\u0300\u0300", "Moderator"]) assert.equal(await nick(bad), 400, JSON.stringify(bad));
+  // only the site's own account can have its name
+  assert.equal(await nick("RunThisThing"), 400);
+  db.exec("UPDATE people SET name = 'runthisthing' WHERE id = 'a'");
+  assert.equal(await nick("RunThisThing"), 200);
+  assert.equal(await nick("Moderator"), 400);
+  db.exec("UPDATE people SET name = 'orbitkid' WHERE id = 'a'");
   await nick("  Orbit   Kid ");
   const { data } = await call("GET", "/me", "a");
   assert.deepEqual([data.name, data.nick, (await call("GET", "/people?q=bit%20k")).data[0].name], ["orbitkid", "Orbit Kid", "orbitkid"]);
