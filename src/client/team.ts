@@ -73,7 +73,6 @@ export default async (swap: Swap) => {
       wide: true, fill: images.fill,
       save: async get => {
         const { error } = await api(at, { bio: get("bio"), open: !!get("open"), picture: programOf(get("img")), banner: programOf(get("banner")) }, "PATCH");
-        if (!error && get("banner") !== (t.banner ?? "")) await import("./program/banner.ts").then(m => m.sharpen(get("banner"), t.banner)).catch(() => {});
         return error;
       },
     })) again();
