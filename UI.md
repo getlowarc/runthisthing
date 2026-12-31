@@ -77,7 +77,7 @@ Styles are in `src/client/ui.css`, shared pieces first and pages after.
 
 - `btn-main` is filled, for the main thing to do. One in each spot.
 - `btn-second` has an outline, for everything else next to it.
-- `btn-danger` is red, for anything you can't undo. It always asks first.
+- `btn-danger` is red, for anything that deletes something or takes it away. It asks first, and so does anything you can't undo.
 - `btn-icon` is only an icon. It needs an `aria-label`.
 - Things people do less often go in a [...] menu, with Delete last.
 - Buttons in a tight spot get an icon and a word, and drop to only the icon when there's no room. Put the word in a `word` span and add an `aria-label`.

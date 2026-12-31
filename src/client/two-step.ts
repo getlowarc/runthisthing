@@ -11,7 +11,7 @@ export const codeError = (error: string, code: string) => ({
   INVALID_PASSWORD: "That password isn't right.", INVALID_CODE: "That code isn't right.", INVALID_BACKUP_CODE: "That code isn't right, or you already used it.",
   ACCOUNT_TEMPORARILY_LOCKED: "Too many wrong codes. Try again in 15 minutes.", TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Too many wrong codes. Sign in again.", INVALID_TWO_FACTOR_COOKIE: "That took too long. Sign in again.",
 } as Record<string, string>)[code] ?? error;
-export const codeBox = `<label>Code from your app <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\\s*[0-9]{3}\\s*[0-9]{3}\\s*" title="6 numbers" maxlength="12" required></label>`;
+export const codeBox = `<label>Code from Your App <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\\s*[0-9]{3}\\s*[0-9]{3}\\s*" title="6 numbers" maxlength="12" required></label>`;
 
 const showCodes = (codes: string[]) => popup(box => {
   box.innerHTML = `<form method="dialog"><h2>Backup Codes</h2><p>Save these. Each one works once.</p>
@@ -30,7 +30,7 @@ export function twoStep(on: boolean, name: string, hasPassword: () => boolean) {
   /** Asks for their password if they have one, then does it */
   const locked = async (title: string, word: string, kind: string, path: string) => {
     let said: any;
-    const yes = await ask(`<h2>${title}</h2>${hasPassword() ? `<label>Password <input name="password" type="password" autocomplete="current-password" required></label>` : ""}${buttons(word, kind)}`, { save: async get => {
+    const yes = await ask(`${title}${hasPassword() ? `<label>Password <input name="password" type="password" autocomplete="current-password" required></label>` : ""}${buttons(word, kind)}`, { save: async get => {
       const { data, error, code } = await api("/auth/two-factor/" + path, hasPassword() ? { password: get("password") } : {});
       if (error) return codeError(error, code);
       said = data;
@@ -39,7 +39,7 @@ export function twoStep(on: boolean, name: string, hasPassword: () => boolean) {
   };
 
   const turnOn = async () => {
-    const made = await locked("Turn On Two-Step Sign-In", "Next", "btn-main", "enable");
+    const made = await locked("<h2>Turn On Two-Step Sign-In</h2>", "Next", "btn-main", "enable");
     if (!made) return;
     const key = new URL(made.totpURI).searchParams.get("secret")!;
     const yes = await ask(`<h2>Scan This with an Authenticator App</h2>${qrSvg(`otpauth://totp/${name}?secret=${key}&issuer=RunThisThing`)}
@@ -53,11 +53,11 @@ export function twoStep(on: boolean, name: string, hasPassword: () => boolean) {
     await showCodes(made.backupCodes);
   };
   const newCodes = async () => {
-    const made = await locked("Make new backup codes? The old ones stop working.", "Make New Codes", "btn-main", "generate-backup-codes");
+    const made = await locked("<p>Make new backup codes? The old ones stop working.</p>", "Make New Codes", "btn-main", "generate-backup-codes");
     if (made) await showCodes(made.backupCodes);
   };
   const turnOff = async () => {
-    if (!await locked("Turn off two-step sign-in?", "Turn Off", "btn-danger", "disable")) return;
+    if (!await locked("<p>Turn off two-step sign-in?</p>", "Turn Off", "btn-danger", "disable")) return;
     on = false;
     show();
   };

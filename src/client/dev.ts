@@ -14,14 +14,14 @@ const day = (at: number) => new Date(at).toLocaleDateString(undefined, { dateSty
 
 const newCode = () => ask(`<h2>New Promo Code</h2>
   <label>Code <input name="code" minlength="20" maxlength="200" pattern="\\S+" title="No spaces" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-  <div class="ask-row"><label>Percent off <input type="number" name="percent" min="1" max="100" value="100" required></label>
-  <label>Plan <select name="every"><option value="">Yearly or monthly</option><option value="year">Yearly only</option><option value="month">Monthly only</option></select></label></div>
+  <div class="ask-row"><label>Percent Off <input type="number" name="percent" min="1" max="100" value="100" required></label>
+  <label>Plan <select name="every"><option value="">Either</option><option value="year">Yearly only</option><option value="month">Monthly only</option></select></label></div>
   <fieldset><legend>Lasts</legend>
     <label><input type="radio" name="lasts" value="good" checked>For good</label>
     <label><input type="radio" name="lasts" value="months">Some months</label></fieldset>
   <label>Months <input type="number" name="months" min="1" max="120" required></label>
-  <div class="ask-row"><label>Code works until <input type="date" name="ends"></label>
-  <label>Most uses <input type="number" name="uses" min="1" max="1000000" placeholder="No limit"></label></div>
+  <div class="ask-row"><label>Code Works Until <input type="date" name="ends"></label>
+  <label>Most Uses <input type="number" name="uses" min="1" max="1000000" placeholder="No limit"></label></div>
   <label><input type="checkbox" name="fresh"> Only people who haven't upgraded before</label>
   <label>Note <textarea name="note" rows="2" maxlength="300"></textarea></label>
   ${buttons("Put Up")}`, {
