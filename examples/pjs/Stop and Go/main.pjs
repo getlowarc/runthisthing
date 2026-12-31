@@ -1,0 +1,53 @@
+// Click the buttons
+var moving = true;
+var angle = 0;
+
+var button = function(name, x) {
+    noStroke();
+    fill(0, 120, 255);
+    rect(x, 320, 110, 50, 10);
+    fill(255, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(18);
+    text(name, x + 55, 345);
+};
+
+draw = function() {
+    background(255, 255, 255);
+    angle = angle + 5;
+    pushMatrix();
+    translate(200, 160);
+    rotate(angle);
+    noStroke();
+    fill(255, 150, 60);
+    for (var i = 0; i < 5; i++) {
+        rotate(72);
+        ellipse(70, 0, 90, 40);
+    }
+    popMatrix();
+    button("Stop or Go", 20);
+    button("One Step", 145);
+    button("Quit", 270);
+};
+
+mouseClicked = function() {
+    if (mouseY < 320 || mouseY > 370) {
+        return;
+    }
+    if (mouseX > 20 && mouseX < 130) {
+        moving = !moving;
+        if (moving) {
+            loop();
+        } else {
+            noLoop();
+        }
+    }
+    if (mouseX > 145 && mouseX < 255) {
+        moving = false;
+        noLoop();
+        redraw(); // draws one time
+    }
+    if (mouseX > 270 && mouseX < 380) {
+        exit(); // it's over until you press Restart
+    }
+};

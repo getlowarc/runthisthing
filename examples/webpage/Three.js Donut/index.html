@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Three.js Donut</title>
+  <style>body { margin: 0; }</style>
+</head>
+<body>
+  <canvas id="view" width="400" height="400"></canvas>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script>
+    // THREE comes from the script above
+    const drawer = new THREE.WebGLRenderer({ canvas: document.getElementById("view"), antialias: true });
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#ffd6e8");
+
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.z = 5;
+
+    const light = new THREE.DirectionalLight("white", 1);
+    light.position.set(2, 3, 4);
+    scene.add(light, new THREE.AmbientLight("white", 0.5));
+
+    const donut = new THREE.Group();
+    donut.add(new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.55, 32, 64), new THREE.MeshStandardMaterial({ color: "#c98a4b" })));
+    const icing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.53, 32, 64), new THREE.MeshStandardMaterial({ color: "#ff6fa8" }));
+    icing.position.z = 0.09;
+    donut.add(icing);
+    scene.add(donut);
+
+    function draw(time) {
+      donut.rotation.x = -0.6 + Math.sin(time / 1500) * 0.4;
+      donut.rotation.y = Math.sin(time / 1000) * 0.6;
+      drawer.render(scene, camera);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

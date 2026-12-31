@@ -1,0 +1,22 @@
+// A vector keeps an x and a y together
+var spot = new PVector(100, 80);
+var speed = new PVector(3, 0);
+var gravity = new PVector(0, 0.2);
+
+draw = function() {
+    background(255, 255, 255);
+    speed.add(gravity);
+    spot.add(speed);
+
+    if (spot.x < 25 || spot.x > width - 25) {
+        speed.x = -speed.x;
+    }
+    if (spot.y > height - 25) {
+        spot.y = height - 25;
+        speed.y = -speed.y;
+    }
+
+    noStroke();
+    fill(255, 100, 60);
+    ellipse(spot.x, spot.y, 50, 50);
+};

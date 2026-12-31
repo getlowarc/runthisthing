@@ -1,0 +1,29 @@
+var pizza = 0;
+
+draw = function() {
+    background(255, 255, 255);
+    noStroke();
+
+    // a mouth that opens and closes
+    var mouth = 25 + 20 * sin(frameCount * 6);
+    fill(255, 210, 0);
+    arc(120, 130, 150, 150, mouth, 360 - mouth);
+
+    // a pie with three parts
+    fill(255, 100, 100);
+    arc(290, 130, 130, 130, 0, 90);
+    fill(80, 170, 255);
+    arc(290, 130, 130, 130, 90, 220);
+    fill(100, 200, 120);
+    arc(290, 130, 130, 130, 220, 360);
+
+    // a rainbow, without the insides
+    noFill();
+    strokeWeight(12);
+    stroke(255, 100, 100);
+    arc(200, 350, 260, 220, 180, 360);
+    stroke(255, 210, 0);
+    arc(200, 350, 236, 196, 180, 360);
+    stroke(80, 170, 255);
+    arc(200, 350, 212, 172, 180, 360);
+};

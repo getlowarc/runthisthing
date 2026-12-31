@@ -146,13 +146,16 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
 
 const SiteAvatar = () => <span className="icon-box" dangerouslySetInnerHTML={{ __html: siteAvatar }} />;
 
+/** The program official posts use, on the runthisthing account */
+const logo = { name: "RunThisThing Logo", by: "runthisthing", type: "pjs", url: "/program/1155002b560d", img: "/api/programs/1155002b560d/thumb" };
+
 /** On top when you're signed out, and the oldest post in everyone's News */
 const Welcome = ({ user }: { user?: string }) => (
-  <article className="comment post" aria-label="Welcome to RunThisThing">
+  <article className="comment post welcome" aria-label="Welcome to RunThisThing">
     <SiteAvatar />
     <div className="comment-body">
       <div className="comment-top"><b className="cut">{site}</b><span className="badge">official</span></div>
-      <div className="post-pic post-logo"><svg viewBox="14 4 770 186" aria-hidden="true"><use href="/logo.svg#logo" /></svg></div>
+      <Thumb {...logo} />
       <div>
         <h2>Welcome to RunThisThing!</h2>
         <p>Make games, art, webpages and more, right in your browser. Share them, remix what other people made, and build things together.</p>

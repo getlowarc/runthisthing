@@ -1,0 +1,290 @@
+{
+ "blocks": {
+  "languageVersion": 0,
+  "blocks": [
+   {
+    "type": "procedures_defnoreturn",
+    "id": "fish function",
+    "x": 40,
+    "y": 40,
+    "extraState": {
+     "params": [
+      {
+       "name": "x",
+       "id": "v x"
+      },
+      {
+       "name": "y",
+       "id": "v y"
+      },
+      {
+       "name": "size",
+       "id": "v size"
+      }
+     ]
+    },
+    "fields": {
+     "NAME": "fish"
+    },
+    "inputs": {
+     "STACK": {
+      "block": {
+       "type": "draw_at",
+       "id": "Zd=*@fAm=oH2k0@_kCTg",
+       "inputs": {
+        "X": {
+         "shadow": {
+          "type": "number",
+          "id": "FD(_9crC2rWax0o(9;M$",
+          "fields": {
+           "NUM": 0
+          }
+         },
+         "block": {
+          "type": "variables_get",
+          "id": "4s.Hfc)8/we#ijqG1U_I",
+          "fields": {
+           "VAR": {
+            "id": "v x"
+           }
+          }
+         }
+        },
+        "Y": {
+         "shadow": {
+          "type": "number",
+          "id": "U|b@nV/)b[YN^Ha3g2=f",
+          "fields": {
+           "NUM": 0
+          }
+         },
+         "block": {
+          "type": "variables_get",
+          "id": "yM!q.mi[4-aB{m%XA(Rc",
+          "fields": {
+           "VAR": {
+            "id": "v y"
+           }
+          }
+         }
+        },
+        "TURN": {
+         "shadow": {
+          "type": "number",
+          "id": "`:;3ESJ1~RBAzjf+9rDG",
+          "fields": {
+           "NUM": 0
+          }
+         }
+        },
+        "SIZE": {
+         "shadow": {
+          "type": "number",
+          "id": "w484=jkcHtGaC-CVj.lK",
+          "fields": {
+           "NUM": 0
+          }
+         },
+         "block": {
+          "type": "variables_get",
+          "id": "=||;BaTYYCbQ3^:|f?H`",
+          "fields": {
+           "VAR": {
+            "id": "v size"
+           }
+          }
+         }
+        },
+        "DO": {
+         "block": {
+          "type": "draw_triangle",
+          "id": "Jo8YfORm0;CiWj7/jog+",
+          "inputs": {
+           "X1": {
+            "shadow": {
+             "type": "number",
+             "id": "{4no47N=2nDv`dTg,c1F",
+             "fields": {
+              "NUM": -20
+             }
+            }
+           },
+           "Y1": {
+            "shadow": {
+             "type": "number",
+             "id": "UjFXPu#8BSrc1v]!vDPd",
+             "fields": {
+              "NUM": 0
+             }
+            }
+           },
+           "X2": {
+            "shadow": {
+             "type": "number",
+             "id": "zMV2nog3LM*]fWdVa;oJ",
+             "fields": {
+              "NUM": -45
+             }
+            }
+           },
+           "Y2": {
+            "shadow": {
+             "type": "number",
+             "id": "sE]vY,#F}xAX5e-#`}z}",
+             "fields": {
+              "NUM": -18
+             }
+            }
+           },
+           "X3": {
+            "shadow": {
+             "type": "number",
+             "id": "@PQbDGVl+cX:aI|vOmVw",
+             "fields": {
+              "NUM": -45
+             }
+            }
+           },
+           "Y3": {
+            "shadow": {
+             "type": "number",
+             "id": "dn]re3wABG0]%$7t)!F?",
+             "fields": {
+              "NUM": 18
+             }
+            }
+           }
+          },
+          "next": {
+           "block": {
+            "type": "draw_ellipse",
+            "id": "Zrysy!llQ=y2G_m%.H+j",
+            "inputs": {
+             "X": {
+              "shadow": {
+               "type": "number",
+               "id": "G~*X=iXA%{p*yL(|DWwV",
+               "fields": {
+                "NUM": 0
+               }
+              }
+             },
+             "Y": {
+              "shadow": {
+               "type": "number",
+               "id": ")sjA#B_rhjL,9,@sKa9e",
+               "fields": {
+                "NUM": 0
+               }
+              }
+             },
+             "W": {
+              "shadow": {
+               "type": "number",
+               "id": "9b15#75[!kvjdf[f{K{y",
+               "fields": {
+                "NUM": 60
+               }
+              }
+             },
+             "H": {
+              "shadow": {
+               "type": "number",
+               "id": "CVCjNTHGSl5#cUFabH-I",
+               "fields": {
+                "NUM": 34
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "draw_see_through",
+              "id": "G;B[4[ZM!4P73.!dTmja",
+              "fields": {
+               "DO": "fill",
+               "COLOR": "#000000"
+              },
+              "inputs": {
+               "OPACITY": {
+                "shadow": {
+                 "type": "number",
+                 "id": "u{+%)79maW1yL@hzm;-d",
+                 "fields": {
+                  "NUM": 80
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "draw_ellipse",
+                "id": "@O_a)]3`u:mxMq;?lY9-",
+                "inputs": {
+                 "X": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "tdVb2@Pp.5E95nfDG),s",
+                   "fields": {
+                    "NUM": 16
+                   }
+                  }
+                 },
+                 "Y": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "3[KkHvOAujRY[rUonQ=g",
+                   "fields": {
+                    "NUM": -4
+                   }
+                  }
+                 },
+                 "W": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "yQP83jT}^^/p8vK?hcWh",
+                   "fields": {
+                    "NUM": 6
+                   }
+                  }
+                 },
+                 "H": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "Ouh_.)p3cQ.}m;iQ$ugS",
+                   "fields": {
+                    "NUM": 6
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "variables": [
+  {
+   "name": "x",
+   "id": "v x"
+  },
+  {
+   "name": "y",
+   "id": "v y"
+  },
+  {
+   "name": "size",
+   "id": "v size"
+  }
+ ]
+}

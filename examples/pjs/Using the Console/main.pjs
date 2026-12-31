@@ -1,0 +1,16 @@
+// Look under the canvas
+var player = { name: "Biscuit", lives: 3 };
+
+println("Hello!");
+print("print does the same thing");
+println("2 + 2 is " + (2 + 2));
+debug("debug shows a few things at once:", player, [1, 2, 3]);
+
+background(35, 35, 45);
+fill(120, 230, 160);
+textFont(createFont("monospace"), 22);
+text("> Click to print", 30, 60);
+
+mouseClicked = function() {
+    println("Clicked at " + mouseX + ", " + mouseY);
+};

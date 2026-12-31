@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Planets From a File</title>
+  <style>
+    body { font-family: sans-serif; padding: 16px; background: #0d1024; color: white; }
+    #planets { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
+    .planet { text-align: center; font-size: 14px; }
+    .ball { border-radius: 50%; margin: 0 auto 6px; }
+  </style>
+</head>
+<body>
+  <h1>Planets</h1>
+  <div id="planets"></div>
+  <p id="note"></p>
+  <script>
+    fetch("planets.json")
+      .then(file => file.json()) // turns it into a list
+      .then(planets => {
+        for (const planet of planets) {
+          const box = document.createElement("div");
+          box.className = "planet";
+          box.innerHTML = `<div class="ball" style="width: ${planet.size}px; height: ${planet.size}px; background: ${planet.color}"></div>${planet.name}`;
+          document.getElementById("planets").append(box);
+        }
+      });
+
+    fetch("note.txt")
+      .then(file => file.text()) // for anything that isn't JSON
+      .then(words => document.getElementById("note").textContent = words);
+  </script>
+</body>
+</html>

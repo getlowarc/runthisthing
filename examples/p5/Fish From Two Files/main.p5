@@ -1,0 +1,14 @@
+// drawFish is in fish.p5
+import "fish.p5";
+
+function setup() {
+  createCanvas(400, 400);
+}
+
+function draw() {
+  background(30, 110, 180);
+  for (let i = 0; i < 6; i++) {
+    let x = (frameCount * (1 + i * 0.3) + i * 130) % 480 - 40;
+    drawFish(x, 60 + i * 56, fishColors[i]);
+  }
+}

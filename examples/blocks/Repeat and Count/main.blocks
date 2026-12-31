@@ -1,0 +1,889 @@
+{
+ "blocks": {
+  "languageVersion": 0,
+  "blocks": [
+   {
+    "type": "when_start",
+    "id": "/4L/SsyWdI7jz(knthc=",
+    "x": 40,
+    "y": 40,
+    "next": {
+     "block": {
+      "type": "draw_background",
+      "id": "4G09euQLqua[}s]}`aO1",
+      "fields": {
+       "COLOR": "#ffffff"
+      },
+      "next": {
+       "block": {
+        "type": "draw_no_outline",
+        "id": "-[}H*b82yg;XV#-BEV3K",
+        "next": {
+         "block": {
+          "type": "draw_fill",
+          "id": "i.8+2c$:!GkF)$(#4hb,",
+          "fields": {
+           "COLOR": "#ff7850"
+          },
+          "next": {
+           "block": {
+            "type": "count",
+            "id": "j=e[WA|uuIysH^K@xcG{",
+            "fields": {
+             "WAY": "+",
+             "VAR": {
+              "id": "v n"
+             }
+            },
+            "inputs": {
+             "A": {
+              "shadow": {
+               "type": "number",
+               "id": "1|DB3`{2v4S_RwEx}LMR",
+               "fields": {
+                "NUM": 1
+               }
+              }
+             },
+             "B": {
+              "shadow": {
+               "type": "number",
+               "id": "ID.x~kYj=(/|BBtBE5q4",
+               "fields": {
+                "NUM": 9
+               }
+              }
+             },
+             "DO": {
+              "block": {
+               "type": "draw_ellipse",
+               "id": "y;[l^yy!64B!4Ly6N|Uf",
+               "inputs": {
+                "X": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "nlo]JY]KclC.`y+%6RJV",
+                  "fields": {
+                   "NUM": 0
+                  }
+                 },
+                 "block": {
+                  "type": "math",
+                  "id": "$V.os^Orb[]aCB!}.f+y",
+                  "fields": {
+                   "OP": "*"
+                  },
+                  "inputs": {
+                   "A": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "A3yCIysD*I;LU!pA{Fsx",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "variables_get",
+                     "id": "FBrZ~7DVyI}y|+iKEW:W",
+                     "fields": {
+                      "VAR": {
+                       "id": "v n"
+                      }
+                     }
+                    }
+                   },
+                   "B": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "Gsdkh|NfgT%G^MJKH5N6",
+                     "fields": {
+                      "NUM": 40
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "Y": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "lmq]S@_M{TBF~3q4V*YC",
+                  "fields": {
+                   "NUM": 50
+                  }
+                 }
+                },
+                "W": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "eJ_=Hn%zMi7$Z3oI{cTx",
+                  "fields": {
+                   "NUM": 0
+                  }
+                 },
+                 "block": {
+                  "type": "math",
+                  "id": "P(pEkBRICq2~J.iO$LpP",
+                  "fields": {
+                   "OP": "*"
+                  },
+                  "inputs": {
+                   "A": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "B;Uf@FLQX7G2uEdC1rUQ",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "variables_get",
+                     "id": "QtH+*mMYd:JBZx)P_,53",
+                     "fields": {
+                      "VAR": {
+                       "id": "v n"
+                      }
+                     }
+                    }
+                   },
+                   "B": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "/ga0cUEOc::agkL8~d5C",
+                     "fields": {
+                      "NUM": 4
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "H": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "J1(}jA#Gk8hc[7kVMF^#",
+                  "fields": {
+                   "NUM": 0
+                  }
+                 },
+                 "block": {
+                  "type": "math",
+                  "id": "wVmfMNX0#kkNX2,uirOL",
+                  "fields": {
+                   "OP": "*"
+                  },
+                  "inputs": {
+                   "A": {
+                    "shadow": {
+                     "type": "number",
+                     "id": ":R~+/Pe5*3HAbL7p)wjF",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "variables_get",
+                     "id": "*WR`$XozeA^.`L9^$5d-",
+                     "fields": {
+                      "VAR": {
+                       "id": "v n"
+                      }
+                     }
+                    }
+                   },
+                   "B": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "VLJ9@Bs$k{SZv[Y`$?t1",
+                     "fields": {
+                      "NUM": 4
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "variables_set",
+              "id": "]gCed7=#/iRJvSLBDwOX",
+              "fields": {
+               "VAR": {
+                "id": "v x"
+               }
+              },
+              "inputs": {
+               "VALUE": {
+                "shadow": {
+                 "type": "number",
+                 "id": "Ba,2h`~;^Z+N:PbJ`(l)",
+                 "fields": {
+                  "NUM": 20
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "draw_fill",
+                "id": "YtSp%67gnFm7jeH?k^Pb",
+                "fields": {
+                 "COLOR": "#5096ff"
+                },
+                "next": {
+                 "block": {
+                  "type": "repeat",
+                  "id": "Q@$SxjTpMV5~Yli%o6!K",
+                  "inputs": {
+                   "TIMES": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "A_v]k0Gw#dGnA.@:.Py+",
+                     "fields": {
+                      "NUM": 8
+                     }
+                    }
+                   },
+                   "DO": {
+                    "block": {
+                     "type": "draw_rect",
+                     "id": "B]Av6JOmo.*gj9,D).?J",
+                     "inputs": {
+                      "X": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "xR97G{~,#94;!4WFQ[2X",
+                        "fields": {
+                         "NUM": 0
+                        }
+                       },
+                       "block": {
+                        "type": "variables_get",
+                        "id": "{y-4q%SL9#{P-4K|0Lq[",
+                        "fields": {
+                         "VAR": {
+                          "id": "v x"
+                         }
+                        }
+                       }
+                      },
+                      "Y": {
+                       "shadow": {
+                        "type": "number",
+                        "id": ")GHjtylIKAD,E+~mDn_N",
+                        "fields": {
+                         "NUM": 110
+                        }
+                       }
+                      },
+                      "W": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "jfBu61)01n7ce_E{Lz2|",
+                        "fields": {
+                         "NUM": 30
+                        }
+                       }
+                      },
+                      "H": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "j~x$(!G`pvD|N-#iN,`8",
+                        "fields": {
+                         "NUM": 30
+                        }
+                       }
+                      }
+                     },
+                     "next": {
+                      "block": {
+                       "type": "math_change",
+                       "id": "MUQ?-,|rt=^VU{uh,^`[",
+                       "fields": {
+                        "VAR": {
+                         "id": "v x"
+                        }
+                       },
+                       "inputs": {
+                        "DELTA": {
+                         "shadow": {
+                          "type": "number",
+                          "id": "aOK;fG#Rd+*_f:QA0I+~",
+                          "fields": {
+                           "NUM": 46
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "next": {
+                   "block": {
+                    "type": "variables_set",
+                    "id": "u!=3D=3*b+qSbxon`pqc",
+                    "fields": {
+                     "VAR": {
+                      "id": "v size"
+                     }
+                    },
+                    "inputs": {
+                     "VALUE": {
+                      "shadow": {
+                       "type": "number",
+                       "id": ";Pa$F[rO/l^)BMv9u,+N",
+                       "fields": {
+                        "NUM": 100
+                       }
+                      }
+                     }
+                    },
+                    "next": {
+                     "block": {
+                      "type": "draw_fill",
+                      "id": "p5Qe]o^$YlyWtY+i%e.?",
+                      "fields": {
+                       "COLOR": "#50c88c"
+                      },
+                      "next": {
+                       "block": {
+                        "type": "variables_set",
+                        "id": "OG8-xGn/?,idD$dsReT/",
+                        "fields": {
+                         "VAR": {
+                          "id": "v x"
+                         }
+                        },
+                        "inputs": {
+                         "VALUE": {
+                          "shadow": {
+                           "type": "number",
+                           "id": "a8^:e4j_/)Q[rCqZ37pG",
+                           "fields": {
+                            "NUM": 20
+                           }
+                          }
+                         }
+                        },
+                        "next": {
+                         "block": {
+                          "type": "repeat_while",
+                          "id": "QB`hM2lMPiA]HDQyRrU~",
+                          "inputs": {
+                           "IF": {
+                            "block": {
+                             "type": "compare",
+                             "id": "}]X^t.:.tBbd+zRwx#p5",
+                             "fields": {
+                              "OP": ">"
+                             },
+                             "inputs": {
+                              "A": {
+                               "shadow": {
+                                "type": "number",
+                                "id": "#]?`sqD)I]=QT!MoV%/%",
+                                "fields": {
+                                 "NUM": 0
+                                }
+                               },
+                               "block": {
+                                "type": "variables_get",
+                                "id": "y9mo2R|V.D@y^Jz|WFk~",
+                                "fields": {
+                                 "VAR": {
+                                  "id": "v size"
+                                 }
+                                }
+                               }
+                              },
+                              "B": {
+                               "shadow": {
+                                "type": "number",
+                                "id": "(x#2*JbSjcK=KKUg8XMr",
+                                "fields": {
+                                 "NUM": 10
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           "DO": {
+                            "block": {
+                             "type": "draw_rect",
+                             "id": "/dc(7c=gNK0S{#b~+J3a",
+                             "inputs": {
+                              "X": {
+                               "shadow": {
+                                "type": "number",
+                                "id": "tW@;mO*Cb_!0TR}D2T8^",
+                                "fields": {
+                                 "NUM": 0
+                                }
+                               },
+                               "block": {
+                                "type": "variables_get",
+                                "id": "B6B_8mkL/{vmd`rvmoj|",
+                                "fields": {
+                                 "VAR": {
+                                  "id": "v x"
+                                 }
+                                }
+                               }
+                              },
+                              "Y": {
+                               "shadow": {
+                                "type": "number",
+                                "id": "`2*}?+]z*;tn6!egs[4[",
+                                "fields": {
+                                 "NUM": 0
+                                }
+                               },
+                               "block": {
+                                "type": "math",
+                                "id": "fc_ubg,~BgLu@sSCuXEo",
+                                "fields": {
+                                 "OP": "-"
+                                },
+                                "inputs": {
+                                 "A": {
+                                  "shadow": {
+                                   "type": "number",
+                                   "id": "kCcj,nNi8|c_zv;%ih9U",
+                                   "fields": {
+                                    "NUM": 270
+                                   }
+                                  }
+                                 },
+                                 "B": {
+                                  "shadow": {
+                                   "type": "number",
+                                   "id": "ZY28F(*pXXk#ZG!JO6]K",
+                                   "fields": {
+                                    "NUM": 0
+                                   }
+                                  },
+                                  "block": {
+                                   "type": "variables_get",
+                                   "id": "rX)]e)@z-L#yMPX/LPCa",
+                                   "fields": {
+                                    "VAR": {
+                                     "id": "v size"
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              },
+                              "W": {
+                               "shadow": {
+                                "type": "number",
+                                "id": "TCXX1nSS%,`yCZQBL5R3",
+                                "fields": {
+                                 "NUM": 0
+                                }
+                               },
+                               "block": {
+                                "type": "variables_get",
+                                "id": "9#?J9y?!thiW1w,~NG].",
+                                "fields": {
+                                 "VAR": {
+                                  "id": "v size"
+                                 }
+                                }
+                               }
+                              },
+                              "H": {
+                               "shadow": {
+                                "type": "number",
+                                "id": "DwK_={*e^ssnvWYytL*(",
+                                "fields": {
+                                 "NUM": 0
+                                }
+                               },
+                               "block": {
+                                "type": "variables_get",
+                                "id": ".qA=c-GDa1Kd^O)$Ff:H",
+                                "fields": {
+                                 "VAR": {
+                                  "id": "v size"
+                                 }
+                                }
+                               }
+                              }
+                             },
+                             "next": {
+                              "block": {
+                               "type": "math_change",
+                               "id": "e?Qe7H=45c_sIhn77xdg",
+                               "fields": {
+                                "VAR": {
+                                 "id": "v x"
+                                }
+                               },
+                               "inputs": {
+                                "DELTA": {
+                                 "shadow": {
+                                  "type": "number",
+                                  "id": "RO(~;^4me`3yRrb4:#E[",
+                                  "fields": {
+                                   "NUM": 0
+                                  }
+                                 },
+                                 "block": {
+                                  "type": "variables_get",
+                                  "id": "HhzlhX`3CviWt,+58m@F",
+                                  "fields": {
+                                   "VAR": {
+                                    "id": "v size"
+                                   }
+                                  }
+                                 }
+                                }
+                               },
+                               "next": {
+                                "block": {
+                                 "type": "variables_set",
+                                 "id": "b)M62}0cn9e+3PxCRfUI",
+                                 "fields": {
+                                  "VAR": {
+                                   "id": "v size"
+                                  }
+                                 },
+                                 "inputs": {
+                                  "VALUE": {
+                                   "shadow": {
+                                    "type": "number",
+                                    "id": "Q8`FX~0kz2/lKaYl0RyV",
+                                    "fields": {
+                                     "NUM": 0
+                                    }
+                                   },
+                                   "block": {
+                                    "type": "math",
+                                    "id": "S+-6;0^ppy+`Z$(@UkA(",
+                                    "fields": {
+                                     "OP": "*"
+                                    },
+                                    "inputs": {
+                                     "A": {
+                                      "shadow": {
+                                       "type": "number",
+                                       "id": "9d$9GHoe$z:4KlnoU5)x",
+                                       "fields": {
+                                        "NUM": 0
+                                       }
+                                      },
+                                      "block": {
+                                       "type": "variables_get",
+                                       "id": "t~P$;,a+RJCO7#)Mu*xt",
+                                       "fields": {
+                                        "VAR": {
+                                         "id": "v size"
+                                        }
+                                       }
+                                      }
+                                     },
+                                     "B": {
+                                      "shadow": {
+                                       "type": "number",
+                                       "id": "${o*e7qfEG,Ug*#3.V)B",
+                                       "fields": {
+                                        "NUM": 0.7
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          },
+                          "next": {
+                           "block": {
+                            "type": "draw_fill",
+                            "id": "i9uhjO=+pNISO`/v4_`7",
+                            "fields": {
+                             "COLOR": "#a064dc"
+                            },
+                            "next": {
+                             "block": {
+                              "type": "count",
+                              "id": "7N^EN1c*A%w!FF(zi@eD",
+                              "fields": {
+                               "WAY": "-",
+                               "VAR": {
+                                "id": "v n"
+                               }
+                              },
+                              "inputs": {
+                               "A": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "k1L^G%8t4DxUhH[xS`B7",
+                                 "fields": {
+                                  "NUM": 9
+                                 }
+                                }
+                               },
+                               "B": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "r~t=,jR_^#NOFiE5h}`A",
+                                 "fields": {
+                                  "NUM": 1
+                                 }
+                                }
+                               },
+                               "DO": {
+                                "block": {
+                                 "type": "if",
+                                 "id": "(DNJ9K!WurKW@+9K?+),",
+                                 "inputs": {
+                                  "IF": {
+                                   "block": {
+                                    "type": "compare",
+                                    "id": "?d,}Nqe5YB06]D91iQd8",
+                                    "fields": {
+                                     "OP": "==="
+                                    },
+                                    "inputs": {
+                                     "A": {
+                                      "shadow": {
+                                       "type": "number",
+                                       "id": "}8_pHrf]CY05eB~n[5+Q",
+                                       "fields": {
+                                        "NUM": 0
+                                       }
+                                      },
+                                      "block": {
+                                       "type": "variables_get",
+                                       "id": "7;$Ayz@orii$l-PY@dzl",
+                                       "fields": {
+                                        "VAR": {
+                                         "id": "v n"
+                                        }
+                                       }
+                                      }
+                                     },
+                                     "B": {
+                                      "shadow": {
+                                       "type": "number",
+                                       "id": "3%QcHEzc9K=w8cN6v53c",
+                                       "fields": {
+                                        "NUM": 4
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  },
+                                  "DO": {
+                                   "block": {
+                                    "type": "stop",
+                                    "id": "|sN!x9^?,)bVW2qP,Ira"
+                                   }
+                                  }
+                                 },
+                                 "next": {
+                                  "block": {
+                                   "type": "draw_rect",
+                                   "id": "ZV_+_j35P[x@j0Y:x8xh",
+                                   "inputs": {
+                                    "X": {
+                                     "shadow": {
+                                      "type": "number",
+                                      "id": "1^?[,%d/[(=d~IEagU!Q",
+                                      "fields": {
+                                       "NUM": 0
+                                      }
+                                     },
+                                     "block": {
+                                      "type": "math",
+                                      "id": "IS8nF/e]n:3TvM2)Ex^U",
+                                      "fields": {
+                                       "OP": "*"
+                                      },
+                                      "inputs": {
+                                       "A": {
+                                        "shadow": {
+                                         "type": "number",
+                                         "id": ";5.XZ/c.vAtAybqg$^Gy",
+                                         "fields": {
+                                          "NUM": 0
+                                         }
+                                        },
+                                        "block": {
+                                         "type": "math",
+                                         "id": "`ceR!)?L^JSAH@t?.e1=",
+                                         "fields": {
+                                          "OP": "-"
+                                         },
+                                         "inputs": {
+                                          "A": {
+                                           "shadow": {
+                                            "type": "number",
+                                            "id": "s%-E:DJsFWXhIq^nuv?^",
+                                            "fields": {
+                                             "NUM": 10
+                                            }
+                                           }
+                                          },
+                                          "B": {
+                                           "shadow": {
+                                            "type": "number",
+                                            "id": "2WL8xGqJIR.{8d@V2fUS",
+                                            "fields": {
+                                             "NUM": 0
+                                            }
+                                           },
+                                           "block": {
+                                            "type": "variables_get",
+                                            "id": "]9o?G}KM9.qlWnPUCxIR",
+                                            "fields": {
+                                             "VAR": {
+                                              "id": "v n"
+                                             }
+                                            }
+                                           }
+                                          }
+                                         }
+                                        }
+                                       },
+                                       "B": {
+                                        "shadow": {
+                                         "type": "number",
+                                         "id": "H?W6ZqXp{08Y`vE5~p%z",
+                                         "fields": {
+                                          "NUM": 36
+                                         }
+                                        }
+                                       }
+                                      }
+                                     }
+                                    },
+                                    "Y": {
+                                     "shadow": {
+                                      "type": "number",
+                                      "id": "`}WhdTSP*pEIkQcT[Enu",
+                                      "fields": {
+                                       "NUM": 300
+                                      }
+                                     }
+                                    },
+                                    "W": {
+                                     "shadow": {
+                                      "type": "number",
+                                      "id": "Sy-WS[rs4`XgQH1Mj[zd",
+                                      "fields": {
+                                       "NUM": 26
+                                      }
+                                     }
+                                    },
+                                    "H": {
+                                     "shadow": {
+                                      "type": "number",
+                                      "id": "kb3(rt4$fnZ{P$Y$F[Fx",
+                                      "fields": {
+                                       "NUM": 0
+                                      }
+                                     },
+                                     "block": {
+                                      "type": "math",
+                                      "id": "N9B.hrX3Rt:%b_dd8-tV",
+                                      "fields": {
+                                       "OP": "*"
+                                      },
+                                      "inputs": {
+                                       "A": {
+                                        "shadow": {
+                                         "type": "number",
+                                         "id": ":GTQzuenFqr3s%SyY)nm",
+                                         "fields": {
+                                          "NUM": 0
+                                         }
+                                        },
+                                        "block": {
+                                         "type": "variables_get",
+                                         "id": "L;V5FslRVvbm~T2s*RBI",
+                                         "fields": {
+                                          "VAR": {
+                                           "id": "v n"
+                                          }
+                                         }
+                                        }
+                                       },
+                                       "B": {
+                                        "shadow": {
+                                         "type": "number",
+                                         "id": "$Rk~Oks4kb#J5?+4]Qh~",
+                                         "fields": {
+                                          "NUM": 9
+                                         }
+                                        }
+                                       }
+                                      }
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "variables": [
+  {
+   "name": "n",
+   "id": "v n"
+  },
+  {
+   "name": "x",
+   "id": "v x"
+  },
+  {
+   "name": "size",
+   "id": "v size"
+  }
+ ]
+}

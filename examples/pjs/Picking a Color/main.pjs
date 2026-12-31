@@ -1,0 +1,20 @@
+// Move your mouse over the colors
+colorMode(HSB);
+for (var x = 0; x < 400; x++) {
+    for (var y = 0; y < 300; y++) {
+        set(x, y, color(x * 255 / 400, 255 - y * 0.7, 255)); // one pixel at a time
+    }
+}
+colorMode(RGB);
+
+draw = function() {
+    var c = get(mouseX || 60, min(mouseY || 40, 299));
+    noStroke();
+    fill(255, 255, 255);
+    rect(0, 300, 400, 100);
+    fill(c);
+    rect(20, 320, 60, 60, 10);
+    fill(0, 0, 0);
+    textSize(18);
+    text(round(red(c)) + ", " + round(green(c)) + ", " + round(blue(c)), 100, 356);
+};

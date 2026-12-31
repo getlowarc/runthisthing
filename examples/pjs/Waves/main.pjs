@@ -1,0 +1,41 @@
+draw = function() {
+    background(255, 255, 255);
+
+    // sin and cos together go around a circle
+    var angle = frameCount * 2;
+    var x = 80 + 50 * cos(angle);
+    var y = 120 + 50 * sin(angle);
+    noFill();
+    stroke(200, 200, 200);
+    strokeWeight(2);
+    ellipse(80, 120, 100, 100);
+    line(80, 120, x, y);
+
+    // sin by itself goes up and down
+    stroke(0, 120, 255);
+    strokeWeight(4);
+    beginShape();
+    for (var i = 0; i < 230; i++) {
+        vertex(160 + i, 120 + 50 * sin(angle - i * 2));
+    }
+    endShape();
+    noStroke();
+    fill(255, 80, 80);
+    ellipse(x, y, 16, 16);
+    ellipse(160, y, 16, 16);
+
+    // tan shoots off, then comes back from the other side
+    stroke(0, 160, 90);
+    strokeWeight(3);
+    for (var i = 0; i < 400; i += 2) {
+        var y = 300 + 20 * tan(i * 2 - angle);
+        if (y > 230 && y < 390) {
+            point(i, y);
+        }
+    }
+
+    fill(0, 0, 0);
+    textSize(16);
+    text("sin and cos", 20, 30);
+    text("tan", 20, 220);
+};

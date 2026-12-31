@@ -1,0 +1,23 @@
+// Click for a new sky
+var sky = 1;
+
+var drawSky = function() {
+    randomSeed(sky); // the same number always makes the same sky
+    background(25, 25, 60);
+    noStroke();
+    for (var i = 0; i < 120; i++) {
+        var size = random(1, 7);
+        fill(255, 255, random(120, 255));
+        ellipse(random(0, width), random(0, 340), size, size);
+    }
+    fill(255, 255, 255);
+    textSize(16);
+    text("Sky number " + sky, 20, 380);
+};
+
+drawSky();
+
+mouseClicked = function() {
+    sky = sky + 1;
+    drawSky();
+};

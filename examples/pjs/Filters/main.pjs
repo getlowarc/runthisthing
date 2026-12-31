@@ -1,0 +1,38 @@
+// Click for the next filter
+var names = ["none", "BLUR", "GRAY", "INVERT", "POSTERIZE", "THRESHOLD", "ERODE", "DILATE"];
+var now = 0;
+
+var drawIt = function() {
+    background(150, 210, 255);
+    noStroke();
+    fill(255, 220, 80);
+    ellipse(310, 80, 90, 90);
+    fill(110, 130, 170);
+    triangle(-40, 330, 120, 110, 280, 330);
+    fill(150, 170, 200);
+    triangle(120, 330, 270, 160, 440, 330);
+    fill(90, 180, 90);
+    rect(0, 320, 400, 80);
+
+    if (now === 1) { filter(BLUR, 4); }
+    if (now === 2) { filter(GRAY); }
+    if (now === 3) { filter(INVERT); }
+    if (now === 4) { filter(POSTERIZE, 4); }
+    if (now === 5) { filter(THRESHOLD); }
+    if (now === 6) { filter(ERODE); }
+    if (now === 7) { filter(DILATE); }
+
+    fill(255, 255, 255);
+    rect(0, 360, 400, 40);
+    fill(0, 0, 0);
+    textAlign(CENTER, CENTER);
+    textSize(18);
+    text(names[now], 200, 380);
+};
+
+drawIt();
+
+mouseClicked = function() {
+    now = (now + 1) % names.length;
+    drawIt();
+};

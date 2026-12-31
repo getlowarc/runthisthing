@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Side by Side</title>
+  <style>
+    body { font-family: sans-serif; padding: 16px; background: white; color: #222; }
+
+    .row {
+      display: flex; /* puts everything inside it side by side */
+      gap: 12px;
+      background: #dcebff;
+      padding: 12px;
+    }
+
+    .row div {
+      width: 60px;
+      height: 60px;
+      background: royalblue;
+      border-radius: 8px;
+    }
+
+    /* margin is the space outside, and padding is the space inside */
+    .outside { margin: 24px; background: #ffd9a8; }
+    .inside { padding: 24px; background: #c9f0cf; }
+    span { background: gold; }
+  </style>
+</head>
+<body>
+  <h3>display: flex</h3>
+  <div class="row"><div></div><div></div><div></div></div>
+
+  <h3>margin</h3>
+  <div style="border: 2px dashed gray"><div class="outside">24px of margin</div></div>
+
+  <h3>padding</h3>
+  <div class="inside">24px of padding</div>
+
+  <p>A div gets its own line, and a <span>span</span> stays in this one.</p>
+</body>
+</html>

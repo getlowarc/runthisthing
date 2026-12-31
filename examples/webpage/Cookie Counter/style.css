@@ -1,0 +1,20 @@
+body {
+  font-family: sans-serif;
+  text-align: center;
+  padding: 20px;
+  background: #fff8ef;
+  color: saddlebrown;
+}
+
+button {
+  font-size: 22px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 12px;
+  color: white;
+  background: chocolate;
+}
+
+#plate {
+  font-size: 30px;
+}

@@ -98,6 +98,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
   }],
 ]);
 
+// programs keep the guide they started with, so change its version and date when it changes. Same rules as courses/README.md
 const guides = import.meta.glob<string>("./guides/*.md", { query: "?raw", import: "default" });
 const numbers = (all: Record<string, number>) => Object.fromEntries(Object.entries(all).map(([name, NUM]) => [name, { shadow: { type: "number", fields: { NUM } } }]));
 const firstBlocks = JSON.stringify({ blocks: { languageVersion: 0, blocks: [{ type: "when_start", x: 40, y: 40, next: { block: { type: "draw_background", fields: { COLOR: "#ffffff" }, next: { block: { type: "draw_fill", fields: { COLOR: "#0078ff" }, next: { block: { type: "draw_ellipse", inputs: numbers({ X: 200, Y: 200, W: 150, H: 150 }) } } } } } } }] } }, null, 1);

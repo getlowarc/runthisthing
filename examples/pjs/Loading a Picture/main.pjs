@@ -1,0 +1,13 @@
+// It takes a moment to load, so it gets drawn inside of draw
+var cat = loadImage("cat.svg");
+
+draw = function() {
+    background(255, 240, 210);
+
+    imageMode(CORNER);
+    image(cat, 20, 20);
+    image(cat, 200, 20, 180, 90); // with a width and height
+
+    imageMode(CENTER);
+    image(cat, 200, 280 + 20 * sin(frameCount * 3), 180, 180);
+};

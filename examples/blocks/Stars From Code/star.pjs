@@ -1,0 +1,14 @@
+// Any function in here is a block in main.blocks
+function star(x, y, size) {
+    fill(255, 220, 80);
+    beginShape();
+    for (var i = 0; i < 10; i++) {
+        var far = i % 2 === 0 ? size : size * 0.45;
+        vertex(x + far * sin(i * 36), y - far * cos(i * 36));
+    }
+    endShape(CLOSE);
+}
+
+function twinkle(size) {
+    return size + 4 * sin(frameCount * 5);
+}

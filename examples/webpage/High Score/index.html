@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>High Score</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 20px; background: #f3efff; color: #2b1a55; }
+    button { font-size: 24px; padding: 16px 28px; border: none; border-radius: 14px; background: #6a3df0; color: white; }
+  </style>
+</head>
+<body>
+  <h1>Click fast!</h1>
+  <p>You have 5 seconds after the first click.</p>
+  <button id="go">Click me</button>
+  <h2 id="score">Score: 0</h2>
+  <h2 id="best"></h2>
+  <script>
+    const button = document.getElementById("go");
+    let score = 0;
+
+    // localStorage keeps things in this browser, even after you leave. It only keeps words, so Number turns it back
+    let best = Number(localStorage.best ?? 0);
+    document.getElementById("best").textContent = "Best: " + best;
+
+    button.onclick = () => {
+      if (score === 0) setTimeout(finish, 5000);
+      score = score + 1;
+      document.getElementById("score").textContent = "Score: " + score;
+    };
+
+    function finish() {
+      if (score > best) {
+        best = score;
+        localStorage.best = best;
+      }
+      document.getElementById("best").textContent = "Best: " + best;
+      score = 0;
+      button.disabled = true;
+      setTimeout(() => button.disabled = false, 1500);
+    }
+  </script>
+</body>
+</html>

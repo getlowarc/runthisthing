@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rocket Launch</title>
+  <style>
+    body { margin: 0; height: 100vh; min-height: 360px; overflow: hidden; font-family: sans-serif; text-align: center; background: #16203f; color: white; }
+    #rocket { font-size: 80px; transition: transform 2s ease-in; }
+    #rocket.go { transform: translateY(-500px); }
+  </style>
+</head>
+<body>
+  <h1 id="words">5</h1>
+  <div id="rocket">&#128640;</div>
+  <script>
+    const words = document.getElementById("words");
+    const rocket = document.getElementById("rocket");
+    let left = 5;
+
+    // setInterval runs it every second, until clearInterval
+    const timer = setInterval(() => {
+      left = left - 1;
+      words.textContent = left;
+      if (left === 0) {
+        clearInterval(timer);
+        words.textContent = "Liftoff!";
+        rocket.classList.add("go");
+        // setTimeout only runs it once, 3 seconds from now
+        setTimeout(() => words.textContent = "It's in space", 3000);
+      }
+    }, 1000);
+  </script>
+</body>
+</html>

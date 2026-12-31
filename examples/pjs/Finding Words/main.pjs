@@ -1,0 +1,25 @@
+var words = "The cat sat with 2 dogs and 13 other cats.";
+
+background(255, 255, 255);
+fill(0, 0, 0);
+textSize(17);
+text(words, 20, 50);
+
+// match gives you the first one it finds
+var first = match(words, "[0-9]+");
+fill(110, 110, 110);
+text("match finds the first number", 20, 120);
+fill(0, 120, 255);
+textSize(40);
+text(first[0], 20, 165);
+
+// matchAll gives you all of them
+var all = matchAll(words, "[a-z]*at[a-z]*");
+textSize(17);
+fill(110, 110, 110);
+text("matchAll finds every word with \"at\" in it", 20, 235);
+textSize(40);
+fill(255, 100, 60);
+for (var i = 0; i < all.length; i++) {
+    text(all[i][0], 20 + i * 95, 280);
+}

@@ -1,0 +1,11 @@
+// Everything in here works in main.p5 too
+let fishColors = ["orange", "gold", "tomato", "violet", "lightgreen", "white"];
+
+function drawFish(x, y, color) {
+  noStroke();
+  fill(color);
+  ellipse(x, y, 50, 28);
+  triangle(x - 20, y, x - 40, y - 14, x - 40, y + 14);
+  fill(0);
+  circle(x + 14, y - 4, 5);
+}

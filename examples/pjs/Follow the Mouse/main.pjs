@@ -1,0 +1,27 @@
+// Move your mouse around. Click to start over
+var clear = true;
+
+draw = function() {
+    if (clear) {
+        background(255, 255, 255);
+        fill(150, 150, 150);
+        textAlign(CENTER);
+        textSize(20);
+        text("Move your mouse", 200, 205);
+        noStroke();
+        fill(0, 120, 255);
+        ellipse(200, 140, 40, 40);
+        clear = false;
+    }
+
+    // from where it was to where it is now
+    stroke(0, 120, 255);
+    strokeWeight(8);
+    if (pmouseX !== 0 || pmouseY !== 0) {
+        line(pmouseX, pmouseY, mouseX, mouseY);
+    }
+};
+
+mouseClicked = function() {
+    clear = true;
+};

@@ -1,0 +1,24 @@
+background(40, 45, 80);
+
+// CLOSE connects the last corner to the first one
+noStroke();
+fill(255, 210, 60);
+beginShape();
+for (var i = 0; i < 10; i++) {
+    var far = i % 2 === 0 ? 110 : 45;
+    vertex(200 + far * sin(i * 36), 140 - far * cos(i * 36));
+}
+endShape(CLOSE);
+
+// without CLOSE it stays open
+noFill();
+stroke(120, 220, 255);
+strokeWeight(6);
+beginShape();
+vertex(40, 330);
+vertex(110, 280);
+vertex(160, 350);
+vertex(230, 290);
+vertex(290, 350);
+vertex(360, 280);
+endShape();

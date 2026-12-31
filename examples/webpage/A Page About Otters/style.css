@@ -1,0 +1,9 @@
+body {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px;
+  font-family: sans-serif;
+  line-height: 1.5;
+  background: #eaf6fb;
+  color: #123;
+}

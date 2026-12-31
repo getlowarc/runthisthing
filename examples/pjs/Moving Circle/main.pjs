@@ -1,0 +1,11 @@
+var x = 0;
+
+draw = function() {
+    background(255, 255, 255);
+    fill(0, 120, 255);
+    ellipse(x, 200, 50, 50);
+    x = x + 2;
+    if (x > width) {
+        x = 0;
+    }
+};

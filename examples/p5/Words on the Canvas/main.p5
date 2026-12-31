@@ -1,0 +1,28 @@
+function setup() {
+  createCanvas(400, 400);
+}
+
+function draw() {
+  background(40, 40, 80);
+  noStroke();
+
+  fill(255, 220, 80);
+  textAlign(CENTER, CENTER);
+  textSize(50 + 8 * sin(frameCount * 0.05));
+  text("Hello!", 200, 110);
+
+  // the line is at 200, so you can see which side the words go on
+  stroke(120, 120, 180);
+  strokeWeight(1);
+  line(200, 190, 200, 370);
+  noStroke();
+
+  fill(255);
+  textSize(24);
+  textAlign(LEFT, CENTER);
+  text("LEFT", 200, 220);
+  textAlign(CENTER, CENTER);
+  text("CENTER", 200, 280);
+  textAlign(RIGHT, CENTER);
+  text("RIGHT", 200, 340);
+}

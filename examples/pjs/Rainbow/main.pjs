@@ -1,0 +1,13 @@
+// In HSB the first number is the hue, so counting up goes through the rainbow
+colorMode(HSB);
+noStroke();
+
+draw = function() {
+    background(0, 0, 255);
+    for (var i = 0; i < 24; i++) {
+        fill((i * 255 / 24 + frameCount) % 255, 200, 255);
+        arc(200, 200, 340, 340, i * 15, i * 15 + 16);
+    }
+    fill(0, 0, 255);
+    ellipse(200, 200, 160, 160);
+};

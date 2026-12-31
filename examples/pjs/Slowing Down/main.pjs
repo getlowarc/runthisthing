@@ -1,0 +1,25 @@
+// Click somewhere. It goes part of the way there each frame, so it slows down by itself
+var x = 80;
+var y = 300;
+var goX = 300;
+var goY = 120;
+
+mouseClicked = function() {
+    goX = mouseX;
+    goY = mouseY;
+};
+
+draw = function() {
+    background(255, 255, 255);
+    x = lerp(x, goX, 0.05);
+    y = lerp(y, goY, 0.05);
+
+    stroke(255, 80, 80);
+    strokeWeight(4);
+    line(goX - 10, goY - 10, goX + 10, goY + 10);
+    line(goX - 10, goY + 10, goX + 10, goY - 10);
+
+    noStroke();
+    fill(0, 120, 255);
+    ellipse(x, y, 50, 50);
+};

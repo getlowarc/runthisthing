@@ -1,0 +1,30 @@
+// Click on this first, then use the arrow keys
+var x = 180;
+var y = 180;
+
+draw = function() {
+    background(120, 200, 120);
+    if (keyIsPressed) {
+        if (keyCode === LEFT) {
+            x = x - 3;
+        }
+        if (keyCode === RIGHT) {
+            x = x + 3;
+        }
+        if (keyCode === UP) {
+            y = y - 3;
+        }
+        if (keyCode === DOWN) {
+            y = y + 3;
+        }
+    }
+    x = constrain(x, 0, width - 40);
+    y = constrain(y, 0, height - 40);
+
+    noStroke();
+    fill(255, 255, 255);
+    rect(x, y, 40, 40, 6);
+    fill(0, 0, 0);
+    ellipse(x + 13, y + 16, 6, 8);
+    ellipse(x + 27, y + 16, 6, 8);
+};

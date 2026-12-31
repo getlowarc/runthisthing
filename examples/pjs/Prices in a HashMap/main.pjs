@@ -1,0 +1,34 @@
+// Click a food to buy it
+var prices = new HashMap();
+prices.put("Apple", 2);
+prices.put("Bread", 4);
+prices.put("Cheese", 7);
+prices.put("Durian", 15);
+prices.remove("Durian"); // it smells too bad
+
+var foods = ["Apple", "Bread", "Cheese", "Durian"];
+var spent = 0;
+
+mouseClicked = function() {
+    var food = foods[floor((mouseY - 30) / 70)];
+    if (prices.containsKey(food)) {
+        spent = spent + prices.get(food);
+    }
+};
+
+draw = function() {
+    background(255, 245, 225);
+    textSize(20);
+    for (var i = 0; i < foods.length; i++) {
+        var y = 30 + i * 70;
+        noStroke();
+        fill(255, 255, 255);
+        rect(40, y, 320, 56, 10);
+        fill(0, 0, 0);
+        text(foods[i], 60, y + 35);
+        textAlign(RIGHT);
+        text(prices.containsKey(foods[i]) ? "$" + prices.get(foods[i]) : "Not for sale", 340, y + 35);
+        textAlign(LEFT);
+    }
+    text("Spent: $" + spent, 40, 360);
+};

@@ -1,0 +1,30 @@
+background(255, 255, 255);
+textSize(16);
+
+var y = 40;
+var show = function(name, list) {
+    fill(110, 110, 110);
+    text(name, 20, y);
+    y = y + 14;
+    var x = 20;
+    for (var i = 0; i < list.length; i++) {
+        var wide = textWidth(list[i]) + 20;
+        fill(210, 230, 255);
+        noStroke();
+        rect(x, y, wide, 32, 6);
+        fill(0, 0, 0);
+        text(list[i], x + 10, y + 21);
+        x = x + wide + 8;
+    }
+    y = y + 70;
+};
+
+var words = "red,green,blue,yellow";
+var list = split(words, ",");
+show("split at every comma", list);
+
+show("join it back together", [join(list, " and ")]);
+
+show("splitTokens at any of these: , ; and spaces", splitTokens("cat, dog;bird  fish", ",; "));
+
+show("trim the spaces off the ends", [trim("     hello     ")]);

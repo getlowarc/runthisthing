@@ -1,0 +1,10 @@
+[
+  { "name": "Mercury", "size": 16, "color": "darkgray" },
+  { "name": "Venus", "size": 28, "color": "khaki" },
+  { "name": "Earth", "size": 30, "color": "dodgerblue" },
+  { "name": "Mars", "size": 20, "color": "tomato" },
+  { "name": "Jupiter", "size": 100, "color": "burlywood" },
+  { "name": "Saturn", "size": 84, "color": "wheat" },
+  { "name": "Uranus", "size": 54, "color": "paleturquoise" },
+  { "name": "Neptune", "size": 52, "color": "royalblue" }
+]

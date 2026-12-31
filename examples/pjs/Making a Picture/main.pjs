@@ -1,0 +1,22 @@
+// Every pixel gets its own color
+var pic = createImage(100, 100, ARGB);
+pic.loadPixels();
+for (var i = 0; i < 10000; i++) {
+    var x = i % 100;
+    var y = floor(i / 100);
+    pic.pixels.setPixel(i, color(x * 2.5, y * 2.5, 200));
+}
+pic.updatePixels();
+
+background(255, 255, 255);
+image(pic, 0, 0, 400, 300);
+
+// it works on the canvas too. This fades the bottom part to black
+loadPixels();
+for (var y = 300; y < 400; y++) {
+    for (var x = 0; x < 400; x++) {
+        var above = pixels.getPixel(299 * 400 + x);
+        pixels.setPixel(y * 400 + x, lerpColor(above, color(0, 0, 0), (y - 300) / 100));
+    }
+}
+updatePixels();

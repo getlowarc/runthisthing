@@ -1,0 +1,40 @@
+size(400, 400, P3D);
+
+draw = function() {
+    background(255, 255, 255);
+    lights();
+    noStroke();
+
+    // each one turns a different way
+    pushMatrix();
+    translate(90, 130, 0);
+    rotateX(frameCount);
+    fill(255, 100, 100);
+    box(80);
+    popMatrix();
+
+    pushMatrix();
+    translate(200, 130, 0);
+    rotateY(frameCount);
+    fill(80, 200, 120);
+    box(80);
+    popMatrix();
+
+    pushMatrix();
+    translate(310, 130, 0);
+    rotateZ(frameCount);
+    fill(80, 150, 255);
+    box(80);
+    popMatrix();
+
+    // all three, and stretched
+    pushMatrix();
+    translate(200, 290, 0);
+    rotateX(frameCount);
+    rotateY(frameCount);
+    rotateZ(frameCount);
+    scale(2, 0.5, 1);
+    fill(255, 190, 60);
+    box(70);
+    popMatrix();
+};

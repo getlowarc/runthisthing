@@ -1,0 +1,26 @@
+// Move your mouse to look around
+function setup() {
+  createCanvas(400, 400, WEBGL); // 0, 0 is in the middle now
+}
+
+function draw() {
+  background(25, 25, 45);
+  ambientLight(110);
+  directionalLight(255, 255, 255, 0.4, 0.6, -1);
+  noStroke();
+  rotateX(-0.4 + (mouseY - 200) / 400);
+  rotateY(frameCount * 0.01 + mouseX / 200);
+
+  fill(255, 120, 80);
+  box(100);
+
+  for (let i = 0; i < 6; i++) {
+    push();
+    rotateY((i * TWO_PI) / 6);
+    translate(140, 0, 0);
+    rotateX(frameCount * 0.03);
+    fill(80, 120 + i * 25, 255);
+    box(36);
+    pop();
+  }
+}

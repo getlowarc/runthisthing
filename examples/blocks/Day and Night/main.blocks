@@ -1,0 +1,715 @@
+{
+ "blocks": {
+  "languageVersion": 0,
+  "blocks": [
+   {
+    "type": "when_frame",
+    "id": "!VVwRp6%0u|9xb]W^pLQ",
+    "x": 40,
+    "y": 40,
+    "next": {
+     "block": {
+      "type": "draw_no_outline",
+      "id": "CVP%5:r*}H7{h4SDl=rj",
+      "next": {
+       "block": {
+        "type": "if_else",
+        "id": ".wK%@%GGA6Z[H4?ZgJ:L",
+        "inputs": {
+         "IF": {
+          "block": {
+           "type": "compare",
+           "id": "_DILhtX+Wy*zYY2Y/5p/",
+           "fields": {
+            "OP": "<"
+           },
+           "inputs": {
+            "A": {
+             "shadow": {
+              "type": "number",
+              "id": "L2o=Ls$MD?_;5SYjG+,f",
+              "fields": {
+               "NUM": 0
+              }
+             },
+             "block": {
+              "type": "mouse_x",
+              "id": "*SPnThjYE*Equ*A^pV|g"
+             }
+            },
+            "B": {
+             "shadow": {
+              "type": "number",
+              "id": ";Fq5tI$svNjty[l?#^F?",
+              "fields": {
+               "NUM": 200
+              }
+             }
+            }
+           }
+          }
+         },
+         "DO": {
+          "block": {
+           "type": "draw_background",
+           "id": "1Qm0eqh~XR4-gh;(~m*b",
+           "fields": {
+            "COLOR": "#8cd2ff"
+           },
+           "next": {
+            "block": {
+             "type": "draw_fill",
+             "id": "4xRyMc#?`9(`.gNZm86=",
+             "fields": {
+              "COLOR": "#ffdc32"
+             },
+             "next": {
+              "block": {
+               "type": "draw_ellipse",
+               "id": "jwLQ%L69=LhEE!1pnkMS",
+               "inputs": {
+                "X": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "/Z!~4WHLE,%Na-CIff7j",
+                  "fields": {
+                   "NUM": 100
+                  }
+                 }
+                },
+                "Y": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "~9$A{h?+[dsLo`^jsF{q",
+                  "fields": {
+                   "NUM": 100
+                  }
+                 }
+                },
+                "W": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "vdcz[+LC4dS_Q+R0.F?_",
+                  "fields": {
+                   "NUM": 90
+                  }
+                 }
+                },
+                "H": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "/O](.hd$}.V?C!l/Z7O-",
+                  "fields": {
+                   "NUM": 90
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "ELSE": {
+          "block": {
+           "type": "draw_background",
+           "id": "cgg3jBhrxagS#@Dp|.._",
+           "fields": {
+            "COLOR": "#14143c"
+           },
+           "next": {
+            "block": {
+             "type": "draw_fill",
+             "id": "*ic,IWxhNqlZP[@T~~-2",
+             "fields": {
+              "COLOR": "#f0f0dc"
+             },
+             "next": {
+              "block": {
+               "type": "draw_ellipse",
+               "id": ".=qN~PSxKf_`~[9.p~/{",
+               "inputs": {
+                "X": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "I!)_%i{eY=oWHVwDvV43",
+                  "fields": {
+                   "NUM": 300
+                  }
+                 }
+                },
+                "Y": {
+                 "shadow": {
+                  "type": "number",
+                  "id": ",3A9iwjElk{owpTN1*tN",
+                  "fields": {
+                   "NUM": 100
+                  }
+                 }
+                },
+                "W": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "lP`f2w[^6%|l|fc6=yRl",
+                  "fields": {
+                   "NUM": 80
+                  }
+                 }
+                },
+                "H": {
+                 "shadow": {
+                  "type": "number",
+                  "id": "EV|({B)`Zj_{p%T~pch8",
+                  "fields": {
+                   "NUM": 80
+                  }
+                 }
+                }
+               },
+               "next": {
+                "block": {
+                 "type": "draw_fill",
+                 "id": "(+m8Xtm1!=JJwY2A.6=(",
+                 "fields": {
+                  "COLOR": "#14143c"
+                 },
+                 "next": {
+                  "block": {
+                   "type": "draw_ellipse",
+                   "id": "{c5X@o@]S:7ikyvhn[h(",
+                   "inputs": {
+                    "X": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "tic;.0flsAD:Q_wK4RIz",
+                      "fields": {
+                       "NUM": 280
+                      }
+                     }
+                    },
+                    "Y": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "h[.eny)#gYTp]V]%JZ:2",
+                      "fields": {
+                       "NUM": 90
+                      }
+                     }
+                    },
+                    "W": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "{,HM78tdQo55imYHg%qv",
+                      "fields": {
+                       "NUM": 70
+                      }
+                     }
+                    },
+                    "H": {
+                     "shadow": {
+                      "type": "number",
+                      "id": "+stkJm9O+2L#N]++h(:n",
+                      "fields": {
+                       "NUM": 70
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        "next": {
+         "block": {
+          "type": "draw_fill",
+          "id": "b8vEQ8Tpbp,0ea{uF[wT",
+          "fields": {
+           "COLOR": "#3c7846"
+          },
+          "next": {
+           "block": {
+            "type": "draw_rect",
+            "id": "DIc[Lr~$c-7uxH[P4q`H",
+            "inputs": {
+             "X": {
+              "shadow": {
+               "type": "number",
+               "id": ")#Z+Kzr=pKs?{|{=@PVX",
+               "fields": {
+                "NUM": 0
+               }
+              }
+             },
+             "Y": {
+              "shadow": {
+               "type": "number",
+               "id": "I]ydZOJMsXAWBd#{}{-k",
+               "fields": {
+                "NUM": 300
+               }
+              }
+             },
+             "W": {
+              "shadow": {
+               "type": "number",
+               "id": "Ye*D8S;ul=GxNgDtV7Q7",
+               "fields": {
+                "NUM": 400
+               }
+              }
+             },
+             "H": {
+              "shadow": {
+               "type": "number",
+               "id": "#rr?2KLM1r!9$/,04BM7",
+               "fields": {
+                "NUM": 100
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "draw_fill",
+              "id": "2%+8~Um`G31*^/rL2tPS",
+              "fields": {
+               "COLOR": "#b45a46"
+              },
+              "next": {
+               "block": {
+                "type": "draw_rect",
+                "id": "D7=QKt4[2bvX6qhNms1V",
+                "inputs": {
+                 "X": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "UKFGxsX15zo.=OHK/l!w",
+                   "fields": {
+                    "NUM": 150
+                   }
+                  }
+                 },
+                 "Y": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "2%C@T_(SK9m3N_DKiLDc",
+                   "fields": {
+                    "NUM": 220
+                   }
+                  }
+                 },
+                 "W": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "{PsyZ}ea:=E__Hq9JaTU",
+                   "fields": {
+                    "NUM": 100
+                   }
+                  }
+                 },
+                 "H": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "d%c^[P$Gll5KI_6Z#hoI",
+                   "fields": {
+                    "NUM": 90
+                   }
+                  }
+                 }
+                },
+                "next": {
+                 "block": {
+                  "type": "draw_fill",
+                  "id": "1ALL%]f6c%/;VZp_ng8S",
+                  "fields": {
+                   "COLOR": "#784632"
+                  },
+                  "next": {
+                   "block": {
+                    "type": "draw_triangle",
+                    "id": "9ddxjBX(-Ek)qlu{uEYP",
+                    "inputs": {
+                     "X1": {
+                      "shadow": {
+                       "type": "number",
+                       "id": "+mwKwHX@xpKPc[|wBot$",
+                       "fields": {
+                        "NUM": 135
+                       }
+                      }
+                     },
+                     "Y1": {
+                      "shadow": {
+                       "type": "number",
+                       "id": "qu1l=vg$cv}B;}ruRH_=",
+                       "fields": {
+                        "NUM": 220
+                       }
+                      }
+                     },
+                     "X2": {
+                      "shadow": {
+                       "type": "number",
+                       "id": "^2xBSf.{4pix0eB=3oh3",
+                       "fields": {
+                        "NUM": 265
+                       }
+                      }
+                     },
+                     "Y2": {
+                      "shadow": {
+                       "type": "number",
+                       "id": "U!)WbMV_lcTWSfr4XPSF",
+                       "fields": {
+                        "NUM": 220
+                       }
+                      }
+                     },
+                     "X3": {
+                      "shadow": {
+                       "type": "number",
+                       "id": "48p:D.$r7~I2;|Tj9Z:4",
+                       "fields": {
+                        "NUM": 200
+                       }
+                      }
+                     },
+                     "Y3": {
+                      "shadow": {
+                       "type": "number",
+                       "id": "7bBy3Sv[6hU4~pSYHe0O",
+                       "fields": {
+                        "NUM": 160
+                       }
+                      }
+                     }
+                    },
+                    "next": {
+                     "block": {
+                      "type": "if",
+                      "id": "}sf02a!$qiw$x`X5STvU",
+                      "inputs": {
+                       "IF": {
+                        "block": {
+                         "type": "and_or",
+                         "id": "7}}5S=2kL|Fa(^|=yfXq",
+                         "fields": {
+                          "OP": "&&"
+                         },
+                         "inputs": {
+                          "A": {
+                           "block": {
+                            "type": "compare",
+                            "id": "5K`z7*BdyA=jvm6+dN?v",
+                            "fields": {
+                             "OP": ">="
+                            },
+                            "inputs": {
+                             "A": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "NX7Bk-q;PoL^Lu;`O,!o",
+                               "fields": {
+                                "NUM": 0
+                               }
+                              },
+                              "block": {
+                               "type": "mouse_x",
+                               "id": "mhApz[?7BHE9R*^b-{os"
+                              }
+                             },
+                             "B": {
+                              "shadow": {
+                               "type": "number",
+                               "id": "^eJy:3Qev{5qs?(yaK)@",
+                               "fields": {
+                                "NUM": 200
+                               }
+                              }
+                             }
+                            }
+                           }
+                          },
+                          "B": {
+                           "block": {
+                            "type": "not",
+                            "id": "*m7]^=gpiO~`F*T.2gAJ",
+                            "inputs": {
+                             "A": {
+                              "block": {
+                               "type": "mouse_down",
+                               "id": "tKt8O4J%uL9ly/}MmV;r"
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "DO": {
+                        "block": {
+                         "type": "draw_fill",
+                         "id": "IPPElx(Di`/#@s#!iJJ+",
+                         "fields": {
+                          "COLOR": "#ffe678"
+                         },
+                         "next": {
+                          "block": {
+                           "type": "draw_rect",
+                           "id": "ul#lZ;e:Sec][l469%T/",
+                           "inputs": {
+                            "X": {
+                             "shadow": {
+                              "type": "number",
+                              "id": "mtGtx}hTrgk+;O/#AdC7",
+                              "fields": {
+                               "NUM": 180
+                              }
+                             }
+                            },
+                            "Y": {
+                             "shadow": {
+                              "type": "number",
+                              "id": "JlMsHrS/UdPsLMgS:.8)",
+                              "fields": {
+                               "NUM": 245
+                              }
+                             }
+                            },
+                            "W": {
+                             "shadow": {
+                              "type": "number",
+                              "id": "LGM|NTL!PYW[},PS!~-l",
+                              "fields": {
+                               "NUM": 40
+                              }
+                             }
+                            },
+                            "H": {
+                             "shadow": {
+                              "type": "number",
+                              "id": "X.7PcK(2TbvUrvK)jyUS",
+                              "fields": {
+                               "NUM": 40
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      },
+                      "next": {
+                       "block": {
+                        "type": "if",
+                        "id": "jNDf(hUAdZc/[*~11(JL",
+                        "inputs": {
+                         "IF": {
+                          "block": {
+                           "type": "and_or",
+                           "id": "n]1_:[:-f5M=P+kEr(~0",
+                           "fields": {
+                            "OP": "||"
+                           },
+                           "inputs": {
+                            "A": {
+                             "block": {
+                              "type": "compare",
+                              "id": "dr%~p0aY)[4/wQ}etB_:",
+                              "fields": {
+                               "OP": ">"
+                              },
+                              "inputs": {
+                               "A": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "uZbqZkHSHMP7pWk9w]-(",
+                                 "fields": {
+                                  "NUM": 0
+                                 }
+                                },
+                                "block": {
+                                 "type": "mouse_y",
+                                 "id": ")@1,`~c3SsSdgnA@H4[L"
+                                }
+                               },
+                               "B": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "79X~^xZ:l$RO|sWox0tX",
+                                 "fields": {
+                                  "NUM": 300
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "B": {
+                             "block": {
+                              "type": "mouse_down",
+                              "id": "J5/kMKZ=fY98%C06Va,z"
+                             }
+                            }
+                           }
+                          }
+                         },
+                         "DO": {
+                          "block": {
+                           "type": "draw_fill",
+                           "id": "xfZ*Qg,(++/7;}yWE+1b",
+                           "fields": {
+                            "COLOR": "#ffffff"
+                           },
+                           "next": {
+                            "block": {
+                             "type": "draw_align",
+                             "id": "3Ol:MCk#?{jpJihn%L_g",
+                             "fields": {
+                              "TO": "CENTER"
+                             },
+                             "next": {
+                              "block": {
+                               "type": "draw_text",
+                               "id": "a-y5JMVgVb5r4{e/POMO",
+                               "inputs": {
+                                "TEXT": {
+                                 "shadow": {
+                                  "type": "words",
+                                  "id": ",=6suBQ`LWBcgcSguO81",
+                                  "fields": {
+                                   "TEXT": "Hello down there!"
+                                  }
+                                 }
+                                },
+                                "X": {
+                                 "shadow": {
+                                  "type": "number",
+                                  "id": "B]?)QaLItSv(rlxA{cVn",
+                                  "fields": {
+                                   "NUM": 200
+                                  }
+                                 }
+                                },
+                                "Y": {
+                                 "shadow": {
+                                  "type": "number",
+                                  "id": "rc);w(W6AFHzT:5a{WmR",
+                                  "fields": {
+                                   "NUM": 360
+                                  }
+                                 }
+                                },
+                                "SIZE": {
+                                 "shadow": {
+                                  "type": "number",
+                                  "id": "X:Sn*_}n053_q1n.#U65",
+                                  "fields": {
+                                   "NUM": 24
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "next": {
+                         "block": {
+                          "type": "draw_fill",
+                          "id": "C,7F(tHP0:@,?Nz@rl_{",
+                          "fields": {
+                           "COLOR": "#ffffff"
+                          },
+                          "next": {
+                           "block": {
+                            "type": "draw_align",
+                            "id": "$9/6_n$B,62emF7p79lk",
+                            "fields": {
+                             "TO": "CENTER"
+                            },
+                            "next": {
+                             "block": {
+                              "type": "draw_text",
+                              "id": "o*l0+^,J7VHOtRiEaZuh",
+                              "inputs": {
+                               "TEXT": {
+                                "shadow": {
+                                 "type": "words",
+                                 "id": "kBNePI]2Lj)#2p0+#O%L",
+                                 "fields": {
+                                  "TEXT": "Move your mouse left and right"
+                                 }
+                                }
+                               },
+                               "X": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "N_btYcIjycpv#3rI54Bo",
+                                 "fields": {
+                                  "NUM": 200
+                                 }
+                                }
+                               },
+                               "Y": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "5}V$ar[q=]?!UE!.!rXp",
+                                 "fields": {
+                                  "NUM": 30
+                                 }
+                                }
+                               },
+                               "SIZE": {
+                                "shadow": {
+                                 "type": "number",
+                                 "id": "o(Nq_1*1xu#hsOuZhN$T",
+                                 "fields": {
+                                  "NUM": 18
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ }
+}

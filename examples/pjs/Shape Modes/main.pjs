@@ -1,0 +1,33 @@
+// Every shape uses the same numbers: 50, 50, 80, 80. The dot is at 50, 50
+var kinds = [CORNER, CENTER, RADIUS, CORNERS];
+var names = ["CORNER", "CENTER", "RADIUS", "CORNERS"];
+
+background(255, 255, 255);
+textAlign(CENTER);
+textSize(16);
+
+for (var i = 0; i < kinds.length; i++) {
+    pushMatrix();
+    translate(i % 2 * 200 + 40, i < 2 ? 40 : 240);
+
+    noStroke();
+    rectMode(kinds[i]);
+    fill(80, 170, 255);
+    rect(50, 50, 80, 80);
+
+    ellipseMode(kinds[i]);
+    fill(255, 210, 60);
+    ellipse(50, 50, 80, 80);
+
+    fill(220, 40, 40);
+    ellipseMode(CENTER);
+    ellipse(50, 50, 10, 10);
+
+    fill(40, 40, 40);
+    text(names[i], 60, 150);
+    popMatrix();
+}
+
+stroke(210, 210, 210);
+line(200, 0, 200, 400);
+line(0, 200, 400, 200);

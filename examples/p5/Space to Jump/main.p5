@@ -1,0 +1,40 @@
+// Click it first, then press space
+let y = 260;
+let speed = 0;
+let last = "";
+
+function setup() {
+  createCanvas(400, 400);
+}
+
+function draw() {
+  background(180, 225, 255);
+  noStroke();
+  fill(100, 180, 90);
+  rect(0, 300, width, 100);
+
+  speed = speed + 0.6; // gravity
+  y = y + speed;
+  if (y > 260) {
+    y = 260;
+    speed = 0;
+  }
+
+  fill(255, 120, 60);
+  rect(180, y, 40, 40, 6);
+  fill(0);
+  rect(190, y + 10, 5, 10);
+  rect(206, y + 10, 5, 10);
+
+  textAlign(CENTER);
+  textSize(18);
+  text("Press space to jump", 200, 345);
+  text(last, 200, 375);
+}
+
+function keyPressed() {
+  last = "You pressed " + (key === " " ? "space" : key);
+  if (key === " " && y === 260) {
+    speed = -12;
+  }
+}

@@ -1,0 +1,29 @@
+// Click for the next one
+size(400, 400, P3D);
+var names = ["perspective", "ortho", "frustum"];
+var now = 0;
+
+mouseClicked = function() {
+    now = (now + 1) % names.length;
+    println(names[now]);
+};
+
+draw = function() {
+    background(255, 255, 255);
+    lights();
+    if (now === 0) { perspective(60, width / height, 1, 2000); }
+    if (now === 1) { ortho(-200, 200, -200, 200, -2000, 2000); } // far things don't get smaller
+    if (now === 2) { frustum(-40, 40, -40, 40, 40, 2000); } // makes it look really deep
+
+    noStroke();
+    for (var i = 0; i < 8; i++) {
+        pushMatrix();
+        translate(110, 240, 150 - i * 110);
+        fill(255, 60 + i * 24, 60);
+        box(50);
+        translate(180, 0, 0);
+        fill(60, 60 + i * 24, 255);
+        box(50);
+        popMatrix();
+    }
+};

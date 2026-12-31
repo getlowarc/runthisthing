@@ -1,0 +1,30 @@
+/* a tag: every one of them */
+body {
+  font-family: sans-serif;
+  background: #fff4e6;
+  color: #442200;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 40px;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* an id: only one thing */
+#special {
+  color: white;
+  background: seagreen;
+  padding: 12px;
+  text-align: center;
+}
+
+/* a class: anything you give it to */
+.card {
+  background: white;
+  border: 3px solid orange;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 10px 0;
+}

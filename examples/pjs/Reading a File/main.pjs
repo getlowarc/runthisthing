@@ -1,0 +1,26 @@
+// Change level.txt to make your own level
+var level = loadStrings("level.txt");
+var size = 40;
+
+background(150, 210, 255);
+noStroke();
+
+for (var row = 0; row < level.length; row++) {
+    for (var i = 0; i < level[row].length; i++) {
+        var tile = level[row][i];
+        var x = i * size;
+        var y = row * size;
+        if (tile === "#") {
+            fill(120, 80, 50);
+            rect(x, y, size, size);
+            fill(90, 180, 90);
+            rect(x, y, size, 10);
+        }
+        if (tile === "o") {
+            fill(255, 200, 0);
+            ellipse(x + 20, y + 20, 22, 22);
+        }
+    }
+}
+
+println("The file is " + loadBytes("level.txt").length + " bytes long");

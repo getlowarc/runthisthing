@@ -1,0 +1,315 @@
+{
+ "blocks": {
+  "languageVersion": 0,
+  "blocks": [
+   {
+    "type": "import",
+    "id": "|(x~($+--yJ92G2H3hq=",
+    "x": 40,
+    "y": 40,
+    "fields": {
+     "FILE": "star.pjs"
+    }
+   },
+   {
+    "type": "when_frame",
+    "id": "CLOrAJf^7.5;(sZ:4GBo",
+    "x": 40,
+    "y": 110,
+    "next": {
+     "block": {
+      "type": "draw_background",
+      "id": "k{GpGOc{nwCr=YUrB5dG",
+      "fields": {
+       "COLOR": "#0f1437"
+      },
+      "next": {
+       "block": {
+        "type": "draw_no_outline",
+        "id": "_D,kS7X78A,+z~;F2pr*",
+        "next": {
+         "block": {
+          "type": "procedures_callnoreturn",
+          "id": "15KNRd!HB[ZLw#ykmOr~",
+          "inline": true,
+          "extraState": {
+           "name": "star",
+           "params": [
+            "x",
+            "y",
+            "size"
+           ]
+          },
+          "inputs": {
+           "ARG0": {
+            "shadow": {
+             "type": "number",
+             "id": "Yd7X,cb-sh7}UkjiGSIy",
+             "fields": {
+              "NUM": 200
+             }
+            }
+           },
+           "ARG1": {
+            "shadow": {
+             "type": "number",
+             "id": "6SEFw6KYmlWlEUsY0qND",
+             "fields": {
+              "NUM": 180
+             }
+            }
+           },
+           "ARG2": {
+            "shadow": {
+             "type": "number",
+             "id": "+2U9LmhJ;]t;XZTH=X|+",
+             "fields": {
+              "NUM": 0
+             }
+            },
+            "block": {
+             "type": "procedures_callreturn",
+             "id": "Vg2hCAHYSr,~y5j;=6]k",
+             "inline": true,
+             "extraState": {
+              "name": "twinkle",
+              "params": [
+               "size"
+              ]
+             },
+             "inputs": {
+              "ARG0": {
+               "shadow": {
+                "type": "number",
+                "id": ":a$FnVn(Ds9F5)xfI^d/",
+                "fields": {
+                 "NUM": 90
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "next": {
+           "block": {
+            "type": "procedures_callnoreturn",
+            "id": "flZL+q0vk6h,.,ZnSh@F",
+            "inline": true,
+            "extraState": {
+             "name": "star",
+             "params": [
+              "x",
+              "y",
+              "size"
+             ]
+            },
+            "inputs": {
+             "ARG0": {
+              "shadow": {
+               "type": "number",
+               "id": ")G0;u|HnzYW(ZfY-9%(*",
+               "fields": {
+                "NUM": 70
+               }
+              }
+             },
+             "ARG1": {
+              "shadow": {
+               "type": "number",
+               "id": "vH7cxAbSa0![|+8-*Z0a",
+               "fields": {
+                "NUM": 80
+               }
+              }
+             },
+             "ARG2": {
+              "shadow": {
+               "type": "number",
+               "id": "-^//Hcduf_$;BXo_kguD",
+               "fields": {
+                "NUM": 25
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "procedures_callnoreturn",
+              "id": "dt)[$G1#Au:Hlz^a}8f@",
+              "inline": true,
+              "extraState": {
+               "name": "star",
+               "params": [
+                "x",
+                "y",
+                "size"
+               ]
+              },
+              "inputs": {
+               "ARG0": {
+                "shadow": {
+                 "type": "number",
+                 "id": "p#-I-w.L-x|E0{w_Pz)Z",
+                 "fields": {
+                  "NUM": 340
+                 }
+                }
+               },
+               "ARG1": {
+                "shadow": {
+                 "type": "number",
+                 "id": "t0kQ0my7L0$:cU~oA.xy",
+                 "fields": {
+                  "NUM": 90
+                 }
+                }
+               },
+               "ARG2": {
+                "shadow": {
+                 "type": "number",
+                 "id": "uEt{JMK5#h|MU1{Y8w#V",
+                 "fields": {
+                  "NUM": 35
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "procedures_callnoreturn",
+                "id": ",-[I/HA}TyA6P~BMh]V{",
+                "inline": true,
+                "extraState": {
+                 "name": "star",
+                 "params": [
+                  "x",
+                  "y",
+                  "size"
+                 ]
+                },
+                "inputs": {
+                 "ARG0": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "${pI{vtUKH+R?*Lgw_C*",
+                   "fields": {
+                    "NUM": 90
+                   }
+                  }
+                 },
+                 "ARG1": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "#JO(U!|mZOxG8GmR9O]J",
+                   "fields": {
+                    "NUM": 320
+                   }
+                  }
+                 },
+                 "ARG2": {
+                  "shadow": {
+                   "type": "number",
+                   "id": "ziYQAd?j`a9(;IOvE7|E",
+                   "fields": {
+                    "NUM": 40
+                   }
+                  }
+                 }
+                },
+                "next": {
+                 "block": {
+                  "type": "procedures_callnoreturn",
+                  "id": "(ku10e3j;OOaK2Y/FFo6",
+                  "inline": true,
+                  "extraState": {
+                   "name": "star",
+                   "params": [
+                    "x",
+                    "y",
+                    "size"
+                   ]
+                  },
+                  "inputs": {
+                   "ARG0": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "qrqtS{fbv7TscadqcuMl",
+                     "fields": {
+                      "NUM": 320
+                     }
+                    }
+                   },
+                   "ARG1": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "mKE$e/#xR_92(L)!:}|)",
+                     "fields": {
+                      "NUM": 310
+                     }
+                    }
+                   },
+                   "ARG2": {
+                    "shadow": {
+                     "type": "number",
+                     "id": "T@U]pvhbHL*o8tc4HfF^",
+                     "fields": {
+                      "NUM": 0
+                     }
+                    },
+                    "block": {
+                     "type": "procedures_callreturn",
+                     "id": "$bZce.!eghQE2=S:d8_Z",
+                     "inline": true,
+                     "extraState": {
+                      "name": "twinkle",
+                      "params": [
+                       "size"
+                      ]
+                     },
+                     "inputs": {
+                      "ARG0": {
+                       "shadow": {
+                        "type": "number",
+                        "id": "}s}5UYGveE0G;Uf=#hgh",
+                        "fields": {
+                         "NUM": 28
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "variables": [
+  {
+   "name": "x",
+   "id": "/g=6hzze(S.UX`b;[i_0"
+  },
+  {
+   "name": "y",
+   "id": "O#:6f82]6@F7cvbezwgt"
+  },
+  {
+   "name": "size",
+   "id": ")%IWu`C}KA~8oT(j)+9y"
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lua on a Page</title>
+  <style>
+    body { font-family: sans-serif; padding: 16px; font-size: 20px; background: #00007c; color: white; }
+  </style>
+</head>
+<body>
+  <h1>Words From Lua</h1>
+  <script src="https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js"></script>
+  <script type="module">
+    const lua = await new wasmoon.LuaFactory().createEngine();
+
+    // Lua can use anything you give it like this
+    lua.global.set("show", words => {
+      const line = document.createElement("p");
+      line.textContent = words;
+      document.body.append(line);
+    });
+
+    await lua.doString(await (await fetch("game.lua")).text());
+  </script>
+</body>
+</html>

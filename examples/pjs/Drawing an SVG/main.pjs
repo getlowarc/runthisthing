@@ -1,0 +1,13 @@
+// loadShape is another way to use an .svg file
+var rocket = loadShape("rocket.svg");
+
+draw = function() {
+    background(25, 25, 60);
+
+    shapeMode(CENTER);
+    shape(rocket, 200, 170 + 15 * sin(frameCount * 3), 120, 240);
+
+    shapeMode(CORNER);
+    shape(rocket, 20, 300, 40, 80);
+    shape(rocket, 340, 300, 40, 80);
+};

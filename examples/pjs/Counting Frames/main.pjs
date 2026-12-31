@@ -1,0 +1,24 @@
+// Click to change the speed
+var speeds = [60, 30, 10, 2];
+var now = 1;
+frameRate(speeds[now]);
+
+mouseClicked = function() {
+    now = (now + 1) % speeds.length;
+    frameRate(speeds[now]);
+};
+
+draw = function() {
+    background(255, 255, 255);
+    noStroke();
+    for (var i = 0; i < 12; i++) {
+        fill(i === frameCount % 12 ? color(0, 120, 255) : color(215, 230, 250));
+        ellipse(200 + 120 * sin(i * 30), 170 - 120 * cos(i * 30), 36, 36);
+    }
+    fill(0, 0, 0);
+    textAlign(CENTER, CENTER);
+    textSize(36);
+    text(frameCount, 200, 170);
+    textSize(18);
+    text(speeds[now] + " frames a second", 200, 350);
+};

@@ -85,11 +85,19 @@ const spy = () => {
     });
     copy.querySelectorAll("script, style, link").forEach(e => e.remove());
     const style = document.createElement("style");
-    style.textContent = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules].map(r => r.cssText); } catch { return []; } }).join(" ");
+    const rules = s => { try { return [...s.cssRules].map(r => r.styleSheet ? rules(r.styleSheet) : r.cssText).join(" "); } catch { return ""; } };
+    style.textContent = [...document.styleSheets].map(rules).join(" ");
     copy.querySelector("head").append(style);
     copy.style.cssText += "; display: block; box-sizing: border-box; overflow: hidden; width: " + w + "px; height: " + h + "px; background: " + (painted(document.documentElement) || painted(document.body) || "#fff");
     /* the body's background fills the whole page when html has none */
     if (!painted(document.documentElement)) copy.querySelector("body").style.background = "none";
+    /* a picture of a page can't load anything, so its pictures have to be inside it */
+    await Promise.all([...copy.querySelectorAll("img[src]")].filter(i => !i.src.startsWith("data:")).map(async i => {
+      try {
+        const file = await (await fetch(i.src)).blob();
+        i.src = await new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); });
+      } catch {}
+    }));
     const img = new Image();
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + new XMLSerializer().serializeToString(copy) + "</foreignObject></svg>");
     await img.decode();
