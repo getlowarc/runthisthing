@@ -4,19 +4,20 @@ import { indentWithTab } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
-import { indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { foldedRanges, foldEffect, forceParsing, indentUnit, syntaxHighlighting, unfoldEffect } from "@codemirror/language";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Settings } from "../../programSettings.ts";
-import { commentFolds } from "./folds.ts";
+import { commentFolds, foldedLines, foldsFrom, keepFolds, readFolds } from "./folds.ts";
 import { indentLines } from "./indent.ts";
 import { tools } from "./tools.ts";
 
 export type States = Map<string, EditorState>;
 type Props = {
+  id: string; // what you closed gets kept under this
   path: string;
   text: string;
   states: States;
@@ -68,6 +69,7 @@ export function Editor(props: Props) {
 
   useEffect(() => {
     const run = () => { now.current.onRun(); return true; };
+    const kept = states.has(path) ? undefined : readFolds(now.current.id)[path];
     const state = states.get(path) ?? EditorState.create({
       doc: text,
       extensions: [
@@ -85,6 +87,10 @@ export function Editor(props: Props) {
           const { path, states, onChange } = now.current;
           states.set(path, u.state);
           if (u.docChanged) onChange(path, u.state.doc.toString());
+          if (u.docChanged && foldedRanges(u.startState).size || u.transactions.some(t => t.effects.some(e => e.is(foldEffect) || e.is(unfoldEffect)))) {
+            const { [path]: _, ...all } = readFolds(now.current.id), kept = foldedLines(u.state);
+            keepFolds(now.current.id, kept.length ? { ...all, [path]: kept } : all);
+          }
         }),
       ],
     });
@@ -92,12 +98,20 @@ export function Editor(props: Props) {
     view.current!.dispatch({
       effects: [language.reconfigure(languageFor(path)), options.reconfigure(optionsFrom(settings))],
     });
+    const close = () => {
+      const v = view.current;
+      if (!kept || !v || now.current.path !== path) return;
+      forceParsing(v, v.state.doc.length, 200);
+      const folds = foldsFrom(v.state, kept);
+      if (folds.length) v.dispatch({ effects: folds.map(f => foldEffect.of(f)) });
+    };
+    if (languages.has(kindOf(path))) close();
     // back to your cursor. CodeMirror's own scrollIntoView moves the whole page too
     view.current!.requestMeasure({
       read: v => { const line = v.lineBlockAt(state.selection.main.head); return line.top + (line.height - v.scrollDOM.clientHeight) / 2; },
       write: (top, v) => { v.scrollDOM.scrollTop = top; },
     });
-    if (!languages.has(kindOf(path))) void loadLanguage(path).then(() => { if (now.current.path === path) view.current?.dispatch({ effects: language.reconfigure(languageFor(path)) }); });
+    if (!languages.has(kindOf(path))) void loadLanguage(path).then(() => { if (now.current.path === path) view.current?.dispatch({ effects: language.reconfigure(languageFor(path)) }); close(); });
   }, [path]);
 
   useEffect(() => view.current!.dispatch({ effects: options.reconfigure(optionsFrom(settings)) }), [settings]);

@@ -859,15 +859,16 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
   .vote-bar .score, .vote-bar .btn[aria-pressed="true"] svg { animation: none; }
 }
 
-/* icons move once when you point at their button */
+/* icons move once when you point at their button. Comment, Reply, Post and New Program don't */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .btn:hover svg { animation: var(--move, none) .45s ease-in-out; }
+  .btn:hover svg { animation: var(--move, hop) .45s ease-in-out; }
   svg:is(:has(> [href="#bell"]), .icon-tabler-bell) { --move: ring; transform-origin: 50% 10%; }
   svg:is(:has(> [href="#settings"]), .icon-tabler-settings, :has(> [href="#refresh"]), .icon-tabler-refresh, :has(> [href="#switch-horizontal"]), .icon-tabler-switch-horizontal) { --move: turn; }
   svg:is(:has(> [href="#trash"]), .icon-tabler-trash, :has(> [href="#pencil"]), .icon-tabler-pencil, :has(> [href="#flag"]), .icon-tabler-flag, :has(> [href="#palette"]), .icon-tabler-palette, :has(> [href="#star"]), .icon-tabler-star) { --move: wiggle; }
   svg:is(:has(> [href="#download"]), .icon-tabler-download, :has(> [href="#device-floppy"]), .icon-tabler-device-floppy) { --move: drop; }
   svg:is(:has(> [href="#share"]), .icon-tabler-share, :has(> [href="#player-play"]), .icon-tabler-player-play, :has(> [href="#logout"]), .icon-tabler-logout, :has(> [href="#git-pull-request"]), .icon-tabler-git-pull-request) { --move: nudge; }
-  svg:is(:has(> [href="#dots"]), .icon-tabler-dots, :has(> [href="#world"]), .icon-tabler-world, :has(> [href="#school"]), .icon-tabler-school, :has(> [href="#users"]), .icon-tabler-users, :has(> [href="#users-group"]), .icon-tabler-users-group, :has(> [href="#user-plus"]), .icon-tabler-user-plus, :has(> [href="#book"]), .icon-tabler-book, :has(> [href="#search"]), .icon-tabler-search, :has(> [href="#git-fork"]), .icon-tabler-git-fork, :has(> [href="#history"]), .icon-tabler-history) { --move: hop; }
+  #menu svg, svg.tiny-thumb, svg:is(:has(> :is([href="#plus"], [href^="#chevron"])), .icon-tabler-plus, .icon-tabler-chevron-right, .icon-tabler-corner-up-left, .icon-tabler-message-circle) { --move: none; }
+  .program-tabs svg:has(> [href="#message-circle"]) { --move: hop; }
 }
 @keyframes ring { 20% { rotate: 14deg; } 40% { rotate: -12deg; } 60% { rotate: 8deg; } 80% { rotate: -5deg; } }
 @keyframes turn { to { rotate: 180deg; } }

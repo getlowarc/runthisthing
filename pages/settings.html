@@ -18,6 +18,13 @@
   <main data-page="settings" class="program settings" inert>
     <div class="page-top"><h1>Settings</h1></div>
     <!-- each setting is one row. Change opens its form under it, and Cancel folds it back -->
+    <section class="settings-group" aria-label="Signed In As" id="really" hidden>
+      <div class="setting setting-top">
+        <div><h3>Signed In As</h3><p id="really-now" class="quiet"></p></div>
+        <button type="button" class="btn btn-second can-load" id="switch-back"><span>Switch Back</span></button>
+      </div>
+    </section>
+
     <section class="settings-group" aria-labelledby="look">
       <h2 id="look">Look</h2>
       <div class="setting">
@@ -98,7 +105,7 @@
       </div>
     </section>
 
-    <section class="settings-group" aria-labelledby="signing-in" data-own>
+    <section class="settings-group" aria-labelledby="signing-in" data-own hidden>
       <h2 id="signing-in">Signing In</h2>
       <form class="setting" id="email">
         <div class="setting-top">
@@ -146,14 +153,14 @@
       </div>
     </section>
 
-    <section class="settings-group" aria-labelledby="plan" data-own>
+    <section class="settings-group" aria-labelledby="plan" data-own hidden>
       <h2 id="plan">Plan</h2>
       <div class="setting">
         <div class="setting-top"><div><h3 id="plan-now">Free</h3><p class="quiet" id="plan-next"></p></div><div class="setting-do" id="plan-do"></div></div>
       </div>
     </section>
 
-    <section class="settings-group is-danger" aria-labelledby="danger" data-own>
+    <section class="settings-group is-danger" aria-labelledby="danger" data-own hidden>
       <h2 id="danger">Danger Zone</h2>
       <form class="setting" id="delete">
         <div class="setting-top">
