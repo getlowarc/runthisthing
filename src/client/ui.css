@@ -994,10 +994,6 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 .is-info { color: var(--info); }
 
 /* fills whatever it's in: its own tab, or the side of the Code screen */
-/* a banner being drawn. It has to be on the screen, or browsers stop its frames */
-.banner-shot { position: fixed; inset: 0 auto auto 0; z-index: -1; width: 1200px; opacity: 0; pointer-events: none; }
-.banner-shot iframe { width: 1200px !important; height: 200px !important; scale: 1 !important; }
-
 .runner.is-pane {
   display: flex;
   flex-direction: column;

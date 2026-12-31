@@ -2817,16 +2817,14 @@ test("what people you follow did is in News", async () => {
   close();
 });
 
-test("only a banner's collaborators can redraw it", async () => {
+test("banners and programs in posts know it, so their pictures get saved sharper", async () => {
   const { call, db, close } = await start();
-  const { id } = (await call("POST", "/", "a", { name: "x", files })).data, thumb = "/9j/" + "A".repeat(400);
-  const put = async (who: string, body: object = { thumb }) => (await call("PUT", `/${id}/thumb`, who, body)).status, now = () => db.prepare("SELECT updated, thumb FROM programs WHERE id = ?").get(id)!;
-  assert.equal(await put("a"), 403); // nobody's banner yet
-  db.exec(`UPDATE people SET banner = '${id}' WHERE id = 'b'`);
-  const was = now();
-  assert.deepEqual([await put(""), await put("b"), await put("a", {}), await put("a", { thumb: "<svg>" }), await put("a")], [401, 403, 400, 400, 200]);
-  assert.ok(now().thumb && now().updated === was.updated);
-  assert.equal((await call("GET", "/" + id, "a")).data.banner, 1);
+  const { id } = (await call("POST", "/", "a", { name: "x", files })).data, sharp = async () => (await call("GET", "/" + id, "a")).data.sharp;
+  assert.equal(await sharp(), null);
+  db.prepare("INSERT INTO posts (author, program, text) VALUES ('a', ?, 'hi')").run(id);
+  assert.equal(await sharp(), "post");
+  db.prepare("UPDATE people SET banner = ? WHERE id = 'b'").run(id);
+  assert.equal(await sharp(), "banner"); // that one wins, it's wider
   close();
 });
 

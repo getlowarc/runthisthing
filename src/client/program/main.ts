@@ -56,7 +56,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     const { openCodeScreen } = await here(import("../editor/main.tsx"));
     box.className = "";
     return (p, me) => openCodeScreen(box, p.name, p.files, {
-      signedIn: !!me.name, paid: !!me.paid, open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.runsAt, owner: p.since, thumb: p.img, banner: p.canSave && !!p.banner }),
+      signedIn: !!me.name, paid: !!me.paid, open, onFiles: docsTab, updated: p.updated, canSave: p.canSave, settings: p.settings, ...(id.startsWith("new/") ? { kind: p.kind } : { id, by: p.runsAt, owner: p.since, thumb: p.img, sharp: p.sharp }),
     });
   }],
   ["docs", async (box, id, path) => {

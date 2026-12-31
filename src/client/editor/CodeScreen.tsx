@@ -41,10 +41,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   latest.current = files;
   const still = useRef(saved?.thumb ?? "");
   const picture = async () => await runner.current?.picture() ?? still.current;
-  const saving = useSaving(files, saved, draft, !saved?.banner ? picture : async () => {
-    const { drawBanner } = await import("../program/banner.ts");
-    return await drawBanner({ name, by: saved.by, owner: saved.owner, files: latest.current }) || picture();
-  }, (...both) => onCombine(...both));
+  const saving = useSaving(files, saved, draft, picture, (...both) => onCombine(...both));
   const [tabs, setTabs] = useState(() => {
     const main = mainOf(files);
     return main ? [main] : [];
@@ -75,7 +72,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   useEffect(() => {
     if (!shown) return;
-    const r = runner.current = createRunner(box.current!, { pane: true, onBlock: (id, path) => setWrong(id ? { id, path } : undefined), onStop: url => { still.current = url; } });
+    const r = runner.current = createRunner(box.current!, { pane: true, sharp: saved?.canSave ? saved.sharp : undefined, onBlock: (id, path) => setWrong(id ? { id, path } : undefined), onStop: url => { still.current = url; } });
     load();
     if (runNext.current) r.run(false);
     runNext.current = false;

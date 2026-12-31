@@ -78,7 +78,7 @@ const addressOf = (main, file) => {
 };
 
 // blocks is which block each line came from, when there are any
-/** Gives a canvas twice the pixels without the program knowing, so a banner's picture is sharp */
+/** Gives a canvas twice the pixels without the program knowing, so its picture is sharp on banners and posts */
 const double = canvas => {
   const pen = canvas.getContext("2d"), real = CanvasRenderingContext2D.prototype, reset = () => real.setTransform.call(pen, 2, 0, 0, 2, 0, 0);
   const small = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d");
@@ -121,7 +121,7 @@ const runPjs = (main, list, blocks) => {
   Processing.read = to => files.get(findFile(files, to, main));
   const sketch = new Processing.Sketch(p => { p.draw = () => {}; });
   sketch.options.globalKeyEvents = true;
-  if (window.name === "banner" && !all.is3D) double(document.querySelector("canvas"));
+  if (/^(banner|post)$/.test(window.name) && !all.is3D) double(document.querySelector("canvas"));
   const p = new Processing(document.querySelector("canvas"), sketch);
   p.angleMode = "degrees";
   // Firefox doesn't do this by itself, and then focused is never true

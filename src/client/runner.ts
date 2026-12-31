@@ -22,7 +22,7 @@ const signs: Record<string, string> = { error: icons.circleX, warn: icons.warnin
 
 declare global { interface Window { playing?: Record<string, () => Program> } }
 
-type Options = { banner?: boolean; pane?: boolean; hover?: boolean; onStop?: (picture: string) => void; onBlock?: (id?: string, path?: string) => void }; // hover is for pages with a lot of these, so they only get ready once you point at one. onBlock gets the block that went wrong
+type Options = { sharp?: string; pane?: boolean; hover?: boolean; onStop?: (picture: string) => void; onBlock?: (id?: string, path?: string) => void }; // hover is for pages with a lot of these, so they only get ready once you point at one. onBlock gets the block that went wrong
 
 // on your own computer, npm run dev runs them too
 const domain = location.hostname === "localhost" ? "localhost:5173" : "runthisthing.dev";
@@ -42,7 +42,7 @@ function requestButton(url: string) {
   return b;
 }
 
-export function createRunner(root: HTMLElement, { banner = false, pane = false, hover = false, onStop, onBlock }: Options = {}) {
+export function createRunner(root: HTMLElement, { sharp, pane = false, hover = false, onStop, onBlock }: Options = {}) {
   if (!frames.isConnected) document.head.append(frames);
   root.className = "runner" + (pane ? " is-pane" : "");
   root.ariaLabel = "Program window";
@@ -183,7 +183,7 @@ export function createRunner(root: HTMLElement, { banner = false, pane = false, 
     f.className = "is-next";
     f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-pointer-lock"); // the same as itself, not us. Saving things needs it
     f.title = program.name;
-    if (banner) f.name = "banner"; // spy.js looks for it
+    if (sharp) f.name = sharp; // spy.js looks for it
     f.src = address();
     screen.append(f);
     return f;
