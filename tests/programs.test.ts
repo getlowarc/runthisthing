@@ -6,7 +6,7 @@ import { test } from "node:test";
 import express from "express";
 import { build } from "../src/client/editor/build.ts";
 import { filesError, list, mainOf, move, nameError, remove, sameFiles, setMain } from "../src/client/editor/files.ts";
-import { splitNick } from "../src/effects.ts";
+import { isLook, splitNick } from "../src/effects.ts";
 import { edits, merge } from "../src/client/program/merge.ts";
 import { nameRule, privateId, privateName } from "../src/address.ts";
 import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
@@ -2039,20 +2039,20 @@ test("nickname effects only show while the upgrade lasts", async () => {
   const { call, db, close } = await start();
   const { id } = (await call("POST", "/", "c", { name: "x", files })).data;
   const put = async (effect?: unknown) => (await call("PUT", "/me", "a", { nick: "Orbit", effect })).status;
-  assert.deepEqual([await put("gold"), await put("")], [403, 200]);
+  assert.deepEqual([await put("#ff3b1f #ffc21a glow"), await put("")], [403, 200]);
   db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
-  assert.deepEqual([await put("#ff0000"), await put("#ff0000 glow"), await put("glow"), await put("gold glow"), await put("#ff0000 gold"), await put("#ff0000 "), await put("gold"), await put('#ff0000" onclick="'), await put(["gold"]), await put({}), await put()], [200, 200, 400, 400, 400, 400, 200, 400, 400, 400, 200]);
+  assert.deepEqual([await put("#ff0000"), await put("rainbow"), await put("glow"), await put("#ff0000 glow"), await put("#ff0000 #00ff00"), await put("#ff0000 "), await put("#ff3b1f #ffc21a glow"), await put('#ff0000" onclick="'), await put(["rainbow"]), await put({}), await put()], [200, 200, 400, 400, 400, 400, 200, 400, 400, 400, 200]);
   const made = [await call("POST", "/posts", "a", { text: "hi" }), await call("POST", `/${id}/comments`, "a", { text: "hi" })];
-  assert.deepEqual(made.map(m => m.data.byEffect), ["gold", "gold"]);
+  assert.deepEqual(made.map(m => m.data.byEffect), ["#ff3b1f #ffc21a glow", "#ff3b1f #ffc21a glow"]);
   const shown = async () => {
     const [who, card, posts, comments] = (await Promise.all(["/people/orbitkid", "/people/orbitkid/card", "/posts?by=orbitkid", `/${id}/comments`].map(at => call("GET", at, "")))).map(r => r.data);
     return [who.who.effect, card.effect, posts[0].byEffect, comments[0].byEffect];
   };
-  assert.deepEqual(await shown(), ["gold", "gold", "gold", "gold"]);
+  assert.deepEqual(await shown(), ["#ff3b1f #ffc21a glow", "#ff3b1f #ffc21a glow", "#ff3b1f #ffc21a glow", "#ff3b1f #ffc21a glow"]);
   db.exec("UPDATE people SET paid = 1 WHERE id = 'a'");
   assert.deepEqual(await shown(), ["", "", "", ""]);
   db.exec("UPDATE people SET paid = 9e15 WHERE id = 'a'");
-  assert.equal((await shown())[0], "gold"); // they get it back
+  assert.equal((await shown())[0], "#ff3b1f #ffc21a glow"); // they get it back
   assert.deepEqual([await put(""), (await shown())[0]], [200, ""]);
   close();
 });
@@ -2065,14 +2065,14 @@ test("people who join before 2027 are beta testers", async t => {
   assert.deepEqual([await join("d", "early"), has("d")], [200, { joined: ends - 1, paid: 8.64e15, promo: "beta tester" }]);
   t.mock.timers.setTime(ends);
   assert.deepEqual([await join("e", "late"), has("e")], [200, { joined: ends, paid: 0, promo: null }]);
-  assert.deepEqual([await put("d", "beta"), await put("e", "beta"), await put("e", "beta")], [200, 403, 403]);
+  assert.deepEqual([await put("d", "#14a85a #1fb8d6 beta"), await put("e", "#14a85a #1fb8d6 beta"), await put("e", "#14a85a #1fb8d6 beta")], [200, 403, 403]);
   db.exec("UPDATE people SET paid = 9e15 WHERE id = 'e'"); // upgrading later doesn't make you one
-  assert.deepEqual([await put("e", "beta"), await put("e", "beta"), await put("e", "gold")], [403, 403, 200]);
+  assert.deepEqual([await put("e", "#14a85a #1fb8d6 beta"), await put("e", "#14a85a #1fb8d6 beta"), await put("e", "#ff3b1f #ffc21a glow")], [403, 403, 200]);
   close();
 });
 
 test("nickname effects leave emoji alone", () => assert.deepEqual(splitNick("a🚀👩‍🚀b7"), ["a", "🚀👩‍🚀", "b7"]));
-test("ripple moves each letter by itself, with its accents", () => assert.deepEqual(splitNick("ae\u0301 <👩‍🚀", "#ff0000 ripple").filter((_, i) => i % 2), ["a", "e\u0301", " ", "<", "👩‍🚀"]));
+test("ripple moves each letter by itself, with its accents", () => assert.deepEqual(splitNick("ae\u0301 <👩‍🚀", "#ff0000 #00ff00 ripple").filter((_, i) => i % 2), ["a", "e\u0301", " ", "<", "👩‍🚀"]));
 
 test("version history", async () => {
   const { call, db, close } = await start();
@@ -2829,19 +2829,19 @@ test("only a banner's collaborators can redraw it", async () => {
   close();
 });
 
-test("only moderators get the moderator color", async () => {
+test("only moderators get the moderator effect", async () => {
   const { call, db, close } = await start();
   db.exec("UPDATE people SET paid = 9e15");
   const put = async (effect: string) => (await call("PUT", "/me", "a", { effect })).status, shown = async () => (await call("GET", "/people/orbitkid")).data.who.effect;
-  assert.deepEqual([await put("mod"), await put("mod")], [403, 403]);
+  assert.deepEqual([await put("#d8323f #ff8a93 mod"), await put("#d8323f #ff8a93 mod")], [403, 403]);
   db.exec("INSERT INTO moderators (person) VALUES ('a')");
-  assert.deepEqual([await put("mod"), await shown()], [200, "mod"]);
+  assert.deepEqual([await put("#d8323f #ff8a93 mod"), await shown()], [200, "#d8323f #ff8a93 mod"]);
   db.exec(`UPDATE "user" SET twoFactorEnabled = 0`);
-  assert.deepEqual([await put("mod"), await shown()], [403, ""]);
+  assert.deepEqual([await put("#d8323f #ff8a93 mod"), await shown()], [403, ""]);
   db.exec(`UPDATE "user" SET twoFactorEnabled = 1`);
-  assert.equal(await shown(), "mod");
+  assert.equal(await shown(), "#d8323f #ff8a93 mod");
   db.exec("DELETE FROM moderators");
-  assert.deepEqual([await shown(), await put("gold"), await shown()], ["", 200, "gold"]);
+  assert.deepEqual([await shown(), await put("rainbow"), await shown()], ["", 200, "rainbow"]);
   close();
 });
 
@@ -3013,4 +3013,17 @@ test("comments and notifications poke the right tabs", async () => {
   assert.deepEqual([(await call("GET", at + "/live")).data.room, (await call("GET", "/notifications/live", "b")).data.room, (await call("GET", "/notifications/live")).status, (await call("GET", "/nope/comments/live")).status], [talk, "person b", 401, 404]);
   useRooms(() => {});
   close();
+});
+
+test("old nickname effects turn into two colors", () => {
+  const db = new DatabaseSync(":memory:"), was = ["", "rainbow", "#abcdef", "fire", "ocean", "beta", "mod", "gold", "candy", "frost", "#c026ff glow", "#c026ff wave", "#c026ff lightning"];
+  db.exec("CREATE TABLE people (effect TEXT)");
+  for (const effect of was) db.prepare("INSERT INTO people VALUES (?)").run(effect);
+  const sql = readFileSync(new URL("../migrations/0051_two_colors.sql", import.meta.url), "utf8"), now = () => db.prepare("SELECT effect FROM people").all().map(r => r.effect as string);
+  db.exec(sql);
+  const once = now();
+  assert.ok(once.slice(1).every(isLook), once.join());
+  assert.deepEqual([once.slice(0, 4), once.slice(-3)], [["", "rainbow", "#abcdef", "#ff3b1f #ffc21a glow"], ["#c026ff #c026ff glow", "#c026ff #c026ff flow", "#c026ff"]]);
+  db.exec(sql);
+  assert.deepEqual(now(), once);
 });
