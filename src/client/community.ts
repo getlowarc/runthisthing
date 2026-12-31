@@ -1,11 +1,11 @@
 import type { Swap } from "./app.ts";
-import { findPrograms, programGrid } from "./cards.ts";
-import { $, getMe, icon, typeNames } from "./page.ts";
+import { fillTypes, findPrograms, programGrid } from "./cards.ts";
+import { $, getMe, icon } from "./page.ts";
 
 export default async (swap: Swap) => {
   const [me, first] = await Promise.all([getMe(), findPrograms("Trending")]);
   swap(me);
-  $("type").innerHTML = `<button><selectedcontent></selectedcontent></button>${Object.entries({ "": "All types", ...typeNames }).map(([type, name]) => `<option value="${type}">${name}</option>`).join("")}`;
+  fillTypes($("type"));
   await programGrid(["Trending", "Recent", "Top"], first, "", $("type"));
   if (first.error || first.data.programs.length) return;
   $("sort").hidden = $("type").hidden = true;

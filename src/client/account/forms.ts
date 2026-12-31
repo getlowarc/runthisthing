@@ -113,7 +113,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const signUpEmail = () => show({
     title: "Sign Up",
     inside: `<label class="account-check"><input type="checkbox" name="terms" required>
-      <span>I agree to the <a href="/legal#terms" target="_blank">Terms</a> and <a href="/legal#privacy" target="_blank">Privacy Policy</a></span></label>` + orWays + email + newPassword,
+      <span>I agree to the <a href="/legal#terms" target="_blank">Terms</a> and <a href="/legal#privacy" target="_blank">Privacy Policy</a></span></label>` + orWays + email + newPassword + `<p class="quiet">New accounts can comment and post after 3 days, or once a moderator approves them.</p>`,
     bots: true,
     button: "Sign Up",
     links: [["I Already Have an Account", signIn]],

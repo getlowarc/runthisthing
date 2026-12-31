@@ -24,6 +24,7 @@ import { cancelLeft, payments, webhook } from "./routes/payments.ts";
 import { notifications } from "./routes/notifications.ts";
 import { usernames } from "./routes/usernames.ts";
 import { teams } from "./routes/teams.ts";
+import { help } from "./routes/help.ts";
 import { accounts, notSwitched, sameAccount, switchedTo, switching, type Seat } from "./routes/switching.ts";
 
 // previews on Cloudflare don't have these, so nothing can count on them until it's used
@@ -120,7 +121,7 @@ app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId, really), comments(env.DB, userId, "post"));
 let lessons: Promise<string[]> | undefined; // vite.config.ts makes the list
 app.use("/api/lessons", comments(env.DB, userId, "lesson", () => lessons ??= env.ASSETS.fetch(new URL("/lessons.json", env.SITE)).then(r => r.json() as Promise<string[]>).catch(error => { lessons = undefined; throw error; }), real));
-app.use("/api", switching(env.DB, seatOf, { site: env.SITE!, send }), people(env.DB, userId, { site: env.SITE!, send, real, accounts: async req => accounts(env.DB, await seatOf(req)) }), reports(env.DB, userId, real), notifications(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }, real));
+app.use("/api", switching(env.DB, seatOf, { site: env.SITE!, send }), people(env.DB, userId, { site: env.SITE!, send, real, accounts: async req => accounts(env.DB, await seatOf(req)) }), reports(env.DB, userId, real), notifications(env.DB, userId), help(env.DB, userId), dev(env.DB, userId), progress(env.DB, userId), quizzes(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }, real));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 // files from another version of the site, see keep in vite.config.ts

@@ -30,6 +30,7 @@ Read this before you change how anything looks, and keep to it. If the site and 
 | Any other popup | `popup` | `src/client/popup.ts` |
 | Reporting | `askReport` | `src/client/popup.ts` |
 | Asking whose changes to keep | `askMerge` | `src/client/program/combine.ts` |
+| A line about what someone did | `Activity` | `src/client/comments/parts.tsx` |
 | A menu | `openMenu`, `withMenu` | `src/client/menu.ts` |
 | A menu inside a menu | `withMenu` in another one's items | `src/client/menu.ts` |
 | A message | `tell` | `src/client/tell.ts` |

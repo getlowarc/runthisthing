@@ -26,6 +26,7 @@ import { quizzes } from "../src/server/routes/quizzes.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
 import { teams } from "../src/server/routes/teams.ts";
+import { help } from "../src/server/routes/help.ts";
 import { accounts, notSwitched, sameAccount, switchedTo, switching } from "../src/server/routes/switching.ts";
 import { format, namesIn } from "../src/client/comments/format.ts";
 import { usernames } from "../src/server/routes/usernames.ts";
@@ -72,7 +73,7 @@ async function start(wait = 0) {
   const mail: { to: string; token: string }[] = [];
   const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use("/lessons", comments(fakeD1(db), who, "lesson", async () => ["making-a-game.setup", "making-a-game.moving"])).use( dev(fakeD1(db), who), people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), progress(fakeD1(db), who), quizzes(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "11mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use("/lessons", comments(fakeD1(db), who, "lesson", async () => ["making-a-game.setup", "making-a-game.moving"])).use( dev(fakeD1(db), who), people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), help(fakeD1(db), who), progress(fakeD1(db), who), quizzes(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who, wait), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -1945,7 +1946,7 @@ test("private programs don't show up anywhere", async () => {
     "programs.ts": ["/at/orbitkid/secretname", "/", "/?q=secret", "/?sort=top", "/?sort=recent", "/?type=webpage", "/liked", "/invites", `/${id}`, `/${fork}/original`, `/${id}/original`, `/${id}/thumb`, `/${id}/forks`, `/${fork}`, `/${fork}/forks`, `/${id}/suggestions`, `/${id}/suggestions/${sent}`, `/${id}/developers`, `/${id}/versions`, `/${id}/versions/${version}`, `/${back}`, `/${born.id}`],
     "comments.ts": [`/${id}/comments`, `/${id}/comments/live`], "posts.ts": ["/posts", "/posts/activity", "/posts?by=orbitkid", `/posts?post=${post}`, `/posts?comment=${said}`],
     "people.ts": ["/me", "/me/hidden", "/people?q=kid", "/people/orbitkid/card", "/people/newperson/comments", "/people/mossy/comments", "/people/orbitkid", "/people/mossy"],
-    "notifications.ts": ["/notifications", "/notifications/live"], "teams.ts": ["/teams", "/teams/Rockets"], "switching.ts": ["/switch"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
+    "help.ts": ["/help-requests", "/help-requests?solved=1", "/help-requests?type=webpage"], "notifications.ts": ["/notifications", "/notifications/live"], "teams.ts": ["/teams", "/teams/Rockets"], "switching.ts": ["/switch"], "progress.ts": ["/progress"], "quizzes.ts": ["/quizzes/making-a-game/final"],
     "pages.ts": ["/sitemap.xml", "/profile/orbitkid", "/team/Rockets"], "reports.ts": ["/reports", "/suspensions", "/new-people", `/reports/program/${id}/pictures`], "usernames.ts": ["/notes/program/" + id, "/usernames/mine", "/usernames"],
     "payments.ts": ["/", "/plan"], "dev.ts": ["/dev/sign-ups", "/dev/promos", "/dev/invites"],
   };
@@ -3057,5 +3058,42 @@ test("moderating goes by who's really signed in, even if they switched", async (
   // it's its own person when it's really signed in to
   assert.deepEqual([(await remove("e")).data.waiting, db.prepare("SELECT 1 FROM people WHERE id = 'f'").get()], [false, undefined]);
   server.close();
+  close();
+});
+
+test("asking for help, and picking the answer", async () => {
+  const { call, db, close } = await start();
+  const { id } = (await call("POST", "/", "a", { name: "Stuck", files })).data, at = `/${id}/comments`, lesson = "/lessons/making-a-game.setup/comments";
+  const say = (path: string, who: string, more = {}) => call("POST", path, who, { text: "why", help: true, ...more }), list = async (more = "", who = "") => (await call("GET", "/help-requests?" + more, who)).data.requests.map((r: any) => r.id);
+  // only its collaborators on a program, anyone on a lesson, and nobody on a post, as a reply, or while their account's too new
+  db.exec("INSERT INTO posts (id, author, text) VALUES (1, 'a', 'x')");
+  const q = (await say(at, "a")).data.id, l = (await say(lesson, "c")).data.id;
+  assert.deepEqual([(await say(at, "b")).status, (await say("/posts/1/comments", "a")).status, (await say(at, "a", { parent: q })).status, (await say(at, "")).status], [403, 400, 400, 401]);
+  db.exec("INSERT INTO people (id, name) VALUES ('n', 'newbie'); UPDATE people SET approved = 0, joined = unixepoch() * 1000 WHERE id = 'n'");
+  assert.equal((await say(lesson, "n")).status, 403);
+  await call("POST", at, "a", { text: "just a comment" });
+  // ones nobody answered come first, and your own reply doesn't count
+  db.exec(`UPDATE comments SET created = 1 WHERE id = ${q}; UPDATE comments SET created = 2 WHERE id = ${l}`);
+  assert.deepEqual(await list(), [l, q]);
+  const mine = (await call("POST", lesson, "c", { text: "anyone?", parent: l })).data.id;
+  assert.deepEqual(await list(), [l, q]);
+  const reply = (await call("POST", lesson, "b", { text: "like this", parent: l })).data.id;
+  assert.deepEqual([await list(), await list("type=webpage"), await list("type=pjs&courses=other,making-a-game")], [[q, l], [q], [l]]);
+  // only who asked can pick, and only a reply to it
+  const pick = async (who: string, answer: unknown) => (await call("PATCH", lesson + "/" + l, who, { answer })).status;
+  assert.deepEqual([await pick("b", reply), await pick("c", q), await pick("c", l), await pick("c", "x'"), await pick("c", reply)], [403, 403, 403, 200, 200]);
+  assert.deepEqual([await list(), await list("solved=1"), (await call("GET", lesson)).data.find((c: any) => c.id === l).answer], [[q], [l], reply]);
+  const told = async (who: string) => (await call("GET", "/notifications", who)).data.filter((n: any) => n.kind === "answer").map((n: any) => [n.name, n.lesson, n.comment, n.text]);
+  assert.deepEqual([await told("b"), await told("c")], [[["newperson", "making-a-game.setup", reply, "like this"]], []]);
+  // it opens again if the answer goes away
+  await call("DELETE", lesson + "/" + reply, "b");
+  assert.deepEqual([await list(), await told("b")], [[l, q], []]);
+  assert.deepEqual([await pick("c", mine), await list("solved=1"), await pick("c", null), await list("solved=1")], [200, [l], 200, []]);
+  // blocked people, private programs and deleted ones aren't in it
+  db.exec("INSERT INTO blocks (person, blocked) VALUES ('b', 'c')");
+  assert.deepEqual([await list("", "b"), await list("", "a")], [[q], [l, q]]);
+  db.exec(`UPDATE programs SET private = 1 WHERE id = '${id}'`);
+  await call("DELETE", lesson + "/" + l, "c");
+  assert.deepEqual(await list(), []);
   close();
 });

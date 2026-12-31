@@ -90,7 +90,7 @@ async function talk(saveTo: string, me: Me) {
   const { comments, error } = await here(loadComments(saveTo));
   if (tell(error)) return;
   openDiscussion($("talk"), {
-    user: me.name, nick: me.nick, img: me.img, owner: "", developers: [], canPin: !!(me.moderator && me.twoStep), start: comments, saveTo,
+    user: me.name, nick: me.nick, img: me.img, owner: "", developers: [], canPin: !!(me.moderator && me.twoStep), canAsk: true, start: comments, saveTo,
     onCount: n => { $("count").textContent = n ? " " + n : ""; },
   });
 }
