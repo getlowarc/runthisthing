@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allDone, check, isOn, like, moves, optional, pairsOf, says, shapesOf, watch, type Goal, type Ran } from "../src/goals.ts";
+import { allDone, check, isOn, like, moves, optional, pairsOf, says, shapesOf, theirNames, watch, type Goal, type Ran } from "../src/goals.ts";
 
 test("goals see what a program drew, and errors keep their line", () => {
   const code = "fill(1, 2, 3);\nrect(10, 20, 30, 40);", watched = watch(new Map([[".main", "main.pjs"], ["main.pjs", code]]), []).get("main.pjs")!;
@@ -23,6 +23,12 @@ test("goals take anything close enough", () => {
   for (const [a, b] of [[3, 4], [null, 0], [undefined, "undefined"], ["cat", "cats"], [[1], [1, 2]], ["", 0], [false, 0], [-5, 5]]) assert.ok(!like(a, b), `${a} isn't like ${b}`);
   const said = (...said: string[]) => ({ said }) as Ran;
   assert.deepEqual([says(said("Your score: 10"), 10), says(said("Your score: 100"), 10), says(said("Hello, World!"), "hello world")], [true, false, true]);
+});
+
+test("names can have other capitals", () => {
+  for (const name of ["eyeSize", "eyesize", "EyeSize", "eye_size"]) assert.equal(theirNames("again({ eyeSize: 7 })", `// eyeSize\nvar x = 1, ${name} = 5;`), `again({ ${name}: 7 })`);
+  assert.equal(theirNames("drawTree(50, 60); f.y", "function drawtree(x, Y) {}"), "drawtree(50, 60); f.y");
+  for (const code of ["", "if (EYESIZE == 5) {}", "face.eyesize = 5", "var eyeSize = 5, eyesize = 6"]) assert.equal(theirNames("eyeSize", code), "eyeSize", code);
 });
 
 test("each goal gets what it asked for, and one that breaks isn't done", () => {

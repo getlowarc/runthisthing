@@ -33,6 +33,13 @@ export type Report = { calls: Call[]; tried: { got: unknown; drew: Call[] }[] };
 
 const drawn = ["ellipse", "rect", "triangle", "quad", "arc", "line"], watched = [...drawn, "background", "fill", "noFill", "stroke", "noStroke", "strokeWeight", "text", "textSize", "point", "bezier", "curve", "image", "beginShape", "endShape", "vertex", "bezierVertex", "curveVertex"];
 const events = ["draw", "setup", ...["Clicked", "Pressed", "Released", "Moved", "Dragged", "Over", "Out"].map(e => "mouse" + e), ...["Pressed", "Released", "Typed"].map(e => "key" + e)];
+const noComments = (text: string) => text.replace(/\/\*[^]*?\*\/|\/\/.*/g, "");
+/** A goal's code with the names spelled how the program spells them, so eyesize and eye_size work when it asks for eyeSize */
+export const theirNames = (goal: string, text: string) => {
+  const code = noComments(text), used = new Set(code.match(/[\w$]+/g)), same = (name: string) => name.toLowerCase().replaceAll("_", "");
+  const made = new Map([...code.matchAll(/(?<![\w$.])([\w$]+)\s*=(?!=)|\bfunction\s+([\w$]+)/g)].map(([, a, b]) => [same(a ?? b!), a ?? b!]));
+  return goal.replace(/(?<![\w$.])[a-z][\w$]{2,}/gi, name => used.has(name) ? name : made.get(same(name)) ?? name);
+};
 /** The files, with something on the first line of the main one that tells the page what it does. It stays on that line so errors still say the right one */
 export const watch = (files: Files, goals: Goal[]): Files => {
   const main = mainOf(files);
@@ -49,12 +56,12 @@ export const watch = (files: Files, goals: Goal[]): Files => {
     + `try{return eval("(function(print,println,debug,console,$each,$step,${events.join()}){"+code+"\\n{const $got=[];for(let i=0;i<"+frames+";i++){$step(i);$got.push(eval($each));if(draw)draw()}return $got}})")(quiet,quiet,quiet,{log:quiet,info:quiet,warn:quiet,error:quiet},each,i=>{frameCount=i+1;$trying.push(["frame",i])})}`
     + `finally{[mouseX,mouseY,pmouseX,pmouseY,mouseIsPressed,keyIsPressed,keyCode,frameCount]=keep}};`
     + `const $try=code=>{$trying=[];let got;pushMatrix();pushStyle();try{got=$plain(eval(code))}catch{}finally{popStyle();popMatrix()}const drew=$trying;$trying=undefined;return{got,drew}};`
-    + `setTimeout(function $tell(){if($new||!$tried){$new=0;$tried??=${JSON.stringify(goals.map(g => g[2] ?? ""))}.map($try);globalThis.parent.postMessage({type:"did",calls:$all,tried:$tried},"*")}setTimeout($tell,500)},100)}` + files.get(main));
+    + `setTimeout(function $tell(){if($new||!$tried){$new=0;$tried??=${JSON.stringify(goals.map(g => theirNames(g[2] ?? "", files.get(main)!)))}.map($try);globalThis.parent.postMessage({type:"did",calls:$all,tried:$tried},"*")}setTimeout($tell,500)},100)}` + files.get(main));
 };
 
 /** Which goals are done */
 export const check = (goals: Goal[], files: Files, said: string[], { calls, tried }: Report = { calls: [], tried: [] }) => {
-  const code = [...files].filter(([path]) => path !== mainKey && !/\.md$/i.test(path)).map(([, text]) => text.replace(/\/\*[^]*?\*\/|\/\/.*/g, "")).join("\n");
+  const code = [...files].filter(([path]) => path !== mainKey && !/\.md$/i.test(path)).map(([, text]) => noComments(text)).join("\n");
   const ran = { said, code, calls, shapes: shapesOf(calls), words: wordsOf(calls), frames: framesOf(calls) };
   return goals.map(([, done], i) => { const drew = tried[i]?.drew ?? []; try { return done({ ...ran, got: tried[i]?.got, drew: shapesOf(drew), drewWords: wordsOf(drew), drewFrames: framesOf(drew) }); } catch { return false; } });
 };
