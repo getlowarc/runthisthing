@@ -1,7 +1,7 @@
 // Cards and grids of them, for the pages that aren't React
 import { api } from "./account/account.ts";
 import { openMenu, type Item } from "./menu.ts";
-import { $, esc, icon, personLink, picks, short, typeIcon } from "./page.ts";
+import { $, esc, icon, personLink, picks, short, typeIcon, typeNames } from "./page.ts";
 import { send } from "./send.ts";
 import { tell } from "./tell.ts";
 
@@ -62,6 +62,9 @@ export const toCard = (p: any): Card & { likes: number } => ({
   name: p.name, url: "/program/" + p.id, icon: typeIcon(p.type), img: p.img, by: p.by, byNick: p.byNick, likes: p.likes, newTab: true,
   counts: count("thumb-up", p.likes, "likes") + count("git-fork", p.forks, "forks") + count("users", p.developers, "collaborators"),
 });
+
+/** A dropdown of every type of program */
+export const fillTypes = (types: HTMLSelectElement) => { types.innerHTML = `<button><selectedcontent></selectedcontent></button>${Object.entries({ "": "All types", ...typeNames }).map(([type, name]) => `<option value="${type}">${name}</option>`).join("")}`; };
 
 export const findPrograms = (sort: string, page = 0, q = "", type = "") => api(`/programs?sort=${sort.toLowerCase()}&page=${page}&q=${encodeURIComponent(q)}&type=${type}`);
 /** The grid on Community and Search. first is its first page, already loaded. types is a dropdown that picks what kind */

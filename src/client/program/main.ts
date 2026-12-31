@@ -69,7 +69,7 @@ const screens = new Map<string, (box: HTMLElement, id: string, n?: string) => Pr
     return (p, me) => {
       if (error) tell(error);
       else openDiscussion(box, {
-        user: me.name, nick: me.nick, img: me.img, owner: p.by, developers: p.canSave ? [me.name!] : [], start: comments, saveTo,
+        user: me.name, nick: me.nick, img: me.img, owner: p.by, developers: p.canSave ? [me.name!] : [], canAsk: p.canSave, start: comments, saveTo,
         onCount: setTalk,
       });
     };

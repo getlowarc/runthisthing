@@ -15,6 +15,7 @@ const pages = new Map<string | undefined, () => Promise<Page>>([
   ["community", () => import("./community.ts")],
   ["course", () => import("./course.ts")],
   ["dev", () => import("./dev.ts")],
+  ["help", () => import("./help.tsx")],
   ["learn", () => import("./learn.ts")],
   ["legal", () => import("./legal.ts")],
   ["news", () => import("./news/main.ts")],

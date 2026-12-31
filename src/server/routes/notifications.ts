@@ -13,7 +13,9 @@ export const notes = `
       SELECT 'follow' AS kind, f.created AS at, f.person AS who, NULL AS program, NULL AS post, NULL AS comment FROM follows f WHERE f.follows = ?1
       UNION ALL
       SELECT 'mention', m.created, coalesce(c.author, w.author), c.program, coalesce(c.post, m.post), m.comment FROM mentions m LEFT JOIN comments c ON c.id = m.comment LEFT JOIN posts w ON w.id = m.post
-        WHERE m.person = ?1 AND m.gone = 0 AND coalesce(c.deleted, 0) = 0 AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = coalesce(c.parent, c.id)))
+        WHERE m.person = ?1 AND m.gone = 0 AND coalesce(c.deleted, 0) = 0 AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = coalesce(c.parent, c.id))
+      UNION ALL
+      SELECT 'answer', t.answered, t.author, t.program, NULL, a.id FROM comments a JOIN comments t ON t.answer = a.id WHERE a.author = ?1 AND a.deleted = 0 AND t.deleted = 0)
     UNION ALL
     SELECT kind, at, who, program, NULL, suggestion FROM (
       SELECT 'fork' AS kind, p.created AS at, p.owner AS who, p.id AS program, NULL AS suggestion FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1 AND p.private = 0
@@ -59,7 +61,7 @@ export function notifications(db: D1Database, userId: (req: Request) => Promise<
       SELECT n.kind, n.at, n.program, n.post, c.lesson, n.comment, o.name, o.nick, p.name AS programName, t.name AS team,
         coalesce(c.text, substr(s.note, 1, 140), w.text) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
       FROM (${notes}) n JOIN people o ON o.id = n.who
-        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind IN ('comment', 'reply', 'mention') LEFT JOIN posts w ON w.id = n.post AND n.comment IS NULL LEFT JOIN suggestions s ON s.id = n.comment AND n.kind = 'suggest' LEFT JOIN teams t ON t.id = n.comment AND n.kind LIKE 'team%'
+        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind IN ('comment', 'reply', 'mention', 'answer') LEFT JOIN posts w ON w.id = n.post AND n.comment IS NULL LEFT JOIN suggestions s ON s.id = n.comment AND n.kind = 'suggest' LEFT JOIN teams t ON t.id = n.comment AND n.kind LIKE 'team%'
       ORDER BY n.at DESC LIMIT 50`).bind(me).all<{ at: number }>(),
       db.prepare(`SELECT 'removed' AS kind, created AS at, kind AS removedKind, what AS text, reason, created > (SELECT seen FROM people WHERE id = ?1) AS new
         FROM removals WHERE person = ?1 ORDER BY created DESC LIMIT 50`).bind(me).all<{ at: number }>(),

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help Requests - RunThisThing</title>
+  <meta name="description" content="Coding questions from people on RunThisThing. Open the program, look at the code, and help them figure it out.">
+  <link rel="icon" href="/icon.svg">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="../src/client/ui.css">
+  <link rel="preload" href="/api/me" as="fetch" crossorigin>
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main data-page="help" class="program">
+    <div class="page-top"><h1>Help Requests</h1><select id="type" aria-label="Type"></select><div class="tabs" id="sort"></div></div>
+    <div id="feed"></div>
+  </main>
+  </div>
+
+  <script type="module" src="../src/client/help.tsx"></script>
+  <script type="module" src="../src/client/app.ts"></script>
+</body>
+</html>

@@ -2,11 +2,10 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../account/account.ts";
-import { ago } from "../ago.ts";
 import { Avatar, PersonLink, Picks, Picture, type CardInfo } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
-import { stopEditing, Text, Votes } from "../comments/parts.tsx";
+import { Activity, stopEditing, Text, Votes, When } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { openMenu, type Item as MenuItem } from "../menu.ts";
@@ -128,7 +127,7 @@ export function News({ user, nick, img, bonds: old, programs, start, teams = [],
       {plain && !all.length && <p className="none">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
-        ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
+        ? <Activity key={p.id} {...p}>{p.answer && <Answer name={p.program?.name ?? ""} answer={p.answer} owning={p.owning} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />}</Activity>
         : <One key={p.id} post={p} hash={hash} user={user} nick={nick} img={img} programs={programs} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={async b => {
             const before = bonds[p.by] ?? strangers;
             setBonds(all => ({ ...all, [p.by]: b }));
@@ -172,19 +171,6 @@ const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || hash !== "" 
 /** The whole thumbnail, whatever shape it is. It opens the program */
 const Thumb = ({ name, by, byNick, img, type, url }: CardInfo) => (
   <a className="post-pic" href={url} target="_blank" title={`${name} by ${byNick || by}`} aria-label={name}><Picture img={img} type={type} kind="post-thumb" /></a>
-);
-
-const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
-
-const Activity = ({ by, byNick, img, did, program, where, text, at, answer, owning, gone }: Post & { gone: () => void }) => (
-  <div className="comment activity">
-    <Avatar name={byNick || by} img={img} who={by} />
-    <div className="comment-body">
-      <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{where && program && " "}{program && <a href={program.url}><Picture img={program.img} type={program.type} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
-      {text && <Text text={text} />}
-      {answer && <Answer name={program?.name ?? ""} answer={answer} owning={owning} gone={gone} />}
-    </div>
-  </div>
 );
 
 function Answer({ name, answer, owning, gone }: { name: string; answer: NonNullable<Post["answer"]>; owning?: boolean; gone: () => void }) {

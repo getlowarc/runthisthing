@@ -31,6 +31,8 @@ export type Comment = Scored & {
   pinned?: boolean;
   locked?: boolean;
   muted?: boolean;
+  help?: boolean;
+  answer?: string | null; // the reply that answered it
   deleted?: boolean;
   reported?: boolean;
   blocked?: boolean;
@@ -38,7 +40,7 @@ export type Comment = Scored & {
   team?: boolean;
   fresh?: boolean; // came in while you were here
 };
-type Props = { user?: string; nick?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; canPin?: boolean; onCount?: (n: number) => void; saveTo?: string; img?: string };
+type Props = { user?: string; nick?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; canPin?: boolean; canAsk?: boolean; onCount?: (n: number) => void; saveTo?: string; img?: string };
 type Change = (id: string, to: Partial<Comment>) => Promise<string>;
 
 export async function loadComments(from: string): Promise<{ comments: Comment[]; error: string }> {
@@ -46,15 +48,16 @@ export async function loadComments(from: string): Promise<{ comments: Comment[];
   return { error, comments: error ? [] : data.map((c: any) => ({
     ...c, id: String(c.id), parent: c.parent ? String(c.parent) : undefined, by: c.by ?? "", at: new Date(c.created),
     edited: c.edited ? new Date(c.edited) : undefined, vote: c.vote ?? undefined,
-    pinned: !!c.pinned, locked: !!c.locked, muted: !!c.muted, deleted: !!c.deleted, reported: !!c.reported, blocked: !!c.blocked, developer: !!c.developer, team: !!c.team,
+    pinned: !!c.pinned, locked: !!c.locked, muted: !!c.muted, help: !!c.help, answer: c.answer ? String(c.answer) : null, deleted: !!c.deleted, reported: !!c.reported, blocked: !!c.blocked, developer: !!c.developer, team: !!c.team,
   })) };
 }
 
 // Without saveTo it only changes this page
-export function Discussion({ user, nick, owner, developers, start, ownerIs = "owner", canPin = !!user && user === owner, onCount, saveTo, img }: Props) {
+export function Discussion({ user, nick, owner, developers, start, ownerIs = "owner", canPin = !!user && user === owner, canAsk, onCount, saveTo, img }: Props) {
   const [all, setAll] = useState(start);
   const [sort, setSort] = useState(sorts[0]!);
   const [target, setTarget] = useState("");
+  const [help, setHelp] = useState(false);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const now = useRef(all);
   now.current = all;
@@ -102,13 +105,14 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
     return error;
   };
   const post = async (text: string, parent?: string) => {
-    const { data, error } = await send("", { text, parent }, "POST");
+    const asks = help && !parent, { data, error } = await send("", { text, parent, help: asks }, "POST");
     if (error) return error;
-    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, up: 0, down: 0, developer: !!data.developer, team: !!data.team }]);
+    if (asks) setHelp(false);
+    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, byEffect: data.byEffect, img, at: new Date(data.created ?? Date.now()), text: data.text ?? text, up: 0, down: 0, help: asks, developer: !!data.developer, team: !!data.team }]);
     if (!parent) setSort("Recent");
     return "";
   };
-  const repliesTo = (id: string) => all.filter(c => c.parent === id).sort((a, b) => +a.at - +b.at);
+  const repliesTo = (id: string) => { const answer = all.find(c => c.id === id)?.answer; return all.filter(c => c.parent === id).sort((a, b) => +(b.id === answer) - +(a.id === answer) || +a.at - +b.at); };
   const remove = async (c: Comment) => {
     const { error } = await send("/" + c.id, {}, "DELETE");
     if (error) return error;
@@ -135,7 +139,7 @@ export function Discussion({ user, nick, owner, developers, start, ownerIs = "ow
   return (
     <div className="discussion">
       {user && talksAt() ? <div className="box-row"><p>You can comment after {talksAt()}.</p>{picks}</div>
-        : user ? <CommentBox label="Write a comment" button="Comment" side={picks} onSend={text => post(text)} />
+        : user ? <CommentBox label="Write a comment" button="Comment" side={picks} tools={canAsk && <label><input type="checkbox" checked={help} onChange={e => setHelp(e.target.checked)} /> Ask for help</label>} onSend={text => post(text)} />
         : <div className="box-row"><p><a href="/account">Sign in</a> or <a href="/account?up">sign up</a> to comment.</p>{picks}</div>}
 
       {!top.length && <p className="none">No comments yet.</p>}
@@ -197,6 +201,7 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
     ["Copy Link", () => copyLink(location.href.split("#")[0] + "#comment-" + c.id)],
     ...(user ? [[thread.muted ? "Unmute Thread" : "Mute Thread", () => change(thread.id, { muted: !thread.muted })]] satisfies Item[] : []),
     ...(develops && !c.parent ? [[c.locked ? "Let Everyone Reply" : "Collaborators Only", () => change(c.id, { locked: !c.locked })]] satisfies Item[] : []),
+    ...(thread.help && thread.by === user && c.parent ? [[thread.answer === c.id ? "Unmark as Answer" : "Mark as Answer", () => change(thread.id, { answer: thread.answer === c.id ? null : c.id })]] satisfies Item[] : []),
     ...(canPin && !c.parent ? [[c.pinned ? "Unpin" : "Pin", () => change(c.id, { pinned: !c.pinned })]] satisfies Item[] : []),
     ...(mine
       ? [["Edit", () => setEditing(true)], ["Delete", () => ask("delete", c)]] satisfies Item[]
@@ -222,6 +227,8 @@ function One({ comment: c, thread = c, replies = [], ...shared }: OneProps) {
             </span>
             {c.by === owner ? <span className="badge">{ownerIs}</span> : c.developer && <span className="badge">collab</span>}
             {c.team && <span className="badge">team</span>}
+            {c.help && <span className="badge">{replies.some(r => r.id === c.answer && !r.deleted) ? "solved" : "help"}</span>}
+            {c.parent && thread.answer === c.id && <span className="badge">answer</span>}
             <button className="btn btn-icon" aria-label={"Options for this comment by " + shown} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, items)}><Icon svg={icons.dots} /></button>
           </div>
           {editing

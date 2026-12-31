@@ -148,7 +148,7 @@ export const ago = (date: Date) => `<time datetime="${date.toISOString()}" title
 const sidebar = (programs: Me["programs"], name = "") => `<div>
   <button class="btn btn-icon side-close" id="close" aria-label="Close Menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
-    ${([["news", "News", "/"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => `<a class="btn" href="${to}"><span>${icon(image)}${name}</span></a>`).join("")}
+    ${([["news", "News", "/"], ["world", "Community", "/community"], ["help-circle", "Help Requests", "/help"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => `<a class="btn" href="${to}"><span>${icon(image)}${name}</span></a>`).join("")}
   </nav>
   <hr>
   ${!programs ? `<a class="btn btn-main" href="/account/sign-up"><span>Sign Up</span></a>` : `
@@ -206,7 +206,7 @@ export const show = (me: Me, page = on) => {
   const now = JSON.stringify(me);
   if (now !== shown && !(me.name && isMenuOpen())) { shown = now; draw(me); }
   for (const link of $("pages").children) {
-    const here = link.textContent.trim().toLowerCase() === page;
+    const here = ((link as HTMLAnchorElement).pathname.slice(1) || "news") === page;
     link.ariaCurrent = here ? "page" : null;
   }
   const ask = !!me.agree && page !== "legal" && page !== "settings"; // so you can read them, or delete your account instead

@@ -27,6 +27,7 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
     switch: () => [`${who} invited you to switch into their account`, "/settings#accounts"],
     comment: () => [`${who} commented on ${n.program ? on() : "your post"}`, at],
     reply: () => [`${who} replied on ${n.program ? on() : n.lesson ? "a lesson" : "a post"}`, at],
+    answer: () => [`${who} picked your answer on ${n.program ? on() : "a lesson"}`, at],
     mention: () => n.comment ? [`${who} mentioned you on ${n.program ? on() : n.lesson ? "a lesson" : "a post"}`, at] : [`${who} mentioned you in a post`, "/#post-" + n.post],
     removed: () => n.removedKind?.endsWith("-name") ? [{ "got-name": "You got the username you asked for", "no-name": "You can't have the username you asked for", "lost-name": "You weren't using your username, so someone else has it now" }[n.removedKind as "no-name"], n.removedKind === "no-name" ? "/settings" : "/profile"] : [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your username" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "nickname, picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind as "post"]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "/legal#guidelines"],
   };
@@ -35,7 +36,7 @@ const about = (n: Note, link: (words: string, to: string) => string): [string, s
 const said = (n: Note) => n.removedKind === "suspended" ? "" : n.html || esc(n.text ?? "");
 /** Formats the ones from comments and posts. It's a big file, so it only loads when there are some */
 export async function formatNotes(list: Note[]) {
-  const some = list.filter(n => n.text && ["comment", "reply", "mention", "post"].includes(n.removedKind ?? n.kind));
+  const some = list.filter(n => n.text && ["comment", "reply", "answer", "mention", "post"].includes(n.removedKind ?? n.kind));
   if (some.length) try { const { brief } = await import("./comments/format.ts"); for (const n of some) n.html = brief(n.text!); } catch {} // then it's plain
 }
 

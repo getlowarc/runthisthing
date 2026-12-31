@@ -907,6 +907,7 @@ dialog.ask.ask .post-pic { margin: 0 calc(-1 * var(--pad)); border-radius: 0; } 
 .grip:is(:hover, :active, :focus-visible)::after { background: var(--second-line); }
 .box-do { container-type: inline-size; display: flex; align-items: center; gap: 4px; padding: 4px 0; }
 .box-do > span { flex: 1; font-size: 13px; text-align: right; }
+.box-do label { font-size: 14px; white-space: nowrap; }
 .box-panel { padding: 12px; border: 1px solid var(--press); border-radius: 4px; }
 .box-panel > :last-child, .box-panel .doc > :last-child { margin: 0; }
 .ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); padding: 4px; }

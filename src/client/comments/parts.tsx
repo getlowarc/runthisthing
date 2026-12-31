@@ -1,6 +1,8 @@
 // Pieces that comments and posts share
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { ago } from "../ago.ts";
+import { Avatar, PersonLink, Picture, type CardInfo } from "../Card.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { format } from "./format.ts";
@@ -74,3 +76,18 @@ export function Text({ text }: { text: string }) {
     {tall && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show Less" : "Show More"}</button>}
   </>;
 }
+
+export const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
+
+type Did = { by: string; byNick?: string; byEffect?: string; img?: string; did?: string; where?: { name: string; url: string }; program?: Pick<CardInfo, "name" | "img" | "type" | "url">; at: Date; text?: string; children?: ReactNode };
+/** One line about what someone did, with what they said and any buttons under it */
+export const Activity = ({ by, byNick, byEffect, img, did, program, where, text, at, children }: Did) => (
+  <div className="comment activity">
+    <Avatar name={byNick || by} img={img} who={by} />
+    <div className="comment-body">
+      <PersonLink name={by} nick={byNick} effect={byEffect} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{where && program && " "}{program && <a href={program.url}><Picture img={program.img} type={program.type} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
+      {text && <Text text={text} />}
+      {children}
+    </div>
+  </div>
+);

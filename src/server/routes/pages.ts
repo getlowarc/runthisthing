@@ -90,7 +90,7 @@ export function pages(db: D1Database, site: string, asset: (path: string) => Pro
       db.prepare("SELECT id, updated FROM programs WHERE private = 0 ORDER BY updated DESC LIMIT 49000").all<{ id: string; updated: number }>(),
       asset("/lessons.json").then(res => res.json() as Promise<string[]>), // course.lesson
     ]);
-    const urls = ["/", "/community", "/learn", "/teams", "/legal", ...new Set(lessons.flatMap(at => ["/course/" + at.split(".")[0], "/course/" + at.replace(".", "/")]))].map(path => `<url><loc>${site}${path}</loc></url>`);
+    const urls = ["/", "/community", "/help", "/learn", "/teams", "/legal", ...new Set(lessons.flatMap(at => ["/course/" + at.split(".")[0], "/course/" + at.replace(".", "/")]))].map(path => `<url><loc>${site}${path}</loc></url>`);
     for (const p of results) urls.push(`<url><loc>${site}/program/${p.id}</loc><lastmod>${new Date(p.updated).toISOString()}</lastmod></url>`);
     res.set("Cache-Control", "public, max-age=3600").type("xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`);
   });
